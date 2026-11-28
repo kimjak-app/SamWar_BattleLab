@@ -62,3 +62,7 @@
   - 김작 PC에서 뽑은 guide 경로: `C:\dev\eastwar_art_local\guide\`
   - 예제 props 캡처 한 장
 - 끝나면 Drive에 guide 두 장과 `.json`을 올린다. 록비서는 이 위에 12호를 그린다.
+
+## 7. 덧붙임 (클코치 11-29 07:50) — 클코치 Python 가이드와 대조
+- 김작 PC가 꺼져 있는 동안 클코치가 같은 데이터로 가이드를 먼저 만들어 Drive 111에 올렸다(`111_클코치_12호밑그림_*`). 만든 스크립트는 `heightfield.json`, `terrain_types.json`, `sample_smooth_height_at_world`를 재현한다.
+- 시험에 추가: 엔진 `--guide`의 강 마스크와 칸 색 층이 Drive 111 PNG와 같은지 픽셀 단위로 비교하고, 다른 픽셀 비율을 보고서에 적는다. 다를 때는 엔진이 기준이다. 어긋난 원인(축 방향, 원점, 보간)을 보고서에 적는다.
