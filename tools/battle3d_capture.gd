@@ -22,14 +22,35 @@ extends SceneTree
 ## Writes <out>/battle3d_cam<A|B>_<WxH>_<options>.png and a .json next to it (camera, size, options, Godot, commit).
 ## Queue 44b: a props.json in the --paint folder stands upright 2D pictures (trees, rocks) on the terrain; without it,
 ## nothing is added (the default picture is the queue 44 one).
-## Game scenes are not touched: every change is made on this run's own preview instance.
+## Queue 44c:
+##   --border on|off now reaches BOTH the ground and the water material (the water one is built before the options
+##   arrive); the .json's "applied" holds show_border_line as read back from the two materials.
+##   --focus X,Z         look at this world point instead of the camera's own focus (close-ups)
+##   --view-size <m>     orthographic size instead of the camera's own (smaller = closer)
+##   --tag <name>        added to the output name (several close-ups in one folder)
+##   --scene battle      EXPERIMENT, off by default: start the real 3D battle (Battle3D_ScenarioShell, default scenario,
+##                       HUD and engine as in the game) and lay the same picture layer on its terrain. The game's own
+##                       camera is used (--camera is ignored; --focus / --view-size set its focus and zoom).
+##   --hud on|off        battle scene: the HUD layers, unit markers, badges and grid (default on)
+##   --play "<steps>"    battle scene: play through the game's own input functions before the shot, steps split by ";":
+##                       select C,R | move C,R (a click on that cell) | face up|down|left|right | wait | defend | speed
+##                       place <unit_id> C,R = a FIXTURE, not a game path: writes that unit's cell on this run's engine
+##                       (the default battle has no ally beside the painted forest); written to the .json as "fixture"
+##                       e.g. --play "select 4,6;move 7,5;face right;wait"  (each step waits for the engine to settle)
+## Game scenes and scripts are not touched: every change is made on this run's own instance.
 
 const PREVIEW_SCENE := "res://scenes/battle3d/Terrain20x20_Preview.tscn"
+const BATTLE_SCENE := "res://scenes/battle3d/Battle3D_ScenarioShell.tscn"
+const BATTLE_SCENARIO := "default"
+const BATTLE_READY_FRAMES := 1800
+const BATTLE_SETTLE_FRAMES := 90   # the turn-start camera centring (0.35 s) and the HUD's first layout
+const BATTLE_STEP_FRAMES := 3600   # the longest wait for one --play step (an enemy turn replays inside it)
+const PLAY_STEPS := ["select", "move", "face", "wait", "defend", "speed", "place"]
+const FACINGS := ["up", "down", "left", "right"]
+const NO_FOCUS := Vector2(INF, INF)
 const EXIT_NEEDS_WINDOW := 2
 const EXIT_BAD_ARGS := 3
 const HEADLESS_MESSAGE := "[BATTLE3D_CAPTURE] 화면이 있는 실행 필요: --headless 없이 실행하세요 (headless display has no renderer)."
-const BOARD_PAINT_FILE := "board_paint.png"
-const OUTER_PAINT_FILE := "outer_paint.png"
 const SETTLE_FRAMES := 2
 const Layers := preload("res://tools/battle3d_capture_layers.gd")
 
@@ -42,7 +63,12 @@ const CAMERAS := {
 const DEFAULTS := {
 	"camera": "B", "size": Vector2i(1920, 1080), "border": true, "paint": "", "outer_size": 220.0,
 	"units": true, "trees": true, "out": "", "guide": false,
+	"scene": "preview", "hud": true, "play": [], "focus": NO_FOCUS, "view_size": 0.0, "tag": "",
 }
+
+var _hold_lab: Node = null   # battle scene: the lab whose camera focus / zoom this run holds
+var _hold_options := {}
+var _hidden_hud_root: Node = null
 
 
 func _initialize() -> void:
@@ -50,8 +76,11 @@ func _initialize() -> void:
 
 
 ## Parses the user arguments (after `--`). Returns the option dictionary, with "error" set when something is wrong.
+## "given" lists the options the caller wrote (a real battle scene only gets those).
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var options := DEFAULTS.duplicate(true)
+	var given: Array[String] = []
+	options["given"] = given
 	var i := 0
 	while i < args.size():
 		var key := args[i]
@@ -61,6 +90,7 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 			continue
 		var value := args[i + 1] if i + 1 < args.size() else ""
 		i += 2
+		given.append(key.substr(2).replace("-", "_"))
 		match key:
 			"--camera":
 				if not CAMERAS.has(value.to_upper()):
@@ -72,7 +102,7 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 					options["error"] = "--size must be WxH, e.g. 1920x1080 (%s)" % value
 				else:
 					options["size"] = Vector2i(int(parts[0]), int(parts[1]))
-			"--border", "--units", "--trees":
+			"--border", "--units", "--trees", "--hud":
 				if not ["on", "off"].has(value.to_lower()):
 					options["error"] = "%s must be on or off (%s)" % [key, value]
 				options[key.substr(2)] = value.to_lower() == "on"
@@ -85,23 +115,106 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 					options["outer_size"] = float(value)
 			"--out":
 				options["out"] = value
+			"--scene":
+				if not ["preview", "battle"].has(value.to_lower()):
+					options["error"] = "--scene must be preview or battle (%s)" % value
+				options["scene"] = value.to_lower()
+			"--play":
+				var steps := parse_play(value)
+				if steps.is_empty():
+					options["error"] = "--play: steps are select C,R | move C,R | face up|down|left|right | wait | defend | speed, split by ; (%s)" % value
+				options["play"] = steps
+			"--focus":
+				var point := value.split(",")
+				if point.size() != 2 or not point[0].is_valid_float() or not point[1].is_valid_float():
+					options["error"] = "--focus must be X,Z in metres, e.g. 27,16.5 (%s)" % value
+				else:
+					options["focus"] = Vector2(float(point[0]), float(point[1]))
+			"--view-size":
+				if not value.is_valid_float() or float(value) <= 0.0:
+					options["error"] = "--view-size must be a positive number (%s)" % value
+				else:
+					options["view_size"] = float(value)
+			"--tag":
+				if value.is_empty() or not value.is_valid_filename():
+					options["error"] = "--tag must be a file name part (%s)" % value
+				options["tag"] = value
 			_:
 				options["error"] = "unknown option %s" % key
 				i -= 1   # a flag without a value: re-read the next item as a key
 	return options
 
 
+## "select 4,6;move 7,5;face right;wait" -> [{step, cell | facing}, ...]; [] when any step is not understood.
+static func parse_play(text: String) -> Array:
+	var steps: Array = []
+	for part in text.split(";", false):
+		var words := part.strip_edges().split(" ", false)
+		if words.is_empty() or not PLAY_STEPS.has(words[0]):
+			return []
+		var step := {"step": words[0]}
+		if words[0] in ["select", "move", "place"]:
+			var cell_at := 2 if words[0] == "place" else 1
+			var cell := (words[cell_at] if words.size() == cell_at + 1 else "").split(",")
+			if cell.size() != 2 or not cell[0].is_valid_int() or not cell[1].is_valid_int() or int(cell[0]) < 0 or int(cell[1]) < 0:
+				return []
+			step["cell"] = Vector2i(int(cell[0]), int(cell[1]))
+			if words[0] == "place":
+				step["unit_id"] = words[1]
+		elif words[0] == "face":
+			if words.size() != 2 or not FACINGS.has(words[1]):
+				return []
+			step["facing"] = words[1]
+		elif words.size() != 1:
+			return []
+		steps.append(step)
+	return steps
+
+
 ## The camera transform for a camera id: position = focus + (sin(yaw) d, h, cos(yaw) d), looking at the focus.
-static func camera_pose(camera_id: String) -> Dictionary:
+## --focus / --view-size (queue 44c close-ups) replace the focus and the size; the angles stay the camera's.
+static func camera_pose(camera_id: String, options: Dictionary = {}) -> Dictionary:
 	var c: Dictionary = CAMERAS[camera_id]
 	var focus: Vector3 = c.focus
+	var wanted: Vector2 = options.get("focus", NO_FOCUS)
+	if wanted != NO_FOCUS:
+		focus = Vector3(wanted.x, 0.0, wanted.y)
+	var size := float(options.get("view_size", 0.0))
+	if size <= 0.0:
+		size = float(c.size)
 	var position := focus + Vector3(sin(float(c.yaw)) * float(c.distance), float(c.height), cos(float(c.yaw)) * float(c.distance))
-	return {"position": position, "focus": focus, "size": float(c.size), "pitch_degrees": rad_to_deg(atan2(float(c.height), float(c.distance)))}
+	return {"position": position, "focus": focus, "size": size, "pitch_degrees": rad_to_deg(atan2(float(c.height), float(c.distance)))}
 
 
-## Shader parameters for the options (what the run writes on its preview's terrain material).
+## Shader parameters for the options (what the run writes on its terrain's materials; the border on both).
 static func shader_overrides(options: Dictionary) -> Dictionary:
 	return {"show_border_line": bool(options.border), "outer_ground_world_size": float(options.outer_size)}
+
+
+## The keys Layers.apply_experiment gets. The preview gets every picture option (as queue 44 did); a real battle
+## scene only gets what the caller wrote, so a run without picture options leaves the battle scene as the game shows it.
+static func experiment_options(options: Dictionary) -> Dictionary:
+	var result := {}
+	var battle := str(options.get("scene", "preview")) == "battle"
+	var given: Array = options.get("given", [])
+	for key in ["border", "outer_size", "paint", "trees"]:
+		if not battle or given.has(key):
+			result[key] = options[key]
+	return result
+
+
+## The .json written next to a capture. "applied" = show_border_line as the two materials held it at the shot.
+static func capture_record(options: Dictionary, applied: Dictionary, shot: Dictionary) -> Dictionary:
+	var size: Vector2i = options.size
+	var record := {
+		"scene": str(options.get("scene", "preview")),
+		"camera": str(options.camera),
+		"requested_size": [size.x, size.y],
+		"options": applied,
+		"applied": {"border_ground": applied.get("border_ground"), "border_water": applied.get("border_water")},
+	}
+	record.merge(shot, true)
+	return record
 
 
 static func output_stem(options: Dictionary) -> String:
@@ -117,6 +230,13 @@ static func output_stem(options: Dictionary) -> String:
 		tags.append("notrees")
 	if bool(options.get("props", false)):
 		tags.append("props")
+	var battle := str(options.get("scene", "preview")) == "battle"
+	if battle:
+		tags.append("hud" if bool(options.get("hud", true)) else "nohud")
+	if not str(options.get("tag", "")).is_empty():
+		tags.append(str(options.tag))
+	if battle:
+		return "battle3d_battle_%dx%d_%s" % [size.x, size.y, "_".join(tags)]
 	return "battle3d_cam%s_%dx%d_%s" % [options.camera, size.x, size.y, "_".join(tags)]
 
 
@@ -138,22 +258,37 @@ func _run() -> void:
 	var size: Vector2i = options.size
 	DisplayServer.window_set_size(size)
 	root.size = size
+	if str(options.scene) == "battle":
+		await _run_battle(options)
+		return
 	var preview: Node3D = (load(PREVIEW_SCENE) as PackedScene).instantiate()
 	root.add_child(preview)
 	await process_frame
 	var field: Node = preview.get("field")
-	var material: ShaderMaterial = field.get("shader_material")
 	if bool(options.guide):
 		_write_guides(preview, field, options)
 		return
-	var applied := _apply_options(preview, field, material, options)
+	var applied := _apply_options(preview, field, options)
 	var camera: Camera3D = preview.get("camera")
-	var pose := camera_pose(str(options.camera))
+	var pose := camera_pose(str(options.camera), options)
 	camera.size = float(pose.size)
 	camera.position = pose.position
 	camera.look_at(pose.focus)
 	for i in SETTLE_FRAMES:
 		await process_frame
+	applied.merge(Layers.read_border(field), true)   # what the two materials hold at the shot
+	var camera_values: Dictionary = CAMERAS[options.camera].duplicate()
+	camera_values["focus"] = [pose.focus.x, pose.focus.y, pose.focus.z]
+	camera_values["size"] = pose.size
+	await _shoot(options, applied, {
+		"camera_values": camera_values,
+		"camera_position": [pose.position.x, pose.position.y, pose.position.z],
+		"pitch_degrees": pose.pitch_degrees,
+	})
+
+
+## Renders one frame, saves <stem>.png and <stem>.json, quits.
+func _shoot(options: Dictionary, applied: Dictionary, shot: Dictionary) -> void:
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
 	var out_dir := str(options.out)
@@ -162,19 +297,11 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	var png_path := out_dir.path_join(output_stem(options) + ".png")
 	var saved := image.save_png(png_path)
-	var record := {
-		"png": png_path,
-		"camera": str(options.camera),
-		"camera_values": CAMERAS[options.camera].duplicate(),
-		"camera_position": [pose.position.x, pose.position.y, pose.position.z],
-		"pitch_degrees": pose.pitch_degrees,
-		"requested_size": [size.x, size.y],
-		"image_size": [image.get_width(), image.get_height()],
-		"options": applied,
-		"godot": Engine.get_version_info().get("string", ""),
-		"commit": _commit_hash(),
-	}
-	(record.camera_values as Dictionary)["focus"] = [pose.focus.x, pose.focus.y, pose.focus.z]
+	shot["png"] = png_path
+	shot["image_size"] = [image.get_width(), image.get_height()]
+	shot["godot"] = Engine.get_version_info().get("string", "")
+	shot["commit"] = _commit_hash()
+	var record := capture_record(options, applied, shot)
 	var json_file := FileAccess.open(out_dir.path_join(output_stem(options) + ".json"), FileAccess.WRITE)
 	if json_file != null:
 		json_file.store_string(JSON.stringify(record, "  "))
@@ -184,44 +311,162 @@ func _run() -> void:
 
 
 ## Applies the options to this run's preview only. Returns what was actually applied (for the .json).
-func _apply_options(preview: Node, field: Node, material: ShaderMaterial, options: Dictionary) -> Dictionary:
-	var applied := {"border": bool(options.border), "outer_size": float(options.outer_size), "units": bool(options.units), "trees": bool(options.trees),
-		"board_paint": "", "outer_paint": "", "overlay_text": false}
-	for key in shader_overrides(options):
-		material.set_shader_parameter(key, shader_overrides(options)[key])
-	field.set("show_border_line", bool(options.border))
-	field.set("outer_ground_world_size", float(options.outer_size))
-	var paint_dir := str(options.paint)
-	if not paint_dir.is_empty():
-		var board_tex := _load_texture(paint_dir.path_join(BOARD_PAINT_FILE))
-		if board_tex != null:
-			material.set_shader_parameter("board_paint_tex", board_tex)
-			material.set_shader_parameter("use_board_paint_tex", true)
-			applied.board_paint = paint_dir.path_join(BOARD_PAINT_FILE)
-		var outer_tex := _load_texture(paint_dir.path_join(OUTER_PAINT_FILE))
-		if outer_tex != null:
-			material.set_shader_parameter("outer_ground_tex", outer_tex)
-			material.set_shader_parameter("use_outer_ground_tex", true)
-			applied.outer_paint = paint_dir.path_join(OUTER_PAINT_FILE)
-	if not paint_dir.is_empty():
-		var props := Layers.add_props(preview, paint_dir, Callable(field, "sample_smooth_height_at_world"), float(options.outer_size), Layers.play_center(field))
-		applied["props"] = int(props.count)
-		applied["props_skipped"] = (props.warnings as Array).size()
-		options["props"] = int(props.count) > 0
+func _apply_options(preview: Node3D, field: Node, options: Dictionary) -> Dictionary:
+	var applied := {"units": bool(options.units), "board_paint": "", "outer_paint": "", "overlay_text": false}
+	applied.merge(Layers.apply_experiment(preview, field, experiment_options(options)), true)
+	options["props"] = int(applied.get("props", 0)) > 0
 	if not bool(options.units):
 		for view in (preview.get("views") as Dictionary).values():
 			(view as Node3D).visible = false
-	if not bool(options.trees):
-		field.set("scatter_inner_trees", false)
-		field.call("_scatter_symbolic_boundary_trees")
-		var forest = field.get("forest_multimesh")
-		if forest != null:
-			forest.visible = false
 	# the preview's help text panel is not part of the engine picture
 	for child in preview.get_children():
 		if child is CanvasLayer:
 			(child as CanvasLayer).visible = false
 	return applied
+
+
+# ---------------------------------------------------------------- queue 44c: --scene battle (experiment)
+## The real battle (shell + HUD + engine), the picture layer on its terrain, the game's own clicks, one shot.
+func _run_battle(options: Dictionary) -> void:
+	var shell: Node = (load(BATTLE_SCENE) as PackedScene).instantiate()
+	root.add_child(shell)
+	await process_frame
+	shell.call("start_scenario", BATTLE_SCENARIO)
+	var lab: Node = null
+	for i in BATTLE_READY_FRAMES:
+		await process_frame
+		lab = shell.get("lab")
+		if lab != null and bool(lab.get("ready_for_input")):
+			break
+	if lab == null or not bool(lab.get("ready_for_input")):
+		print("[BATTLE3D_CAPTURE] the battle scene did not become ready")
+		quit(1)
+		return
+	var field := Layers.find_field(lab)
+	var applied := Layers.apply_experiment(lab as Node3D, field, experiment_options(options))
+	options["props"] = int(applied.get("props", 0)) > 0
+	_hold_lab = lab
+	_hold_options = options
+	process_frame.connect(_hold_battle_camera)
+	for i in BATTLE_SETTLE_FRAMES:
+		await process_frame
+	var play_log: Array = []
+	for step in (options.play as Array):
+		_play_step(lab, step)
+		var quiet := 0
+		for i in BATTLE_STEP_FRAMES:
+			await process_frame
+			quiet = 0 if _battle_busy(lab) else quiet + 1
+			if quiet >= 20:
+				break
+		var line := _battle_state(lab)
+		line["step"] = ("%s %s %s" % [step.step, str(step.get("unit_id", "")), str(step.get("cell", step.get("facing", "")))]).replace("  ", " ")
+		if str(step.step) == "select" and not str(line.selected).is_empty():
+			# the cells the engine offers this unit (the same query the lab draws its reachable marks from)
+			var unit = lab.get("queries").call("find_unit", str(line.selected))
+			var cells: Array = []
+			for cell in (lab.get("queries").call("query", unit.unit_id, unit.grid_cell) as Dictionary).get("reachable", {}):
+				cells.append("%d,%d" % [cell.x, cell.y])
+			line["reachable"] = " ".join(cells)
+		play_log.append(line)
+		print("[BATTLE3D_CAPTURE] play %s" % JSON.stringify(line))
+	var camera: Camera3D = lab.get("camera")
+	applied["hud"] = bool(options.hud)
+	if not bool(options.hud):
+		_hidden_hud_root = shell
+		RenderingServer.frame_pre_draw.connect(_hide_battle_hud)
+	for i in SETTLE_FRAMES:
+		await process_frame
+	applied.merge(Layers.read_border(field), true)
+	var focus: Vector3 = lab.get("focus")
+	var engine: Node = lab.get("engine")
+	var state := _battle_state(lab)
+	state["scenario"] = BATTLE_SCENARIO
+	state["play"] = play_log
+	state["fixture"] = (options.play as Array).filter(func(step): return str(step.step) == "place").map(func(step): return "%s placed on (%d,%d) by the capture tool" % [step.unit_id, step.cell.x, step.cell.y])
+	state["reachable_marks"] = (lab.get("range_view") as Node).get_child_count()
+	state["status"] = str((lab.get("status") as Label).text)
+	print("[BATTLE3D_CAPTURE] battle %s" % JSON.stringify(state))
+	await _shoot(options, applied, {
+		"camera": "game",
+		"camera_values": {"yaw": float(lab.get("yaw")), "distance": 43.0, "height": 40.0, "focus": [focus.x, focus.y, focus.z], "size": camera.size},
+		"camera_position": [camera.position.x, camera.position.y, camera.position.z],
+		"pitch_degrees": rad_to_deg(atan2(40.0, 43.0)),
+		"battle": state,
+	})
+
+
+## One --play step through the lab's own input functions (the same ones the mouse and the HUD buttons call).
+func _play_step(lab: Node, step: Dictionary) -> void:
+	match str(step.step):
+		"select", "move":
+			var camera: Camera3D = lab.get("camera")
+			lab.call("_click_world", camera.unproject_position(lab.get("board").call("world", step.cell)))
+		"place":
+			var unit = lab.get("queries").call("find_unit", str(step.unit_id))
+			if unit != null:
+				unit.grid_cell = step.cell
+		"face":
+			lab.call("confirm_facing", str(step.facing))
+		"wait":
+			lab.call("request_wait")
+		"defend":
+			lab.call("request_defend")
+		"speed":
+			lab.call("cycle_speed")
+
+
+## Reads only: the engine is in an enemy turn or an animation, or the lab is still replaying something.
+func _battle_busy(lab: Node) -> bool:
+	var engine: Node = lab.get("engine")
+	return str(engine.get("current_phase")) == "enemy_turn" or bool(engine.get("is_demo_animating")) 		or bool(lab.call("_enemy_presentation_busy")) or not (lab.get("playback") as Dictionary).is_empty() or bool(lab.get("hud_cutin_hold"))
+
+
+func _battle_state(lab: Node) -> Dictionary:
+	var engine: Node = lab.get("engine")
+	var units: Array = []
+	for unit in (lab.get("queries").get("alive_units") as Array):
+		units.append("%s %s (%d,%d)" % [str(unit.side), str(unit.unit_id), unit.grid_cell.x, unit.grid_cell.y])
+	var active = engine.get("active_unit_state")
+	return {
+		"round": int(lab.get("current_round")),
+		"phase": str(engine.get("current_phase")),
+		"active": str(active.unit_id) if active != null else "",
+		"selected": str(lab.get("selected")),
+		"result": str(lab.get("battle_result")),
+		"rejected_clicks": int(lab.get("rejected")),
+		"units": units,
+	}
+
+
+## Before the lab's own _process each frame: keep the asked focus / zoom (the shell's turn-start centring moves them).
+func _hold_battle_camera() -> void:
+	if not is_instance_valid(_hold_lab):
+		return
+	var wanted: Vector2 = _hold_options.get("focus", NO_FOCUS)
+	if wanted != NO_FOCUS:
+		_hold_lab.set("focus", Vector3(wanted.x, 0.0, wanted.y))
+	if float(_hold_options.get("view_size", 0.0)) > 0.0:
+		_hold_lab.set("zoom", float(_hold_options.view_size))
+
+
+## --hud off, right before each draw (the HUD scripts set their own visibility while they run): every screen layer,
+## the 3D action badges and the grid lines. Terrain, units, props and world marks stay.
+func _hide_battle_hud() -> void:
+	if not is_instance_valid(_hidden_hud_root):
+		return
+	_hide_layers(_hidden_hud_root)
+	for key in ["action_badges", "grid_view"]:
+		var node = _hold_lab.get(key) if is_instance_valid(_hold_lab) else null
+		if node is Node3D:
+			(node as Node3D).visible = false
+
+
+func _hide_layers(node: Node) -> void:
+	if node is CanvasLayer:
+		(node as CanvasLayer).visible = false
+	for child in node.get_children():
+		_hide_layers(child)
 
 
 ## Queue 44b: the two guide drawings + their .json (origin, size, axes, resolution, legend, commit).
@@ -248,18 +493,6 @@ func _write_guides(preview: Node, field: Node, options: Dictionary) -> void:
 		file.close()
 		print("[BATTLE3D_CAPTURE] guide %s -> %s" % [kind, out_dir.path_join(stem + ".png")])
 	quit(0 if ok else 1)
-
-
-## A PNG from outside the repository, with mipmaps (the shader samples it with linear + mipmap filtering).
-func _load_texture(path: String) -> Texture2D:
-	if not FileAccess.file_exists(path):
-		return null
-	var image := Image.load_from_file(path)
-	if image == null or image.is_empty():
-		push_warning("[BATTLE3D_CAPTURE] cannot read %s" % path)
-		return null
-	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
 
 
 func _commit_hash() -> String:

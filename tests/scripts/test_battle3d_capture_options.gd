@@ -16,6 +16,13 @@ extends SceneTree
 #  7. props.json: 5 good entries -> 5 props whose VISIBLE foot sits on the terrain (0.05 m) - transparent rows under the
 #     foot skipped, or "base_px" given by hand (채비서 108) - Y-fixed billboards with alpha cut;
 #     a missing image and an entry outside the outer ground are skipped with one warning each
+# Queue 44c (border on both materials + the real battle scene as an experiment):
+#  8. --border off / on written AFTER the terrain is built reaches the ground AND the water material, and the .json's
+#     "applied" (border_ground, border_water) is what the two materials hold; no option = border on, as in queue 44
+#  9. the new options (--focus, --view-size, --tag, --scene, --hud, --play) parse, default to off and name the output
+# 10. the experiment is off unless the tool asks: on a real battle scene (Battle3D_EnginePlayLab) a run without picture
+#     options leaves the node count and every shader value of both materials as they were; --border off then reaches
+#     both of its materials; no game script loads the capture files
 
 const Board = preload("res://scripts/battle3d/lab_heightfield.gd")
 const Builder = preload("res://scripts/battle3d/terrain_board_builder.gd")
@@ -23,6 +30,9 @@ const Capture = preload("res://tools/battle3d_capture.gd")
 const SHADER_PATH := "res://scripts/battle3d/eastwar_terrain_20x20.gdshader"
 const Layers = preload("res://tools/battle3d_capture_layers.gd")
 const PROPS_DIR := "user://battle3d_capture_props_test"
+const LAB_SCENE := "res://scenes/battle3d/Battle3D_EnginePlayLab.tscn"
+const GAME_SCRIPTS := ["res://scripts/battle3d/lab_presentation.gd", "res://scripts/battle3d/battle3d_engine_play.gd",
+	"res://scripts/battle3d/battle3d_scenario_shell.gd", "res://scripts/battle3d/terrain_board_builder.gd", "res://scripts/battle3d/terrain_preview.gd"]
 
 var _checks := 0
 var _failures: Array[String] = []
@@ -38,6 +48,9 @@ func _run() -> void:
 	_check_args()
 	_check_headless_exit()
 	_check_guide_and_props()
+	_check_border_both_materials()
+	_check_44c_options()
+	await _check_battle_scene_untouched()
 	_finish()
 
 
@@ -213,6 +226,98 @@ func _check_guide_and_props() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROPS_DIR + "/props.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROPS_DIR + "/tree_a.png"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROPS_DIR + "/tree_pad.png"))
+
+
+## 8. the border option on a terrain that is already built (the capture tool's order: scene first, options after)
+func _check_border_both_materials() -> void:
+	var builder = Builder.new()
+	builder.setup_from_board(Board.new())
+	var ground: ShaderMaterial = builder.shader_material
+	var water: ShaderMaterial = builder.water_shader_material
+	_expect(ground != null and water != null and ground != water and ground.get_shader_parameter("show_border_line") == true and water.get_shader_parameter("show_border_line") == true,
+		"8. a built terrain has two materials, both with the border on")
+	for on in [false, true, false]:
+		var options: Dictionary = Capture.parse_args(PackedStringArray(["--border", "on" if on else "off"]))
+		var applied: Dictionary = Layers.apply_experiment(builder, builder, Capture.experiment_options(options))
+		var record: Dictionary = Capture.capture_record(options, applied, {})
+		_expect(ground.get_shader_parameter("show_border_line") == on and water.get_shader_parameter("show_border_line") == on and bool(builder.show_border_line) == on,
+			"8. --border %s: ground and water material both %s (ground %s, water %s)" % ["on" if on else "off", str(on), str(ground.get_shader_parameter("show_border_line")), str(water.get_shader_parameter("show_border_line"))])
+		_expect(record.applied.border_ground == on and record.applied.border_water == on and Layers.read_border(builder) == record.applied,
+			"8. --border %s: the .json applied values are the two materials' own (%s)" % ["on" if on else "off", str(record.applied)])
+	builder.free()
+	var plain = Builder.new()
+	plain.setup_from_board(Board.new())
+	var defaults: Dictionary = Capture.parse_args(PackedStringArray())
+	var applied_default: Dictionary = Layers.apply_experiment(plain, plain, Capture.experiment_options(defaults))
+	var record_default: Dictionary = Capture.capture_record(defaults, applied_default, {})
+	_expect(defaults.border == true and record_default.applied == {"border_ground": true, "border_water": true} and is_equal_approx(float(plain.shader_material.get_shader_parameter("outer_ground_world_size")), 220.0)
+		and plain.shader_material.get_shader_parameter("use_board_paint_tex") == false and not applied_default.has("props"),
+		"8. no option: border on (both), outer ground 220, no paint, no props - queue 44's defaults %s" % str(record_default.applied))
+	plain.free()
+
+
+## 9. the queue 44c options
+func _check_44c_options() -> void:
+	var defaults: Dictionary = Capture.parse_args(PackedStringArray())
+	_expect(defaults.scene == "preview" and defaults.hud == true and (defaults.play as Array).is_empty() and defaults.focus == Capture.NO_FOCUS and is_zero_approx(float(defaults.view_size)) and str(defaults.tag).is_empty(),
+		"9. defaults: the preview scene, no play steps, the camera's own focus and size, no tag")
+	_expect(Capture.camera_pose("B", defaults).position == Capture.camera_pose("B").position and is_equal_approx(float(Capture.camera_pose("B", defaults).size), 42.0), "9. no --focus / --view-size: camera B unchanged")
+	var close: Dictionary = Capture.parse_args(PackedStringArray(["--focus", "27.5,16.5", "--view-size", "14", "--tag", "bridge", "--border", "off"]))
+	var pose: Dictionary = Capture.camera_pose("B", close)
+	_expect(not close.has("error") and pose.focus == Vector3(27.5, 0.0, 16.5) and is_equal_approx(float(pose.size), 14.0) and (pose.position as Vector3).is_equal_approx(Vector3(27.5 + sin(0.32) * 43.0, 28.0, 16.5 + cos(0.32) * 43.0))
+		and absf(float(pose.pitch_degrees) - 33.07) < 0.05, "9. --focus / --view-size move and narrow camera B, same angles")
+	_expect(Capture.output_stem(close) == "battle3d_camB_1920x1080_border_off_bridge", "9. --tag in the output name (%s)" % Capture.output_stem(close))
+	var battle: Dictionary = Capture.parse_args(PackedStringArray(["--scene", "battle", "--hud", "off", "--play", "place gwon_yul 10,8;select 10,8; move 10,9 ;face right;wait;defend;speed", "--tag", "forest"]))
+	var steps: Array = battle.play
+	_expect(not battle.has("error") and battle.scene == "battle" and battle.hud == false and steps.size() == 7 and steps[0] == {"step": "place", "unit_id": "gwon_yul", "cell": Vector2i(10, 8)}
+		and steps[1] == {"step": "select", "cell": Vector2i(10, 8)} and steps[2] == {"step": "move", "cell": Vector2i(10, 9)} and steps[3] == {"step": "face", "facing": "right"} and steps[4] == {"step": "wait"},
+		"9. --scene battle, --hud off, --play steps %s" % str(steps))
+	_expect(Capture.output_stem(battle) == "battle3d_battle_1920x1080_border_on_nohud_forest", "9. battle output name (%s)" % Capture.output_stem(battle))
+	_expect(Capture.experiment_options(battle).is_empty() and Capture.experiment_options(defaults).keys() == ["border", "outer_size", "paint", "trees"],
+		"9. a battle run without picture options hands the picture layer nothing; the preview gets all four")
+	for bad in [["--scene", "world"], ["--hud", "maybe"], ["--focus", "27"], ["--view-size", "0"], ["--tag", "a/b"], ["--play", "jump 1,2"], ["--play", "select 1"], ["--play", "face north"], ["--play", "wait now"], ["--play", "place 3,4"]]:
+		_expect(Capture.parse_args(PackedStringArray(bad)).has("error"), "9. bad argument rejected: %s" % " ".join(bad))
+
+
+## 10. the real battle scene with the experiment off, then with only the border asked
+func _check_battle_scene_untouched() -> void:
+	for path in GAME_SCRIPTS:
+		_expect(not FileAccess.get_file_as_string(path).contains("battle3d_capture"), "10. %s does not load the capture files" % path.get_file())
+	var lab: Node3D = (load(LAB_SCENE) as PackedScene).instantiate()
+	root.add_child(lab)
+	for i in 1200:
+		await process_frame
+		if bool(lab.get("ready_for_input")):
+			break
+	_expect(bool(lab.get("ready_for_input")), "10. the battle scene starts")
+	var field: Node = Layers.find_field(lab)
+	_expect(field != null and field.get_script() == Builder and field.get("water_shader_material") is ShaderMaterial, "10. the battle scene's terrain builder is found")
+	if field == null:
+		lab.queue_free()
+		return
+	var nodes_before := _count_nodes(lab)
+	var values_before := _shader_values(field)
+	var off_options: Dictionary = Capture.parse_args(PackedStringArray(["--scene", "battle"]))
+	var applied: Dictionary = Layers.apply_experiment(lab, field, Capture.experiment_options(off_options))
+	_expect(applied.is_empty() and _count_nodes(lab) == nodes_before and _shader_values(field) == values_before,
+		"10. experiment off: the battle scene keeps its %d nodes and its %d shader values" % [nodes_before, values_before.size()])
+	_expect(values_before.get("ground.show_border_line") == true and values_before.get("water.show_border_line") == true and values_before.get("ground.use_board_paint_tex") == false,
+		"10. the battle scene's own values: border on (both), no painted ground")
+	var border_off: Dictionary = Capture.parse_args(PackedStringArray(["--scene", "battle", "--border", "off"]))
+	var applied_off: Dictionary = Layers.apply_experiment(lab, field, Capture.experiment_options(border_off))
+	_expect(applied_off.border_ground == false and applied_off.border_water == false and _count_nodes(lab) == nodes_before, "10. --border off on the battle scene: both materials off, no node added %s" % str(applied_off))
+	lab.queue_free()
+	await process_frame
+
+
+## Every uniform value of the terrain's two materials ("ground.<name>" / "water.<name>").
+func _shader_values(field: Node) -> Dictionary:
+	var values := {}
+	for entry in [["ground", field.get("shader_material")], ["water", field.get("water_shader_material")]]:
+		var material: ShaderMaterial = entry[1]
+		for uniform in material.shader.get_shader_uniform_list():
+			values["%s.%s" % [entry[0], uniform.name]] = material.get_shader_parameter(uniform.name)
+	return values
 
 
 func _count_nodes(node: Node) -> int:

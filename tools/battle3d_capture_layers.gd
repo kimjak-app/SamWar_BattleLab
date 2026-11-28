@@ -12,7 +12,9 @@ extends RefCounted
 ## props.json (in the --paint folder): upright 2D pictures (Y-fixed billboards) standing on the terrain - trees, rocks.
 ##   Entry: {"image": "tree_a.png", "x": 12.5, "z": 30.0, "height_m": 4.0, "anchor": "bottom", "shadow": true}.
 ##   No props.json = no node at all (off by default). A bad entry (missing image, outside the outer ground) is skipped
-##   with one warning line. Only the capture tool's preview uses them; the battle scene does not.
+##   with one warning line. Only the capture tool uses them; no game script loads this file.
+## Queue 44c: apply_experiment() - border line on the ground AND the water material, painted ground, props, trees - for
+##   the tool's preview or for a real battle scene the tool starts itself (--scene battle). Off unless the tool calls it.
 
 const GUIDE_RES := 2048
 const BOARD_SIZE_M := 60.0
@@ -169,6 +171,98 @@ static func _rect_outline(image: Image, a: Vector2, b: Vector2, color: Color) ->
 	for y in range(int(a.y), int(b.y) + 1):
 		_dot(image, Vector2(a.x, y), 1, color)
 		_dot(image, Vector2(b.x, y), 1, color)
+
+
+# ---------------------------------------------------------------- queue 44c: options on a built terrain
+## The terrain builder under `node` (the node that owns the ground and the water material), or null.
+static func find_field(node: Node) -> Node:
+	if node == null:
+		return null
+	if node.get("shader_material") is ShaderMaterial and node.has_method("_get_play_rect_world"):
+		return node
+	for child in node.get_children():
+		var found := find_field(child)
+		if found != null:
+			return found
+	return null
+
+
+## show_border_line as the two materials hold it now (null = that material does not exist).
+static func read_border(field: Node) -> Dictionary:
+	var ground: ShaderMaterial = field.get("shader_material")
+	var water: ShaderMaterial = field.get("water_shader_material")
+	return {
+		"border_ground": ground.get_shader_parameter("show_border_line") if ground != null else null,
+		"border_water": water.get_shader_parameter("show_border_line") if water != null else null,
+	}
+
+
+## The play-area border line on BOTH materials. The water material is built with the terrain, so an option that
+## arrives later has to be written on it directly (채비서 117: the two yellow strokes over the river).
+static func set_border(field: Node, on: bool) -> Dictionary:
+	field.set("show_border_line", on)
+	for key in ["shader_material", "water_shader_material"]:
+		var material: ShaderMaterial = field.get(key)
+		if material != null:
+			material.set_shader_parameter("show_border_line", on)
+	return read_border(field)
+
+
+## A PNG from outside the repository, with mipmaps (the shader samples it with linear + mipmap filtering).
+static func load_texture(path: String) -> Texture2D:
+	if not FileAccess.file_exists(path):
+		return null
+	var image := Image.load_from_file(path)
+	if image == null or image.is_empty():
+		push_warning("[BATTLE3D_CAPTURE] cannot read %s" % path)
+		return null
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+## The experimental picture layer for a built terrain: the capture tool's preview, or a real battle scene the tool
+## started itself. Every key is optional and a missing key leaves that part alone, so {} changes nothing at all:
+##   border (bool), outer_size (m), paint (folder: board_paint.png / outer_paint.png / props.json), trees (bool).
+## `host` gets the props container. Returns what was applied, with the border values read back from both materials.
+static func apply_experiment(host: Node3D, field: Node, options: Dictionary) -> Dictionary:
+	var applied := {}
+	if field == null:
+		return applied
+	var material: ShaderMaterial = field.get("shader_material")
+	if options.has("outer_size"):
+		field.set("outer_ground_world_size", float(options.outer_size))
+		material.set_shader_parameter("outer_ground_world_size", float(options.outer_size))
+		applied["outer_size"] = float(options.outer_size)
+	var paint_dir := str(options.get("paint", ""))
+	if not paint_dir.is_empty():
+		applied["board_paint"] = ""
+		applied["outer_paint"] = ""
+		var board_tex := load_texture(paint_dir.path_join("board_paint.png"))
+		if board_tex != null:
+			material.set_shader_parameter("board_paint_tex", board_tex)
+			material.set_shader_parameter("use_board_paint_tex", true)
+			applied.board_paint = paint_dir.path_join("board_paint.png")
+		var outer_tex := load_texture(paint_dir.path_join("outer_paint.png"))
+		if outer_tex != null:
+			material.set_shader_parameter("outer_ground_tex", outer_tex)
+			material.set_shader_parameter("use_outer_ground_tex", true)
+			applied.outer_paint = paint_dir.path_join("outer_paint.png")
+		var outer_size := float(options.get("outer_size", field.get("outer_ground_world_size")))
+		var props := add_props(host, paint_dir, Callable(field, "sample_smooth_height_at_world"), outer_size, play_center(field))
+		applied["props"] = int(props.count)
+		applied["props_skipped"] = (props.warnings as Array).size()
+	if options.has("trees") and not bool(options.trees):
+		field.set("scatter_inner_trees", false)
+		field.call("_scatter_symbolic_boundary_trees")
+		var forest = field.get("forest_multimesh")
+		if forest != null:
+			forest.visible = false
+	if options.has("trees"):
+		applied["trees"] = bool(options.trees)
+	if options.has("border"):
+		applied["border"] = bool(options.border)
+		applied.merge(set_border(field, bool(options.border)))
+	return applied
 
 
 # ---------------------------------------------------------------- props.json billboards
