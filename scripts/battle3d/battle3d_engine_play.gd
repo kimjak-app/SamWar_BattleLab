@@ -772,6 +772,17 @@ func castle_touch_cells() -> Array:
 	var active = engine.get("active_unit_state")
 	if active != null: cells.append(active.grid_cell)
 	for motion in playback.values(): cells.append_array(motion.path)
+	cells.append_array(facing_arrow_cells()) # queue 50c: one rule with the scenery
+	return cells
+
+func facing_arrow_cells() -> Array:
+	# Queue 50c: while the player chooses a facing, the cells the four facing arrows stand on (the unit's four
+	# neighbours; a cell off the board has no arrow). Nothing may hide them: the choice is being made now.
+	var active = engine.get("active_unit_state")
+	if active == null or active.side != "ally" or str(engine.get("current_phase")) != "facing_select": return []
+	var cells := []
+	for offset in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if board.valid(active.grid_cell + offset): cells.append(active.grid_cell + offset)
 	return cells
 
 func scenery_touch_cells() -> Array:
@@ -781,6 +792,7 @@ func scenery_touch_cells() -> Array:
 	var unit_cell = scenery_unit_cell()
 	if unit_cell != null: cells.append(unit_cell)
 	for motion in playback.values(): cells.append_array(motion.path)
+	cells.append_array(facing_arrow_cells()) # queue 50c
 	return cells
 
 func scenery_unit_cell():

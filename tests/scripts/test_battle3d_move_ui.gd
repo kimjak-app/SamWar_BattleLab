@@ -13,6 +13,9 @@ extends SceneTree
 #     bounding box a line from the unit's points to the camera meets are drawn at 0.35 (the castle's alpha), every other
 #     tree at 1.0; each faded tree's box covers one of those points on screen; the route under the mouse joins the
 #     cells; clearing the selection brings every tree back to 1.0 and the tree material back to its imported mode
+#  5. queue 50c: while a facing is chosen, the unit's four neighbour cells (the arrows' cells, on the board) are cells
+#     nothing may hide - in the scenery's cells and in the castle's; a prop standing on one is drawn at 0.35, and at
+#     1.0 again once the facing is chosen
 const Profile := preload("res://scripts/battle3d/battle3d_board_profile.gd")
 const MoveMarks := preload("res://scripts/battle3d/battle3d_move_marks.gd")
 const CastleMarker := preload("res://scripts/battle3d/battle3d_castle_marker.gd")
@@ -233,6 +236,39 @@ func _check_board(board_id: String) -> void:
 	for i in 3: await process_frame
 	_expect((field.call("occluding_trees") as Array).is_empty() and range(boxes.size()).all(func(i): return is_equal_approx(float(field.call("tree_alpha", i)), 1.0)) and (_lab.call("scenery_touch_cells") as Array).is_empty()
 		and (single == null or single.transparency == int(field.get("_tree_single_base_transparency"))), tag + "4. the selection cleared: every tree back at 1.0, the tree material as imported")
+	# 5 (queue 50c): the facing choice - the four arrow cells are cells nothing may hide, for the scenery and the castle
+	var start: Vector2i = _free_cell_near(Vector2i(play.x / 2, play.y / 2), others)
+	_place(ally, start)
+	await _look_at(start)
+	await _mouse(board.world(start), true)
+	var goals: Array = (queries.call("query", ally.unit_id, ally.grid_cell).get("reachable", {}) as Dictionary).keys().filter(func(c): return c != ally.grid_cell)
+	goals.sort_custom(func(a, b): return absi(a.x - start.x) + absi(a.y - start.y) < absi(b.x - start.x) + absi(b.y - start.y))
+	await _mouse(board.world(goals[0]), true)
+	var waited := 0
+	while str(_engine.get("current_phase")) != "facing_select" and waited < 600:
+		await process_frame
+		waited += 1
+	var at: Vector2i = ally.grid_cell
+	var arrow_cells: Array = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].map(func(o): return at + o).filter(func(c): return board.valid(c))
+	var prop := Node3D.new() # a standing prop on an arrow cell, as the capture tool's picture props are marked
+	var picture := Sprite3D.new()
+	prop.add_child(picture)
+	arrow_cells.sort_custom(func(a, b): return a != start and b == start) # the prop goes on an arrow cell that is not the walked path's
+	var foot: Vector3 = board.world(arrow_cells[0])
+	prop.set_meta("occluder_box", AABB(foot - Vector3(0.5, 0.0, 0.5), Vector3(1.0, 2.0, 1.0)))
+	prop.add_to_group(str(_lab.get("SCENERY_OCCLUDER_GROUP")))
+	_lab.add_child(prop)
+	for i in 3: await process_frame
+	var scenery_cells: Array = _lab.call("scenery_touch_cells")
+	var castle_cells: Array = _lab.call("castle_touch_cells")
+	var in_facing: bool = str(_engine.get("current_phase")) == "facing_select" and at == goals[0]
+	var alpha_in_facing := picture.modulate.a
+	_lab.call("confirm_facing", "right")
+	for i in 6: await process_frame
+	_expect(in_facing and arrow_cells.size() >= 2 and (_lab.call("facing_arrow_cells") as Array).is_empty() and arrow_cells.all(func(c): return scenery_cells.has(c) and castle_cells.has(c)) and is_equal_approx(alpha_in_facing, CastleMarker.OCCLUSION_ALPHA)
+		and is_equal_approx(picture.modulate.a, 1.0) and not (_lab.call("scenery_touch_cells") as Array).has(arrow_cells[0]),
+		tag + "5. facing choice on %s: the %d arrow cells are in the scenery's and the castle's cells, a prop on one is drawn at %.2f; after the facing is chosen it is back at %.2f and its cell is out (the walked path stays while the walk is shown)" % [str(at), arrow_cells.size(), alpha_in_facing, picture.modulate.a])
+	prop.queue_free()
 	await _close()
 
 
