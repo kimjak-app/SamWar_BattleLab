@@ -111,9 +111,28 @@ func run() -> void:
 	var ending_seen := false
 	var log_seen := 0
 	var ending_during_cutin := 0
+	# Queue 51 (measurement only): the frame clock around every cut-in. frame_log = [usec at this frame's start, the
+	# frame's process delta (scaled), Engine.time_scale]; a cut-in started in frame N is first seen here at frame N + 1.
+	var frame_log := []
+	var span_probe := [] # per cut-in: {caster, started_msec, frame_n_usec, deltas (real ms of frames N, N+1, N+2), scale, done_usec}
+	var probe_open := false
 	for i in range(200000):
 		await process_frame
 		frames += 1
+		frame_log.append([Time.get_ticks_usec(), root.get_process_delta_time(), Engine.time_scale])
+		if frame_log.size() > 8: frame_log.pop_front()
+		if probe_open:
+			var probe: Dictionary = span_probe[-1]
+			if (probe.deltas as Array).size() < 3: probe.deltas.append(snappedf(float(frame_log[-1][1]) / float(frame_log[-1][2]) * 1000.0, 0.1))
+			if not probe.has("done_usec"):
+				# what the timer has been fed (frame deltas / time scale) against the wall clock, frame by frame
+				var fed := float(frame_log[-1][1]) / float(frame_log[-1][2]) * 1000.0
+				var wall := float(frame_log[-1][0] - frame_log[-2][0]) / 1000.0 if frame_log.size() >= 2 else fed
+				probe["fed_ms"] = float(probe.get("fed_ms", 0.0)) + fed
+				probe["frames"] = int(probe.get("frames", 0)) + 1
+				probe["lost_ms"] = float(probe.get("lost_ms", 0.0)) + maxf(0.0, wall - fed)
+				probe["longest_frame_ms"] = maxf(float(probe.get("longest_frame_ms", 0.0)), wall)
+				if hud.cutin_tween_done: probe["done_usec"] = Time.get_ticks_usec()
 		var log: Array = b.tactic_event_log.export()
 		while log_seen < log.size():
 			var ev: Dictionary = log[log_seen]
@@ -129,6 +148,9 @@ func run() -> void:
 		if playing and not was_playing:
 			cut_start = frames
 			cut_msec = hud.cutin_started_msec
+			span_probe.append({"caster":h.shell.cutin_log[-1].caster if h.shell.cutin_log.size() else "?", "started_msec":cut_msec, "frame_n_usec":frame_log[-2][0] if frame_log.size() >= 2 else 0,
+				"deltas":[snappedf(float(frame_log[-2][1]) / float(frame_log[-2][2]) * 1000.0, 0.1) if frame_log.size() >= 2 else -1.0, snappedf(float(frame_log[-1][1]) / float(frame_log[-1][2]) * 1000.0, 0.1)], "scale":Engine.time_scale})
+			probe_open = true
 			observe_lags.append(Time.get_ticks_msec() - cut_msec)
 			presented_before = lab.skill_presentations.size() + lab.enemy_skill_presentations.size()
 		if playing:
@@ -136,6 +158,7 @@ func run() -> void:
 			if lab.skill_presentations.size() + lab.enemy_skill_presentations.size() != presented_before: hold_violations.append([frames, h.shell.cutin_log[-1].caster if h.shell.cutin_log.size() else "?"])
 			if not lab.hud_cutin_hold: lock_bad += 1
 			if not lab._presentation_busy(): auto_wait_bad += 1
+		if was_playing and not playing: probe_open = false
 		if was_playing and not playing: cutin_spans.append([h.shell.cutin_log[-1].caster, cut_start, frames, (Time.get_ticks_msec() - cut_msec) / 1000.0])
 		was_playing = playing
 		if result_frame < 0 and not lab.battle_result.is_empty(): result_frame = frames
@@ -172,6 +195,15 @@ func run() -> void:
 	print("[CUTIN] speed x", lab.SPEED_STEPS[lab.speed_index], " Engine.time_scale=", Engine.time_scale, " casts (caster, skill, frames to first effect, real s)=", timing)
 	print("[CUTIN] 3D cut-ins (caster, start frame, end frame, real s)=", cutin_spans, " routes=", h.shell.cutin_log.map(func(c): return [c.caster, c.route]))
 	print("[CUTIN] observe lag ms=", observe_lags)
+	# Queue 51: caster | time scale | stamp - start of frame N (ms) | real delta of frames N, N+1, N+2 (ms; frame N's
+	# delta is the length of frame N-1) | timer end - stamp (s) | 4.01 - (stamp - frame N start) - delta N (s) | span (s)
+	for index in range(span_probe.size()):
+		var probe: Dictionary = span_probe[index]
+		var before_stamp := float(probe.started_msec) - float(probe.frame_n_usec) / 1000.0
+		var timer_s := (float(probe.get("done_usec", 0)) / 1000.0 - float(probe.started_msec)) / 1000.0
+		print("[CUTIN_PROBE] %s | x%s | %.1f | %s | %.3f | %.3f | %.3f | frames %d, fed %.0f ms, wall time the engine did not feed %.0f ms, longest frame %.0f ms" % [probe.caster, str(probe.scale), before_stamp, str(probe.deltas), timer_s,
+			4.01 - before_stamp / 1000.0 - float(probe.deltas[0]) / 1000.0, float(cutin_spans[index][3]) if index < cutin_spans.size() else -1.0,
+			int(probe.get("frames", 0)), float(probe.get("fed_ms", 0.0)), float(probe.get("lost_ms", 0.0)), float(probe.get("longest_frame_ms", 0.0))])
 	print("[CUTIN] toasts=", hud.toasts_played, " still toasts=", hud.still_toasts_played, " ending=", hud.endings_played, " frames: result ", result_frame, " ending ", ending_frame, " panel ", panel_frame)
 	await h.close_shell(self)
 	print("[CUTIN] checks=", h.checks, " failures=", h.failures)
