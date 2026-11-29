@@ -8,6 +8,7 @@ extends SceneTree
 ##
 ## Needs a window (a headless run has no renderer): exit code 2 without one.
 const Describe := preload("res://tools/worldmap_capture_describe.gd")
+const Flags := preload("res://tools/worldmap_capture_flags.gd")
 const WORLDMAP := "res://WorldMap.tscn"
 const SAVES := ["user://worldmap_left_panel_state.json", "user://worldmap_manual_save.json"]
 const SETTINGS_3D := "user://worldmap_capture_3d.cfg"
@@ -34,6 +35,18 @@ const STATES := [
 	["12b", "태수임명성", "개성 (governor 척준경): the governor option opened"],
 ]
 
+## Order section 4 / 7: the densest flag areas (a seed city and the cities nearest to it) and the two areas whose flags
+## markers.json moves sideways, each at three zooms (the camera's own far limit, the middle, near).
+## label, cities (the listed ones that exist; "+N" = the seed's N nearest cities)
+const FLAG_AREAS := [
+	["한반도남부", ["hanseong", "sabi", "gyeongju", "goryeong", "jeonju"], 0],
+	["기나이", ["kyoto"], 5],
+	["중원북부", ["luoyang"], 5],
+	["옆이동_평양한성사비", ["pyeongyang", "hanseong", "sabi"], 0],
+	["옆이동_교토오사카", ["kyoto", "osaka"], 0],
+]
+const FLAG_ZOOMS := [["far", -1.0], ["middle", 0.5], ["near", 0.85]]
+
 var _main: Node
 var _host: Node
 var _nav: Node
@@ -48,11 +61,15 @@ func _initialize() -> void:
 
 
 static func parse_args(args: PackedStringArray) -> Dictionary:
-	var options := {"out": "", "sizes": RESOLUTIONS.duplicate(), "states": []}
+	var options := {"out": "", "sizes": RESOLUTIONS.duplicate(), "states": [], "flags": false, "transitions": false}
 	var i := 0
 	while i < args.size():
 		var key := args[i]
 		var value := args[i + 1] if i + 1 < args.size() else ""
+		if key == "--flags" or key == "--transitions":
+			options[key.trim_prefix("--")] = true
+			i += 1
+			continue
 		match key:
 			"--out": options.out = value
 			"--size":
@@ -232,6 +249,114 @@ func shoot(stem: String, record: Dictionary) -> void:
 	file.close()
 
 
+## Order sections 4 and 7: flag pictures and their .json (flag rects, overlapping pairs, name cover, what a click selects).
+func capture_flags(size: Vector2i, summary: Array) -> void:
+	if not is_3d():
+		printerr("[WORLDMAP_CAPTURE] --flags needs the 3D map")
+		return
+	await reset()
+	var root3d: Node = _host.adapter.root3d
+	var camera = _host.adapter.get_camera()
+	var known: Dictionary = root3d.get("marker_xz")
+	for area in FLAG_AREAS:
+		var cities: Array = (area[1] as Array).filter(func(c): return known.has(c))
+		if int(area[2]) > 0 and not cities.is_empty(): cities = Flags.nearest(root3d, cities[0], int(area[2]))
+		if cities.is_empty(): continue
+		var centre := Flags.centre_of(root3d, cities)
+		for zoom in FLAG_ZOOMS:
+			var value: float = float(camera.get("zoom_min")) if float(zoom[1]) < 0.0 else float(zoom[1])
+			camera.call("set_view", centre, value, 0.0, true)
+			await frames(8)
+			var record: Dictionary = Flags.describe(root3d, camera, Vector2(root.size))
+			record["area"] = area[0]
+			record["area_cities"] = cities
+			record["zoom"] = {"label": zoom[0], "value": snappedf(float(camera.get("zoom")), 0.001), "zoom_min": snappedf(float(camera.get("zoom_min")), 0.001)}
+			record["resolution"] = [size.x, size.y]
+			var stem := "worldmap_flags_%s_%s_%dx%d" % [area[0], zoom[0], size.x, size.y]
+			await shoot(stem, record)
+			var in_area: Array = (record.overlapping_pairs as Array).filter(func(p): return cities.has(p.a) and cities.has(p.b))
+			var wrong: Array = cities.filter(func(c): return (record.flags as Dictionary).has(c) and not bool(record.flags[c].clicks_own_city))
+			summary.append({"file": stem, "flags_on_screen": record.flags_on_screen, "overlapping_pairs": (record.overlapping_pairs as Array).size(), "pairs_in_area": in_area.size(), "flags_not_selecting_own_city": wrong})
+			print("[WORLDMAP_CAPTURE] %s | zoom %.3f | flags %d | overlapping pairs %d (in area %d) | area flags whose body centre selects another city %s" % [stem, float(camera.get("zoom")), record.flags_on_screen,
+				(record.overlapping_pairs as Array).size(), in_area.size(), str(wrong)])
+
+
+func now_open() -> Dictionary:
+	var record: Dictionary = Describe.describe(_main, Vector2(root.size))
+	return {"windows": (record.windows as Array).filter(func(w): return not w.side_panel).map(func(w): return w.name), "selected_city": str(_main.get("selected_city_id")), "open_menu": str(_router.get("open_menu")),
+		"primary_tab": str(_main.get("_unified_primary_tab")), "detail_tab": str(_main.get("_selected_city_detail_tab")), "diplomacy_spy_tab": str(_main.get("_selected_diplomacy_spy_tab")),
+		"window_rects": (record.windows as Array).map(func(w): return w.rect)}
+
+
+func press_key(keycode: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = keycode
+		event.physical_keycode = keycode
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await frames(2)
+	await frames(6)
+
+
+## A left click on a point of the map no HUD rect covers (searched on a coarse grid, from the lower left).
+func click_empty_map() -> Array:
+	var record: Dictionary = Describe.describe(_main, Vector2(root.size))
+	var rects: Array = (record.windows as Array).map(func(w): return Rect2(w.rect[0], w.rect[1], w.rect[2], w.rect[3]).grow(12.0))
+	for button in record.buttons: rects.append(Rect2(button.rect[0], button.rect[1], button.rect[2], button.rect[3]).grow(12.0))
+	if (record.turn_button as Dictionary).has("rect"): rects.append(Rect2(record.turn_button.rect[0], record.turn_button.rect[1], record.turn_button.rect[2], record.turn_button.rect[3]).grow(40.0))
+	var point := Vector2(-1, -1)
+	for y in range(int(root.size.y) - 60, 100, -40):
+		for x in range(420, int(root.size.x) - 100, 40):
+			var candidate := Vector2(x, y)
+			if not rects.any(func(r): return (r as Rect2).has_point(candidate)):
+				point = candidate
+				break
+		if point.x >= 0.0: break
+	if point.x < 0.0: return []
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = point
+		event.global_position = point
+		Input.parse_input_event(event)
+		await frames(2)
+	await frames(10)
+	return [point.x, point.y]
+
+
+## Order section 5: for each centre window - open it, press Esc, open it again, click an empty point of the map. What is
+## open, the selected city and the tabs are written after every step. Recorded as the game behaves now.
+func capture_transitions(size: Vector2i, summary: Array) -> void:
+	var rows := []
+	for state in STATES:
+		if state[0] in ["01", "12a", "12b"]: continue
+		var row := {"state": state[0], "label": state[1], "steps": []}
+		await make_state(state[0])
+		row.steps.append({"step": "open", "now": now_open()})
+		if state[0] in ["02", "03", "04", "07", "08"]:
+			_main.call("_on_unified_primary_tab_pressed", "trade")
+			await frames(6)
+			row.steps.append({"step": "primary tab 무역", "now": now_open()})
+			_main.call("_on_unified_primary_tab_pressed", "city-detail")
+			await frames(6)
+			row.steps.append({"step": "primary tab 도시 상세 (back)", "now": now_open()})
+		await press_key(KEY_ESCAPE)
+		row.steps.append({"step": "Esc", "now": now_open()})
+		await make_state(state[0])
+		var point := await click_empty_map()
+		row.steps.append({"step": "left click on empty map", "point": point, "now": now_open()})
+		rows.append(row)
+		print("[WORLDMAP_CAPTURE] transitions %s %s | %s" % [state[0], state[1], " -> ".join((row.steps as Array).map(func(s): return "%s: %s" % [s.step, str(s.now.windows)]))])
+	var stem := "worldmap_transitions_%dx%d" % [size.x, size.y]
+	var file := FileAccess.open(_out.path_join(stem + ".json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify(rows, "  "))
+	file.close()
+	summary.append({"file": stem, "rows": rows.size()})
+	await reset()
+
+
 func run() -> void:
 	var options := parse_args(OS.get_cmdline_user_args())
 	if options.has("error"):
@@ -257,6 +382,12 @@ func run() -> void:
 			restore_saves()
 			quit(1)
 			return
+		if bool(options.flags):
+			await capture_flags(size, summary)
+			continue
+		if bool(options.transitions):
+			await capture_transitions(size, summary)
+			continue
 		for state in STATES:
 			if not (options.states as Array).is_empty() and not (options.states as Array).has(state[0]): continue
 			_notes.clear()
