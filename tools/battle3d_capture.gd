@@ -39,6 +39,8 @@ extends SceneTree
 ##                       e.g. --play "select 4,6;move 7,5;face right;wait"  (each step waits for the engine to settle)
 ## Queue 49:
 ##   --board default18x10|pc20   the board profile of this run (default: default18x10; pc20 = the PC 20x20 board)
+##   --camera C --guide  (section 11) one camera C picture with the castle's reference points marked + a .json with the
+##                       screen pixel of those points and of every cell centre (guide_castle_camC_<board>.png / .json)
 ##   --camera C          the whole pc20 board: camera B's angles (yaw 0.32, distance 43, height 28), focus (30, 0, 30), size 48
 ## Game scenes and scripts are not touched: every change is made on this run's own instance.
 
@@ -279,6 +281,9 @@ func _run() -> void:
 	root.add_child(preview)
 	await process_frame
 	var field: Node = preview.get("field")
+	if bool(options.guide) and str(options.camera) == "C" and (options.given as Array).has("camera"):
+		await _write_camera_guide(preview, field, options)
+		return
 	if bool(options.guide):
 		_write_guides(preview, field, options)
 		return
@@ -481,6 +486,78 @@ func _hide_layers(node: Node) -> void:
 		(node as CanvasLayer).visible = false
 	for child in node.get_children():
 		_hide_layers(child)
+
+
+## Queue 49 (section 11): `--camera C --guide` - one camera C picture of the board with the castle's reference points
+## marked, and a .json with the screen pixel of those points and of every cell centre, for fitting a castle picture.
+## Capture output only; nothing of it is in the game.
+func _write_camera_guide(preview: Node3D, field: Node, options: Dictionary) -> void:
+	options["units"] = false
+	_apply_options(preview, field, options)
+	var board = preview.get("board")
+	var camera: Camera3D = preview.get("camera")
+	var pose := camera_pose("C", options)
+	camera.size = float(pose.size)
+	camera.position = pose.position
+	camera.look_at(pose.focus)
+	for i in SETTLE_FRAMES:
+		await process_frame
+	var castle: Dictionary = (board.terrain_data as Dictionary).get("castle", {})
+	var points: Array = []   # [name, world x, world z]
+	if not castle.is_empty():
+		var x0 := float(int(castle.columns[0])) * 3.0
+		var x1 := float(int(castle.columns[1]) + 1) * 3.0
+		var z0 := float(int(castle.rows[0])) * 3.0
+		var z1 := float(int(castle.rows[1]) + 1) * 3.0
+		points = [["castle_corner_nw", x0, z0], ["castle_corner_ne", x1, z0], ["castle_corner_sw", x0, z1], ["castle_corner_se", x1, z1],
+			["castle_south_wall_foot", (x0 + x1) * 0.5, z1], ["east_gate_cell_5_4", (float(int(castle.gate[0])) + 0.5) * 3.0, (float(int(castle.gate[1])) + 0.5) * 3.0],
+			["north_arrival_cell_2_3", 7.5, 10.5]]
+	var layer := CanvasLayer.new()
+	root.add_child(layer)
+	var marked := {}
+	for point in points:
+		var world := Vector3(float(point[1]), float(board.height(float(point[1]), float(point[2]))), float(point[2]))
+		var pixel: Vector2 = camera.unproject_position(world)
+		marked[str(point[0])] = {"world_m": [world.x, world.y, world.z], "pixel": [snappedf(pixel.x, 0.1), snappedf(pixel.y, 0.1)]}
+		var dot := ColorRect.new()
+		dot.color = Color(1.0, 0.1, 0.1)
+		dot.size = Vector2(9, 9)
+		dot.position = pixel - Vector2(4.5, 4.5)
+		layer.add_child(dot)
+		var label := Label.new()
+		label.text = str(point[0])
+		label.add_theme_font_size_override("font_size", 14)
+		label.add_theme_color_override("font_outline_color", Color.BLACK)
+		label.add_theme_constant_override("outline_size", 5)
+		label.position = pixel + Vector2(8, -10)
+		layer.add_child(label)
+	var cells: Array = []
+	for y in board.PLAY_SIZE.y:
+		for x in board.PLAY_SIZE.x:
+			var centre: Vector3 = board.world(Vector2i(x, y))
+			var pixel: Vector2 = camera.unproject_position(centre)
+			cells.append({"cell": [x, y], "terrain": str(board.terrain(Vector2i(x, y))), "pixel": [snappedf(pixel.x, 0.1), snappedf(pixel.y, 0.1)]})
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	var out_dir := str(options.out)
+	if out_dir.is_empty():
+		out_dir = ProjectSettings.globalize_path("res://").path_join("../EASTWAR_battle3d_guides").simplify_path()
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var stem := "guide_castle_camC_%s" % str(options.board)
+	var saved := image.save_png(out_dir.path_join(stem + ".png"))
+	var size: Vector2i = options.size
+	var info := {
+		"board": str(options.board), "camera": "C", "camera_values": {"yaw": 0.32, "distance": 43.0, "height": 28.0, "focus": [pose.focus.x, pose.focus.y, pose.focus.z], "size": pose.size},
+		"image_size": [image.get_width(), image.get_height()], "requested_size": [size.x, size.y],
+		"pixel_origin": "top-left, x right, y down; pixel = the point's ground position (terrain height included)",
+		"points": marked, "cells": cells, "godot": Engine.get_version_info().get("string", ""), "commit": _commit_hash(),
+	}
+	var file := FileAccess.open(out_dir.path_join(stem + ".json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify(info, "  "))
+	file.close()
+	print("[BATTLE3D_CAPTURE] camera guide %s -> %s (%d points, %d cells)" % [str(options.board), out_dir.path_join(stem + ".png"), marked.size(), cells.size()])
+	quit(0 if saved == OK else 1)
 
 
 ## Queue 44b: the two guide drawings + their .json (origin, size, axes, resolution, legend, commit).

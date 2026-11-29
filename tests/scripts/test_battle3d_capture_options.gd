@@ -23,6 +23,7 @@ extends SceneTree
 # 10. the experiment is off unless the tool asks: on a real battle scene (Battle3D_EnginePlayLab) a run without picture
 #     options leaves the node count and every shader value of both materials as they were; --border off then reaches
 #     both of its materials; no game script loads the capture files
+# Queue 49: 11. --board default18x10|pc20 (default: default18x10) and --camera C (the whole pc20 board)
 
 const Board = preload("res://scripts/battle3d/lab_heightfield.gd")
 const Builder = preload("res://scripts/battle3d/terrain_board_builder.gd")
@@ -50,6 +51,7 @@ func _run() -> void:
 	_check_guide_and_props()
 	_check_border_both_materials()
 	_check_44c_options()
+	_check_board_and_camera_c()
 	await _check_battle_scene_untouched()
 	_finish()
 
@@ -121,7 +123,7 @@ func _check_args() -> void:
 		and is_equal_approx(float(Capture.shader_overrides(more).outer_ground_world_size), 180.0), "2. camera A, 1280x720, units / trees off, outer 180")
 	_expect(Capture.output_stem(off) == "battle3d_camB_1920x1080_border_off_paint" and Capture.output_stem(more) == "battle3d_camA_1280x720_border_on_outer180_nounits_notrees",
 		"2. output names (%s, %s)" % [Capture.output_stem(off), Capture.output_stem(more)])
-	for bad in [["--camera", "C"], ["--size", "big"], ["--border", "maybe"], ["--outer-size", "-5"], ["--wat", "1"]]:
+	for bad in [["--camera", "D"], ["--board", "pc18"], ["--size", "big"], ["--border", "maybe"], ["--outer-size", "-5"], ["--wat", "1"]]:
 		_expect(Capture.parse_args(PackedStringArray(bad)).has("error"), "2. bad argument rejected: %s" % " ".join(bad))
 
 
@@ -277,6 +279,18 @@ func _check_44c_options() -> void:
 		"9. a battle run without picture options hands the picture layer nothing; the preview gets all four")
 	for bad in [["--scene", "world"], ["--hud", "maybe"], ["--focus", "27"], ["--view-size", "0"], ["--tag", "a/b"], ["--play", "jump 1,2"], ["--play", "select 1"], ["--play", "face north"], ["--play", "wait now"], ["--play", "place 3,4"]]:
 		_expect(Capture.parse_args(PackedStringArray(bad)).has("error"), "9. bad argument rejected: %s" % " ".join(bad))
+
+
+## 11. queue 49: --board and --camera C
+func _check_board_and_camera_c() -> void:
+	var defaults: Dictionary = Capture.parse_args(PackedStringArray())
+	_expect(defaults.board == "default18x10" and Capture.output_stem(defaults) == "battle3d_camB_1920x1080_border_on", "11. no --board: the default 18x10 board, the output name as before")
+	var pc: Dictionary = Capture.parse_args(PackedStringArray(["--board", "pc20", "--camera", "c"]))
+	var pose: Dictionary = Capture.camera_pose("C")
+	_expect(not pc.has("error") and pc.board == "pc20" and pc.camera == "C" and Capture.output_stem(pc) == "battle3d_camC_1920x1080_border_on_pc20", "11. --board pc20 --camera C parse and name the output (%s)" % Capture.output_stem(pc))
+	_expect(pose.focus == Vector3(30.0, 0.0, 30.0) and is_equal_approx(float(pose.size), 48.0) and (pose.position as Vector3).is_equal_approx(Vector3(30.0 + sin(0.32) * 43.0, 28.0, 30.0 + cos(0.32) * 43.0))
+		and absf(float(pose.pitch_degrees) - 33.07) < 0.05, "11. camera C = camera B's angles on the pc20 board centre (30, 0, 30), size 48")
+	_expect(Capture.capture_record(pc, {}, {}).board == "pc20" and Capture.capture_record(defaults, {}, {}).board == "default18x10", "11. the .json names the board")
 
 
 ## 10. the real battle scene with the experiment off, then with only the border asked
