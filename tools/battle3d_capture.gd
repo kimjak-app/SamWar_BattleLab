@@ -37,6 +37,9 @@ extends SceneTree
 ##                       place <unit_id> C,R = a FIXTURE, not a game path: writes that unit's cell on this run's engine
 ##                       (the default battle has no ally beside the painted forest); written to the .json as "fixture"
 ##                       e.g. --play "select 4,6;move 7,5;face right;wait"  (each step waits for the engine to settle)
+## Queue 49:
+##   --board default18x10|pc20   the board profile of this run (default: default18x10; pc20 = the PC 20x20 board)
+##   --camera C          the whole pc20 board: camera B's angles (yaw 0.32, distance 43, height 28), focus (30, 0, 30), size 48
 ## Game scenes and scripts are not touched: every change is made on this run's own instance.
 
 const PREVIEW_SCENE := "res://scenes/battle3d/Terrain20x20_Preview.tscn"
@@ -53,17 +56,20 @@ const EXIT_BAD_ARGS := 3
 const HEADLESS_MESSAGE := "[BATTLE3D_CAPTURE] 화면이 있는 실행 필요: --headless 없이 실행하세요 (headless display has no renderer)."
 const SETTLE_FRAMES := 2
 const Layers := preload("res://tools/battle3d_capture_layers.gd")
+const BoardProfile := preload("res://scripts/battle3d/battle3d_board_profile.gd")
 
 ## 록비서 camera B: orthographic, yaw 0.32, horizontal distance 43, height 28, focus (27, 0, 5.5), size 42 (pitch ~33°).
 ## A = the preview's own start view (terrain_preview.gd: board centre, yaw 0.32, distance 43, height 40, size 60).
 const CAMERAS := {
 	"B": {"yaw": 0.32, "distance": 43.0, "height": 28.0, "focus": Vector3(27.0, 0.0, 5.5), "size": 42.0},
 	"A": {"yaw": 0.32, "distance": 43.0, "height": 40.0, "focus": Vector3(30.0, 0.0, 30.0), "size": 60.0},
+	"C": {"yaw": 0.32, "distance": 43.0, "height": 28.0, "focus": Vector3(30.0, 0.0, 30.0), "size": 48.0},
 }
 const DEFAULTS := {
 	"camera": "B", "size": Vector2i(1920, 1080), "border": true, "paint": "", "outer_size": 220.0,
 	"units": true, "trees": true, "out": "", "guide": false,
 	"scene": "preview", "hud": true, "play": [], "focus": NO_FOCUS, "view_size": 0.0, "tag": "",
+	"board": BoardProfile.DEFAULT,
 }
 
 var _hold_lab: Node = null   # battle scene: the lab whose camera focus / zoom this run holds
@@ -94,7 +100,7 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		match key:
 			"--camera":
 				if not CAMERAS.has(value.to_upper()):
-					options["error"] = "--camera must be A or B (%s)" % value
+					options["error"] = "--camera must be A, B or C (%s)" % value
 				options["camera"] = value.to_upper()
 			"--size":
 				var parts := value.to_lower().split("x")
@@ -115,6 +121,10 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 					options["outer_size"] = float(value)
 			"--out":
 				options["out"] = value
+			"--board":
+				if not BoardProfile.PROFILES.has(value):
+					options["error"] = "--board must be default18x10 or pc20 (%s)" % value
+				options["board"] = value
 			"--scene":
 				if not ["preview", "battle"].has(value.to_lower()):
 					options["error"] = "--scene must be preview or battle (%s)" % value
@@ -208,6 +218,7 @@ static func capture_record(options: Dictionary, applied: Dictionary, shot: Dicti
 	var size: Vector2i = options.size
 	var record := {
 		"scene": str(options.get("scene", "preview")),
+		"board": str(options.get("board", BoardProfile.DEFAULT)),
 		"camera": str(options.camera),
 		"requested_size": [size.x, size.y],
 		"options": applied,
@@ -231,6 +242,8 @@ static func output_stem(options: Dictionary) -> String:
 	if bool(options.get("props", false)):
 		tags.append("props")
 	var battle := str(options.get("scene", "preview")) == "battle"
+	if str(options.get("board", BoardProfile.DEFAULT)) != BoardProfile.DEFAULT:
+		tags.append(str(options.board))
 	if battle:
 		tags.append("hud" if bool(options.get("hud", true)) else "nohud")
 	if not str(options.get("tag", "")).is_empty():
@@ -255,6 +268,7 @@ func _run() -> void:
 		print("[BATTLE3D_CAPTURE] %s" % options.error)
 		quit(EXIT_BAD_ARGS)
 		return
+	BoardProfile.override = str(options.board)   # before any scene is made: the heightfield reads the board once
 	var size: Vector2i = options.size
 	DisplayServer.window_set_size(size)
 	root.size = size

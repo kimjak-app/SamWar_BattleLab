@@ -38,6 +38,7 @@ func _ready() -> void:
 	field = TerrainBuilder.new()
 	field.name = "Battlefield"
 	field.outer_ground_texture = OUTER_GROUND
+	field.play_cells = board.PLAY_SIZE # queue 49: the board profile's play area (18x10 unless pc20 is asked)
 	field.setup_from_board(board)
 	add_child(field)
 	trees_enabled = bool(field.scatter_inner_trees) or bool(field.scatter_boundary_trees)

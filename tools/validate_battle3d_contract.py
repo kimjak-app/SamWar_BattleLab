@@ -41,10 +41,16 @@ data=json.loads((ROOT/'assets/battle3d/heightfield.json').read_text(encoding='ut
 # 18x10 in its one definition; the board (ground, heights, terrain types) is 20x20 of 3 m cells; the height grid
 # covers the board at 0.5 m (20 x 3 / 0.5 + 1 = 121 per axis).
 heightfield=(S/'lab_heightfield.gd').read_text(encoding='utf8')
-play=re.findall(r'^const\s+PLAY_SIZE\s*:=\s*Vector2i\((\d+),\s*(\d+)\)',heightfield,re.M)
-assert play==[('18','10')], ('play area 18x10, defined once', play)
+# Queue 49: the play area comes from the board profile (one definition per board): default18x10 = 18x10, pc20 = 20x20;
+# the heightfield reads it there and holds no size of its own.
+profile=(S/'battle3d_board_profile.gd').read_text(encoding='utf8')
+play=re.findall(r'"play_cells":\s*Vector2i\((\d+),\s*(\d+)\)',profile)
+assert play==[('18','10'),('20','20')], ('play areas: default 18x10, pc20 20x20, each defined once', play)
+assert re.search(r'^const DEFAULT := "default18x10"$',profile,re.M) and re.search(r'^const PC20 := "pc20"$',profile,re.M)
+assert re.findall(r'^var PLAY_SIZE: Vector2i = Profile\.play_cells\(\)$',heightfield,re.M)==['var PLAY_SIZE: Vector2i = Profile.play_cells()'], 'the heightfield reads the play area from the profile'
+assert not re.search(r'Vector2i\(\s*(18|20)\s*,',heightfield), 'no play area size in the heightfield'
 assert 'grid_width=heightfield.PLAY_SIZE.x' in projection and 'grid_height=heightfield.PLAY_SIZE.y' in projection, 'the projection grid is the play area'
 assert (data['board']['width'],data['board']['height'])==(20,20), 'board 20x20'
 assert data['board']['cell_size']==3.0 and data['step']==0.5, 'cell 3 m, height step 0.5 m'
 assert (data['nx'],data['nz'])==(121,121) and len(data['heights'])==121 and all(len(r)==121 for r in data['heights']), 'height grid 121x121'
-print('BATTLE3D_CONTRACT PASS: 14-field ordered view contract, projection inheritance, engine query ownership, resources, play 18x10 / board 20x20 / heights 121x121 metadata')
+print('BATTLE3D_CONTRACT PASS: 14-field ordered view contract, projection inheritance, engine query ownership, resources, play 18x10 (default) or 20x20 (pc20) from the board profile / board 20x20 / heights 121x121 metadata')
