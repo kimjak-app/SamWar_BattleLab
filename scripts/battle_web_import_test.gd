@@ -13933,9 +13933,18 @@ func _tick_full_auto_battle_if_needed() -> void:
 
 
 func _get_auto_battle_max_steps() -> int:
+	# Queue 49b (approval Drive 171): the safety limit grows with the board. Its minimum (80) and maximum (200) are the
+	# 18x10 grid's (180 cells); a larger grid gets both times its cells / 180 (20x20: 177 and 444), because the two
+	# sides need more steps to meet. 18x10 and smaller grids keep 80 and 200. The limit still ends an auto run that
+	# does not finish.
 	var deployed_alive_count := _get_all_alive_unit_states_from_adapter().size()
 	var computed_budget := deployed_alive_count * AUTO_BATTLE_STEP_BUDGET_PER_DEPLOYED_UNIT
-	return clampi(maxi(AUTO_BATTLE_MIN_MAX_STEPS, computed_budget), AUTO_BATTLE_MIN_MAX_STEPS, AUTO_BATTLE_ABSOLUTE_MAX_STEPS)
+	var board_ratio := 1.0
+	if battle_grid_controller != null:
+		board_ratio = maxf(1.0, float(battle_grid_controller.grid_width * battle_grid_controller.grid_height) / 180.0)
+	var min_steps := int(AUTO_BATTLE_MIN_MAX_STEPS * board_ratio)
+	var max_steps := int(AUTO_BATTLE_ABSOLUTE_MAX_STEPS * board_ratio)
+	return clampi(maxi(min_steps, computed_budget), min_steps, max_steps)
 
 
 func _try_auto_attack_for_active_ally() -> bool:
