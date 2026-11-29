@@ -84,9 +84,24 @@ func run() -> void:
 		for i in range(3): await process_frame
 		hud.play_cutin(first_entry, 1.0 / scale)
 		var tween_at := -1.0
+		# Queue 51 section 5 (pictures only, in a window, when EASTWAR_CUTIN_SHOTS names a folder): the screen in the
+		# middle of the cut-in, on the first frame after the scene's tween ended, and on the last frame before the shell
+		# would end it.
+		var shots := OS.get_environment("EASTWAR_CUTIN_SHOTS") if DisplayServer.get_name() != "headless" else ""
+		var shot_mid := false
+		var last_image: Image = null
 		while not hud.cutin_schedule_done() and hud.cutin_seconds() < 12.0:
 			await process_frame
+			if not shots.is_empty():
+				if not shot_mid and hud.cutin_seconds() >= 2.0:
+					shot_mid = true
+					root.get_texture().get_image().save_png("%s/cutin_x%d_1_middle_%.3fs.png" % [shots, int(scale), hud.cutin_seconds()])
+				if hud.cutin_tween_done:
+					if tween_at < 0.0: root.get_texture().get_image().save_png("%s/cutin_x%d_2_after_tween_end_%.3fs.png" % [shots, int(scale), hud.cutin_seconds()])
+					last_image = root.get_texture().get_image()
+					last_image.set_meta("at", hud.cutin_seconds())
 			if tween_at < 0.0 and hud.cutin_tween_done: tween_at = hud.cutin_seconds()
+		if last_image != null: last_image.save_png("%s/cutin_x%d_3_last_before_end_%.3fs.png" % [shots, int(scale), float(last_image.get_meta("at"))])
 		real_spans.append([scale, snappedf(tween_at, 0.001), snappedf(hud.cutin_seconds(), 0.001)])
 		hud.end_cutin()
 	Engine.time_scale = 1.0
