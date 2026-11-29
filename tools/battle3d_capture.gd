@@ -8,7 +8,8 @@ extends SceneTree
 ##         --paint C:\dev\eastwar_art_local --out C:\dev\eastwar_art_local\captures
 ##
 ## Options (all optional):
-##   --camera A|B        A = the preview's own start view (1), B = 록비서 camera B (default B)
+##   --camera A|B|C      A = the preview's own start view (1), B = 록비서 camera B (the 18x10 board), C = the whole pc20
+##                       board (default C since queue 49b: pc20 is the reference board)
 ##   --size WxH          window / image size (default 1920x1080)
 ##   --border on|off     the play-area border line (default on)
 ##   --paint <folder>    board_paint.png -> in-board painted ground, outer_paint.png -> outside ground (each if present).
@@ -38,7 +39,8 @@ extends SceneTree
 ##                       (the default battle has no ally beside the painted forest); written to the .json as "fixture"
 ##                       e.g. --play "select 4,6;move 7,5;face right;wait"  (each step waits for the engine to settle)
 ## Queue 49:
-##   --board default18x10|pc20   the board profile of this run (default: default18x10; pc20 = the PC 20x20 board)
+##   --board default18x10|pc20   the board profile of this run (default: pc20, the PC 20x20 board, since queue 49b;
+##                       default18x10 = the regression board, its output name carries "_default18x10")
 ##   --camera C --guide  (section 11) one camera C picture with the castle's reference points marked + a .json with the
 ##                       screen pixel of those points and of every cell centre (guide_castle_camC_<board>.png / .json)
 ##   --camera C          the whole pc20 board: camera B's angles (yaw 0.32, distance 43, height 28), focus (30, 0, 30), size 48
@@ -68,10 +70,10 @@ const CAMERAS := {
 	"C": {"yaw": 0.32, "distance": 43.0, "height": 28.0, "focus": Vector3(30.0, 0.0, 30.0), "size": 48.0},
 }
 const DEFAULTS := {
-	"camera": "B", "size": Vector2i(1920, 1080), "border": true, "paint": "", "outer_size": 220.0,
+	"camera": "C", "size": Vector2i(1920, 1080), "border": true, "paint": "", "outer_size": 220.0,
 	"units": true, "trees": true, "out": "", "guide": false,
 	"scene": "preview", "hud": true, "play": [], "focus": NO_FOCUS, "view_size": 0.0, "tag": "",
-	"board": BoardProfile.DEFAULT,
+	"board": BoardProfile.PC20,
 }
 
 var _hold_lab: Node = null   # battle scene: the lab whose camera focus / zoom this run holds
@@ -220,7 +222,7 @@ static func capture_record(options: Dictionary, applied: Dictionary, shot: Dicti
 	var size: Vector2i = options.size
 	var record := {
 		"scene": str(options.get("scene", "preview")),
-		"board": str(options.get("board", BoardProfile.DEFAULT)),
+		"board": str(options.get("board", DEFAULTS.board)),
 		"camera": str(options.camera),
 		"requested_size": [size.x, size.y],
 		"options": applied,
@@ -244,7 +246,7 @@ static func output_stem(options: Dictionary) -> String:
 	if bool(options.get("props", false)):
 		tags.append("props")
 	var battle := str(options.get("scene", "preview")) == "battle"
-	if str(options.get("board", BoardProfile.DEFAULT)) != BoardProfile.DEFAULT:
+	if str(options.get("board", DEFAULTS.board)) != DEFAULTS.board:
 		tags.append(str(options.board))
 	if battle:
 		tags.append("hud" if bool(options.get("hud", true)) else "nohud")

@@ -5,11 +5,13 @@ extends SceneTree
 #     and the delta it was made with come from one frame (frame times may vary). Direction: screen right = world
 #     (cos yaw, 0, -sin yaw), screen down = (sin yaw, 0, cos yaw); length: zoom x 0.45 x delta (x sqrt 2 in a corner);
 #     at two yaws;
-#   - held at each corner long enough to cross the board, the focus stops at the play area's limits (0..54 m, 0..30 m,
-#     the 18x10 play area of 3 m cells written here) and never leaves them;
+#   - held at each corner long enough to cross the board, the focus stops at the play area's limits (the board
+#     profile's play area in 3 m cells: 0..54 m x 0..30 m on the default board, 0..60 m x 0..60 m on pc20) and never
+#     leaves them;
 #   - the mouse back in the middle: the focus stays.
-const PLAY_W := 18 * 3.0
-const PLAY_H := 10 * 3.0
+const Profile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
+var PLAY_W: float = Profile.play_cells().x * 3.0
+var PLAY_H: float = Profile.play_cells().y * 3.0
 var h
 
 class FrameProbe extends Node:

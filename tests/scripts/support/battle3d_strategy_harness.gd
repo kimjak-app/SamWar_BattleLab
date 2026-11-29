@@ -94,6 +94,10 @@ func strategy_display_probe(tree: SceneTree) -> void:
 			expect(false, "tick of %s shown before its replayed action completed" % shown.unit_id)
 	# Badge/unit panel status == engine status_effects whenever no enemy replay is pending.
 	if lab._enemy_presentation_busy(): return
+	# Queue 49b: the lab reads the engine's tactic log in its own _process, so an event the engine wrote later in this
+	# frame (a tick of a shaken enemy whose slot ends without a replay - seen on pc20, 관우 at round 8) is shown from the
+	# next frame on. The badge is compared once the lab has read the whole log.
+	if lab.tactic_cursor < lab.engine.get("tactic_event_log").export().size(): return
 	lab._sync_views()
 	for badge in lab.action_badges.get_children():
 		if not badge.visible: continue

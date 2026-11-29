@@ -17,6 +17,22 @@ extends SceneTree
 #     engine's own move search (BattleMovementQueryService.find_move_path, the grove handed through set_blocked_cells)
 #     finds the two main engagement routes (이순신's start -> 관우's, 관우's -> 이순신's) with exactly the search's step count,
 #     on no grove cell.
+# Queue 49b: the same test on another board (pc20). C4b / C4 / C1, the 12 cells, 32 trees as two groves of 16 and the
+# edge rule are the 18x10 board's design and stay as they were on the default board. On another board there is one
+# case, OWN: the board as its terrain file gives it, and what was a number here is read:
+#   - the grove = the forest cells of the profile's terrain file over the profile's play area; the cells handed to the
+#     engine grid (and blocked in the reach and route checks) = that file's cells of the profile's blocked types;
+#   - the tree count = the builder's own forest_tree_count, shared evenly: the groves (4-neighbour groups, found here)
+#     differ by at most one tree, and so do the cells of one grove (on the default board that is 16 a grove, 2-3 a cell);
+#   - the unit count = the file's start_cells, and every unit stands on one of them;
+#   - the edge rule: that board's forest may touch its edge (scenery forest of the default board is in its play area),
+#     so the check there is that the default groves (C4b) are still forest, off the edge, and that the file's
+#     changed_cells list changes no forest cell;
+#   - "was river or ford": the 0dd9239 types inside their 18x10 area, the default board's terrain file outside it.
+# Every tree on a forest cell of the play area, the crown overhang, the spacing, the triangle budget, the second build,
+# the distance from the start cells, the harnesses' fixed cells, the reach and the engine routes run on both boards.
+const Profile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
+const OWN := "own" # not the default board: the board's own terrain file, no combination written over it
 const Board = preload("res://scripts/battle3d/lab_heightfield.gd")
 const Builder = preload("res://scripts/battle3d/terrain_board_builder.gd")
 const Host := preload("res://scripts/battle3d/battle3d_engine_host.gd")
@@ -56,14 +72,14 @@ func crown(mesh: Mesh) -> float:
 
 func build(combo: String) -> Dictionary:
 	var board = Board.new()
-	if combo != Groves.DEFAULT: Groves.apply(board, combo) # the default is the file itself
+	if combo != Groves.DEFAULT and combo != OWN: Groves.apply(board, combo) # the default is the file itself
 	var field = Builder.new()
 	field.play_cells = board.PLAY_SIZE
 	field.setup_from_board(board)
 	root.add_child(field)
 	await process_frame
 	var mm: MultiMesh = field.forest_multimesh.multimesh
-	var out := {"board":board, "transforms":field.forest_tree_transforms.duplicate(), "count":mm.instance_count, "mesh":mm.mesh}
+	var out := {"board":board, "transforms":field.forest_tree_transforms.duplicate(), "count":mm.instance_count, "mesh":mm.mesh, "tree_count":field.forest_tree_count}
 	field.queue_free()
 	await process_frame
 	return out
@@ -74,6 +90,43 @@ func lab_forest(board) -> Array:
 	for y in range(board.PLAY_SIZE.y):
 		for x in range(board.PLAY_SIZE.x):
 			if board.terrain(Vector2i(x, y)) == "forest": out.append(Vector2i(x, y))
+	return out
+
+func lab_blocked(board) -> Array:
+	# As the lab hands them (battle3d_engine_play.gd blocked_cells): play-area cells of the profile's blocked types.
+	# The default board blocks the forest only: the same cells as lab_forest().
+	var out := []
+	for y in range(board.PLAY_SIZE.y):
+		for x in range(board.PLAY_SIZE.x):
+			if Profile.blocked_types().has(board.terrain(Vector2i(x, y))): out.append(Vector2i(x, y))
+	return out
+
+func file_cells(file: Dictionary, types: Array) -> Array:
+	# Read from the terrain file itself, not through the board: the profile's play-area cells of these types.
+	var out := []
+	for y in range(Profile.play_cells().y):
+		for x in range(Profile.play_cells().x):
+			if types.has(String(file.cells[y][x])): out.append(Vector2i(x, y))
+	return out
+
+func groves_of(cells: Array) -> Array:
+	# The test's own grouping: 4-neighbour groups of cells.
+	var left := {}
+	for c in cells: left[c] = true
+	var out := []
+	for start in cells:
+		if not left.has(start): continue
+		var grove := []
+		var todo := [start]
+		left.erase(start)
+		while not todo.is_empty():
+			var c: Vector2i = todo.pop_back()
+			grove.append(c)
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if left.has(c + d):
+					left.erase(c + d)
+					todo.append(c + d)
+		out.append(grove)
 	return out
 
 func unit_cells() -> Array:
@@ -121,9 +174,19 @@ func engine_route(from: Vector2i, to: Vector2i, grove: Array, size: Vector2i) ->
 
 func run() -> void:
 	var units := await unit_cells()
-	var old_types: Array = JSON.parse_string(FileAccess.get_file_as_string(OLD_TYPES)).types
+	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OLD_TYPES))
+	var old_types: Array = old.types
+	var old_area := Rect2i(0, 0, int(old.play_size[0]), int(old.play_size[1]))
+	var is_default := Profile.is_default()
+	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Profile.terrain_path()))
+	var default_cells: Array = JSON.parse_string(FileAccess.get_file_as_string(Profile.PROFILES[Profile.DEFAULT].terrain_path)).cells
+	var changed := {} # the board's own record of the cells it changed from the default terrain file: cell -> [from, to]
+	for change in file.get("changed_cells", []): changed[Vector2i(int(change.cell[0]), int(change.cell[1]))] = [String(change.from), String(change.to)]
+	var starts := [] # the file's start cells (a board that lists them)
+	for side in ["ally", "enemy"]:
+		for c in file.get("start_cells", {}).get(side, []): starts.append(Vector2i(int(c[0]), int(c[1])))
 	var summary := {}
-	for combo in Groves.COMBOS:
+	for combo in (Groves.COMBOS.keys() if is_default else [OWN]):
 		var b: Dictionary = await build(combo)
 		var board = b.board
 		var handed := lab_forest(board)
@@ -133,14 +196,23 @@ func run() -> void:
 		var grid := BattleGridController.new()
 		grid.grid_width = board.PLAY_SIZE.x
 		grid.grid_height = board.PLAY_SIZE.y
-		grid.set_blocked_cells(handed)
-		expect(handed.size() == 12 and Groves.cells(combo).all(func(c): return handed.has(c)) and grid.blocked_cells.size() == 12, "%s: the lab hands the engine the 12 grove cells (handed %s, blocked %d)" % [combo, str(handed), grid.blocked_cells.size()])
+		# The default board: the combination's 12 cells, which are all it blocks. Another board: read from its file.
+		var want_grove: Array = Groves.cells(combo) if is_default else file_cells(file, ["forest"])
+		var want_blocked: Array = want_grove if is_default else file_cells(file, Profile.blocked_types())
+		var blocked := lab_blocked(board)
+		var in_blocked := {}
+		for c in blocked: in_blocked[c] = true
+		grid.set_blocked_cells(blocked)
+		var grove_ok: bool = handed.size() == want_grove.size() and (handed.size() == 12 or not is_default) and want_grove.all(func(c): return handed.has(c))
+		var blocked_ok: bool = blocked.size() == want_blocked.size() and want_blocked.all(func(c): return in_blocked.has(c)) and grid.blocked_cells.size() == want_blocked.size()
+		expect(grove_ok and blocked_ok, "%s: the lab hands the engine the %d grove cells (handed %s, blocked %d of %d)" % [combo, want_grove.size(), str(handed), grid.blocked_cells.size(), want_blocked.size()])
 		grid.free()
 		var mesh: Mesh = b.mesh
 		var per_tree := triangles(mesh)
 		var radius := crown(mesh)
 		var ts: Array = b.transforms
-		expect(b.count == TREES and ts.size() == TREES and per_tree * b.count <= TREES_MAX, "%s: %d trees (MultiMesh %d) x %d triangles = %d <= %d" % [combo, ts.size(), b.count, per_tree, per_tree * b.count, TREES_MAX])
+		var want_trees: int = TREES if is_default else int(b.tree_count) # another board: the builder's own count
+		expect(b.count == want_trees and ts.size() == want_trees and per_tree * b.count <= TREES_MAX, "%s: %d trees (MultiMesh %d) x %d triangles = %d <= %d" % [combo, ts.size(), b.count, per_tree, per_tree * b.count, TREES_MAX])
 		var by_cell := {}
 		var off := []
 		var over := []
@@ -173,7 +245,19 @@ func run() -> void:
 		var left := 0
 		for c in grove:
 			if c.x <= 8: left += by_cell.get(c, []).size()
-		expect(counts.all(func(n): return n >= 2 and n <= 3) and left == 16, "%s: 2-3 trees a cell %s, 16 a grove (left %d)" % [combo, str(counts), left])
+		if is_default:
+			expect(counts.all(func(n): return n >= 2 and n <= 3) and left == 16, "%s: 2-3 trees a cell %s, 16 a grove (left %d)" % [combo, str(counts), left])
+		else:
+			# The same rule with nothing written: the trees are shared evenly between the groves and, in a grove,
+			# between its cells (neither differs by more than one), and every tree is counted in a grove.
+			var per_grove := []
+			var uneven := []
+			for g in groves_of(grove):
+				var in_cells: Array = g.map(func(c): return by_cell.get(c, []).size())
+				per_grove.append(in_cells.reduce(func(a, n): return a + n, 0))
+				if in_cells.max() - in_cells.min() > 1: uneven.append([g[0], in_cells])
+			var planted: int = per_grove.reduce(func(a, n): return a + n, 0)
+			expect(not per_grove.is_empty() and planted == want_trees and per_grove.max() - per_grove.min() <= 1 and uneven.is_empty(), "%s: %d trees shared evenly between %d groves %s and between a grove's cells %s (uneven %s)" % [combo, want_trees, per_grove.size(), str(per_grove), str(counts), str(uneven)])
 		expect(close.is_empty(), "%s: trees of one cell >= %.1f m apart (%s)" % [combo, SPACING, str(close)])
 		var again: Dictionary = await build(combo)
 		expect(again.transforms == ts, "%s: a second build gives the same %d trees" % [combo, ts.size()])
@@ -181,27 +265,40 @@ func run() -> void:
 		for u in units:
 			for c in grove:
 				if absi(u[1].x - c.x) + absi(u[1].y - c.y) < 2: near.append([u[0], u[1], c])
-		expect(units.size() == 10 and near.is_empty(), "%s: the %d start/arrival cells are >= 2 cells from the grove (%s)" % [combo, units.size(), str(near)])
+		# The default board: 10 units. Another board: as many as its file lists start cells, each unit on one of them.
+		var units_ok: bool = units.size() == 10 if is_default else (not starts.is_empty() and units.size() == starts.size() and units.all(func(u): return starts.has(u[1])))
+		expect(units_ok and near.is_empty(), "%s: the %d start/arrival cells are >= 2 cells from the grove (%s)" % [combo, units.size(), str(near)])
 		var fixed := grove.filter(func(c): return FIXED.any(func(r): return r.has_point(c)))
 		expect(fixed.is_empty(), "%s: no grove cell on the harnesses' fixed far-unit cells (0..3,9)/(14..17,0) (%s)" % [combo, str(fixed)])
 		if combo == Groves.DEFAULT:
 			var edge := grove.filter(func(c): return c.x == 0 or c.y == 0 or c.x == board.PLAY_SIZE.x - 1 or c.y == board.PLAY_SIZE.y - 1)
 			expect(edge.is_empty(), "%s (default): no grove cell on the play area's edge (%s)" % [combo, str(edge)])
-		var wet := grove.filter(func(c): return String(old_types[c.y][c.x]) in ["river", "ford"])
+		elif combo == OWN:
+			# Queue 49b: the edge rule is the default groves' (C4b). This board's own forest may stand on its edge; what
+			# is checked is that the default groves are forest here too, off this play area's edge, and that the file
+			# lists no change of a forest cell.
+			var default_grove: Array = Groves.cells(Groves.DEFAULT)
+			var edge := default_grove.filter(func(c): return c.x == 0 or c.y == 0 or c.x == board.PLAY_SIZE.x - 1 or c.y == board.PLAY_SIZE.y - 1)
+			var forest_changes := changed.keys().filter(func(c): return changed[c].has("forest"))
+			var still_forest: bool = default_grove.all(func(c): return in_grove.has(c))
+			expect(still_forest and edge.is_empty() and forest_changes.is_empty(), "%s: the default groves are forest here, none on the play area's edge (%s), no listed change of a forest cell (%s)" % [combo, str(edge), str(forest_changes)])
+		# Inside the 0dd9239 area its types; outside it (another board's wider play area) the default board's terrain file.
+		var wet := grove.filter(func(c): return [String(old_types[c.y][c.x] if old_area.has_point(c) else default_cells[c.y][c.x]), changed.get(c, [""])[0]].any(func(kind): return kind in ["river", "ford"]))
 		expect(wet.is_empty(), "%s: no grove cell was river or ford (%s)" % [combo, str(wet)])
 		var size: Vector2i = board.PLAY_SIZE
 		var cell_of := {}
 		for u in units: cell_of[u[0]] = u[1]
 		var yi: Vector2i = cell_of.get("yi_sunsin", Vector2i(-1, -1))
 		var guan: Vector2i = cell_of.get("guan_yu", Vector2i(-1, -1))
-		var from_yi := steps(yi, in_grove, size)
-		expect(from_yi.size() == size.x * size.y - grove.size(), "%s: from 이순신 %s the search reaches all %d other play cells (reached %d)" % [combo, yi, size.x * size.y - grove.size(), from_yi.size()])
+		# Queue 49b: blocked = the grove on the default board; another board blocks its other blocked types as well.
+		var from_yi := steps(yi, in_blocked, size)
+		expect(from_yi.size() == size.x * size.y - blocked.size(), "%s: from 이순신 %s the search reaches all %d other play cells (reached %d)" % [combo, yi, size.x * size.y - blocked.size(), from_yi.size()])
 		var routes := []
 		for pair in [[yi, guan], [guan, yi]]:
-			var path := engine_route(pair[0], pair[1], grove, size)
-			var want: int = steps(pair[0], in_grove, size).get(pair[1], -1)
+			var path := engine_route(pair[0], pair[1], blocked, size)
+			var want: int = steps(pair[0], in_blocked, size).get(pair[1], -1)
 			routes.append([pair[0], pair[1], path.size() - 1, want])
-			expect(want > 0 and path.size() - 1 == want and path.front() == pair[0] and path.back() == pair[1] and not path.any(func(c): return in_grove.has(c)),
+			expect(want > 0 and path.size() - 1 == want and path.front() == pair[0] and path.back() == pair[1] and not path.any(func(c): return in_blocked.has(c)),
 				"%s: the engine's move search %s -> %s takes %d steps = the search's %d, on no grove cell" % [combo, pair[0], pair[1], path.size() - 1, want])
 		summary[combo] = {"routes":routes, "trees":ts.size(), "tris":per_tree * b.count, "worst_overhang":snappedf(worst, 0.001), "per_cell":counts}
 	print("[T2_FOREST_GROVES] %s: %d checks, %d failures; %s" % ["PASS" if failures == 0 else "FAIL", checks, failures, summary])

@@ -1,9 +1,12 @@
 extends SceneTree
-# HUD block 4-4 test 4: the lab's zoom range by real mouse wheel on the scenario shell. The limits are written here:
-# zoom-out 42, zoom-in 20 (unchanged), the wheel step 3. The battle starts at the limit; 20 wheel-downs stay at 42;
-# wheel-ups go down by 3 to 20 and stay; one wheel-down from 20 is 23; the camera's orthographic size follows the zoom.
-const OUT := 42.0
+# HUD block 4-4 test 4: the lab's zoom range by real mouse wheel on the scenario shell. The zoom-out limit is the board
+# profile's (42 on the default board, 60 on pc20); zoom-in 20 and the wheel step 3 are written here. The battle starts
+# at the limit; 20 wheel-downs stay there; wheel-ups go down by 3 to 20 and stay; one wheel-down from 20 is 23; the
+# camera's orthographic size follows the zoom.
+const Profile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
 const IN := 20.0
+const STEP := 3.0
+var OUT: float = Profile.zoom_max()
 var h
 
 func _initialize() -> void:
@@ -25,18 +28,22 @@ func run() -> void:
 	await h.press_scenario(self, "default")
 	var lab = h.lab
 	for i in range(5): await process_frame
-	h.expect(lab.ZOOM_MAX == OUT and lab.ZOOM_MIN == IN, "constants ZOOM_MAX %s, ZOOM_MIN %s" % [lab.ZOOM_MAX, lab.ZOOM_MIN])
+	h.expect(lab.zoom_max == OUT and lab.ZOOM_MAX == 42.0 and (lab.ZOOM_MAX == OUT) == Profile.is_default() and lab.ZOOM_MIN == IN,
+		"the lab's zoom-out limit is the profile's (%s; the constant ZOOM_MAX %s is the default board's), ZOOM_MIN %s" % [lab.zoom_max, lab.ZOOM_MAX, lab.ZOOM_MIN])
 	h.expect(lab.zoom == OUT and is_equal_approx(lab.camera.size, OUT), "the battle starts at the zoom-out limit (zoom %s, camera size %s)" % [lab.zoom, lab.camera.size])
 	var seen := []
 	for i in range(20):
 		await wheel(true)
 		seen.append(lab.zoom)
-	h.expect(seen.all(func(z): return z == OUT), "20 wheel-downs never pass 42 (%s)" % str(seen))
+	h.expect(seen.all(func(z): return z == OUT), "20 wheel-downs never pass %s (%s)" % [OUT, str(seen)])
 	seen.clear()
-	for i in range(12):
+	for i in range(int(ceil((OUT - IN) / STEP)) + 5):
 		await wheel(false)
 		seen.append(lab.zoom)
-	h.expect(seen == [39.0, 36.0, 33.0, 30.0, 27.0, 24.0, 21.0, 20.0, 20.0, 20.0, 20.0, 20.0], "wheel-ups: 3 per step down to 20, then stay (%s)" % str(seen))
+	var ups := int(ceil((OUT - IN) / STEP)) + 5
+	var want := []
+	for i in range(ups): want.append(maxf(OUT - STEP * (i + 1), IN))
+	h.expect(seen == want, "wheel-ups: 3 per step down to 20, then stay (%s)" % str(seen))
 	await wheel(true)
 	h.expect(lab.zoom == 23.0 and is_equal_approx(lab.camera.size, 23.0), "one wheel-down from 20: 23 (zoom %s, camera size %s)" % [lab.zoom, lab.camera.size])
 	await h.close_shell(self)

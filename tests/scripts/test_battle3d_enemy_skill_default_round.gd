@@ -7,6 +7,9 @@ extends SceneTree
 # written into the tactic log while that enemy's completion still waits in the
 # replay queue: each shown once at its own point (the strategy only with the
 # replayed enemy_action_completed), the four cursors independent.
+# Queue 49b: the round limit 6 (and the step limit, 5 allies a round) is the default board's; another board gets the
+# limit World.round_limit gives for its start cells.
+const World = preload("res://tests/scripts/support/battle3d_test_world.gd")
 var h
 var injected := {}
 
@@ -29,7 +32,8 @@ func stop_now(battle: Node, max_round: int) -> bool:
 func direct_waits(rounds: int) -> Dictionary:
 	var host = await h.open_bare(self)
 	var battle: Node = host.battle
-	for step in range(20):
+	rounds = World.round_limit(rounds, battle)
+	for step in range(rounds * 5):
 		if stop_now(battle, rounds): break
 		battle.call("_select_ally_unit", battle.get("active_unit_state"), false, false, false)
 		battle.call("_end_ally_turn_by_wait")
@@ -53,6 +57,7 @@ func inject_probe(tree: SceneTree) -> void:
 		injected["held_seen"] = lab.pending_enemy_strategies.has(actor.unit_id)
 
 func run() -> void:
+	World.real_board = true # queue 49b: no fixture - the battle starts as the board starts it, on the board's own terrain
 	h = load("res://tests/scripts/support/battle3d_enemy_skill_harness.gd").new()
 	# (A) Default battle, all waits until round 3.
 	var direct: Dictionary = await direct_waits(6)
@@ -60,8 +65,9 @@ func run() -> void:
 	await h.open_lab(self)
 	var lab = h.lab
 	var battle: Node = lab.engine
-	for step in range(20):
-		if stop_now(battle, 6): break
+	var rounds: int = World.round_limit(6, battle)
+	for step in range(rounds * 5):
+		if stop_now(battle, rounds): break
 		h.click(battle.active_unit_state.grid_cell)
 		lab._sync_views()
 		h.press_wait()
@@ -71,7 +77,7 @@ func run() -> void:
 	td["tactic"] = battle.get("tactic_event_log").export()
 	var sn: Array = sides_names(battle)
 	var enemy_events: Array = h.enemy_skill_events(td.tactic, sn[0])
-	h.expect(not enemy_events.is_empty(), "default battle: an enemy used its skill by round 6")
+	h.expect(not enemy_events.is_empty(), "default battle: an enemy used its skill by round %d (6 on the default board)" % rounds)
 	h.expect(direct.writes == td.writes and h.fingerprint.diff(direct.units, td.units).is_empty() and h.fingerprint.diff(direct.controller, td.controller).is_empty(), "default battle: 3D waits == engine direct")
 	for name in direct.logs: h.expect(direct.logs[name] == td.logs[name], "default battle: " + name + " equal")
 	h.expect(direct.tactic == td.tactic, "default battle: tactic log equal")

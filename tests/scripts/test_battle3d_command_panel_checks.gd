@@ -7,6 +7,11 @@ extends SceneTree
 #   3. the move-range cells: the panel overlaps none of them (unless every near candidate does);
 #   4. the placement: the 2D candidates, clamp, distance weight and far penalty for several anchors;
 #   5. [책략] enabled: a real panel click = the lab's [책략] (_on_strategy_button_pressed, same engine fingerprint).
+# Queue 49b: check 3's live position. The 2D rule alone is the live position only while its choice is clear of the
+# selected unit's marker and of the HUD (true in the default board's start view). On pc20 the start view is the board's
+# zoom-out limit, the cells are smaller on screen and the 2D choice lands on the unit's own troop bar, so the panel
+# takes the best near 2D candidate clear of both (blocks 4-6b / 4-6c). expected_live() computes both cases here from
+# the same 2D candidates and score; the marker and HUD rectangles are read from the lab and the shell.
 var h
 var panel
 
@@ -103,6 +108,29 @@ func expected_position(k: Dictionary, anchor: Vector2, size: Vector2, view: Vect
 			best = p
 	return best
 
+func expected_live(k: Dictionary, anchor: Vector2, size: Vector2, view: Vector2, cells: Array, keep_clear: Array) -> Vector2:
+	# The 2D choice when it is clear of `keep_clear` (the selected unit's marker parts and the HUD's rectangles); else
+	# the best of the eight near candidates (same 2D score) that is clear of them; INF when there is none.
+	var want := expected_position(k, anchor, size, view, cells)
+	if not keep_clear.any(func(r): return Rect2(want, size).intersects(r)): return want
+	var best := Vector2.INF
+	var best_score := INF
+	var candidates := expected_candidates(k, anchor, size, view)
+	for i in range(int(k.NEAR_CANDIDATE_COUNT)):
+		var p: Vector2 = candidates[i]
+		if keep_clear.any(func(r): return Rect2(p, size).intersects(r)): continue
+		var grown := Rect2(p, size).grow(k.GRID_AVOID_PADDING)
+		var score := 0.0
+		for c in cells:
+			var o: Rect2 = grown.intersection(c)
+			if o.has_area(): score += o.get_area()
+		score += (p + size * 0.5).distance_to(anchor) * k.DISTANCE_SCORE_WEIGHT
+		score += float(i) * 0.01
+		if score < best_score:
+			best_score = score
+			best = p
+	return best
+
 func cell_box(lab, world: Vector3) -> Rect2:
 	# A cell's screen box: its four edge midpoints projected by the lab camera.
 	var half: float = lab.board.CELL * 0.5
@@ -158,7 +186,9 @@ func block43_additions() -> void:
 	var all_near_overlap := expected_candidates(k, anchor, panel.PANEL_SIZE, view).slice(0, 8).all(func(p): return boxes.any(func(c): return Rect2(p, panel.PANEL_SIZE).intersects(c)))
 	var overlapping := boxes.filter(func(c): return (c as Rect2).intersects(pr))
 	h.expect(overlapping.is_empty() or all_near_overlap, "the panel %s overlaps no move-range cell (%d overlap; every near candidate overlapping: %s)" % [pr, overlapping.size(), all_near_overlap])
-	h.expect(pr.position.is_equal_approx(expected_position(k, anchor, panel.PANEL_SIZE, view, avoid)), "live position = the 2D rule recomputed with the range cells and the unit's own cell %s / %s" % [pr.position, expected_position(k, anchor, panel.PANEL_SIZE, view, avoid)])
+	var keep_clear: Array = lab.unit_markers.rects_of(u.unit_id) + h.shell.hud_rects()
+	var want_live := expected_live(k, anchor, panel.PANEL_SIZE, view, avoid, keep_clear)
+	h.expect(pr.position.is_equal_approx(want_live), "live position = the 2D rule recomputed with the range cells and the unit's own cell (its best near candidate clear of the unit's marker and the HUD when the 2D choice %s is on one) %s / %s" % [expected_position(k, anchor, panel.PANEL_SIZE, view, avoid), pr.position, want_live])
 	# 1. N7 under a raised cost: the skill line shows the engine's effective cost, not the base cost.
 	var skill: Dictionary = b.call("_get_unique_skill_for_unit", u)
 	var base := int(skill.get("momentum_cost", 0))

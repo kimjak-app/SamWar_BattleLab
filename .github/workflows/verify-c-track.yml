@@ -447,6 +447,26 @@ jobs:
           done
           echo "$index" > "$RUNNER_TEMP/ci_test_index"
 
+      - name: 3D battle tests on the pc20 board
+        # Queue 49b: pc20 is the reference board. Every 3D battle test listed in this workflow (the steps above ran them
+        # on the default 18x10 board, the regression board) runs once more with EASTWAR_BATTLE_BOARD=pc20. The list is
+        # read from this file, so a test added above is run on both boards.
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t tests < <(grep -oE '^ +tests/scripts/test_(battle3d|unit3d)_[A-Za-z0-9_]+\.gd$' .github/workflows/verify-c-track.yml | tr -d ' ' | awk '!seen[$0]++')
+          echo "pc20: ${#tests[@]} tests"
+          test "${#tests[@]}" -ge 100
+          index=$(cat "$RUNNER_TEMP/ci_test_index" 2>/dev/null || echo 0)
+          for test_script in "${tests[@]}"; do
+            if (( index % SHARD_COUNT == SHARD )); then
+              echo "===== $test_script (shard $SHARD, pc20) ====="
+              EASTWAR_BATTLE_BOARD=pc20 timeout 300s godot --headless --path . --script "res://$test_script"
+            fi
+            index=$((index + 1))
+          done
+          echo "$index" > "$RUNNER_TEMP/ci_test_index"
+
       - name: Project parse and WorldMap/Battle Main load
         if: matrix.shard == 0
         shell: bash

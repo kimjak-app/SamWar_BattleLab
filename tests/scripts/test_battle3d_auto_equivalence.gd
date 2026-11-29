@@ -18,6 +18,7 @@ func ally_ids(battle: Node) -> Array:
 	return battle.get("all_battle_unit_states").filter(func(u): return u.side == "ally").map(func(u): return u.unit_id)
 
 func run() -> void:
+	preload("res://tests/scripts/support/battle3d_test_world.gd").real_board = true # queue 49b: no fixture - the battle starts as the board starts it, on the board's own terrain
 	h = load("res://tests/scripts/support/battle3d_auto_harness.gd").new()
 	for seed_value in seeds():
 		var t0 := Time.get_ticks_msec()

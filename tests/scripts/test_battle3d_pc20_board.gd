@@ -33,6 +33,11 @@ const KEPT_FOREST := [Vector2i(4, 2), Vector2i(5, 2)]
 const ALLY_START := Vector2i(16, 19)
 const PATH_GOALS := {"east gate front (6,4)": [Vector2i(6, 4), 25], "south ring (4,6)": [Vector2i(4, 6), 25], "north ring (2,3)": [Vector2i(2, 3), 34]}
 
+# Queue 49b: where the engine's route crosses the river (measured; the east gate front is a 25-cell tie between the
+# row 5 bridge and the row 16 ford - the engine's search picks one, always the same).
+const SOUTH_FORD := [Vector2i(9, 16), Vector2i(8, 16)]
+const PATH_CROSSINGS := {"east gate front (6,4)": SOUTH_FORD, "south ring (4,6)": SOUTH_FORD, "north ring (2,3)": SOUTH_FORD}
+
 var _checks := 0
 var _failures: Array[String] = []
 var _shell: Node
@@ -45,7 +50,11 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	_expect(Profile.current_id() == Profile.DEFAULT, "a headless run without a request is on the default board (%s)" % Profile.current_id())
+	# Queue 49b: CI runs this test twice, the second time with EASTWAR_BATTLE_BOARD=pc20. A headless run with no request
+	# is on the default board; with the variable set it is on that board. The default-board part asks for its board.
+	var asked := OS.get_environment(Profile.ENV_KEY)
+	_expect(Profile.current_id() == (asked if Profile.PROFILES.has(asked) else Profile.DEFAULT), "a headless run is on the board the environment asks for, the default board with no request (%s, asked '%s')" % [Profile.current_id(), asked])
+	Profile.override = Profile.DEFAULT
 	await _open()
 	_check_default_board()
 	await _close()
@@ -178,6 +187,35 @@ func _check_paths() -> void:
 		lines.append("  %s | %d | %d" % [label, steps, PATH_GOALS[label][1]])
 		_expect(steps > 0, "4. a path to the %s exists (%d cells)" % [label, steps])
 	print("\n".join(lines))
+	# Queue 49b (order section 5): the engine's own route (BattleMovementQueryService.find_move_path on the engine's
+	# grid, the mover alone): where it crosses the river, and how near it comes to the enemy start cells. Asked three
+	# times, it must give the same route; its length is the search's step count.
+	var mover = _engine.get("active_unit_state")
+	var alone: Array[BattleUnitState] = [mover]
+	var enemy_starts: Array = []
+	for unit in _engine.get("all_battle_unit_states"):
+		if unit.side == "enemy": enemy_starts.append(unit.grid_cell)
+	var service := BattleMovementQueryService.new()
+	var grid = _engine.get("battle_grid_controller")
+	var route_lines: Array[String] = ["[PC20_BOARD] engine routes from %s: goal | cells | river crossing | first cell within attack range %d of an enemy start cell | closest cell to an enemy start (cells away)" % [str(ALLY_START), int(mover.attack_range)]]
+	for label in PATH_GOALS:
+		var goal: Vector2i = PATH_GOALS[label][0]
+		var routes := []
+		for i in 3: routes.append(service.find_move_path(ALLY_START, goal, mover, 999, grid, alone, false))
+		var route: Array = routes[0]
+		var crossing: Array = route.filter(func(c): return (FORDS + BRIDGE).has(c))
+		var first_contact := "none"
+		var closest := [Vector2i(-1, -1), 1 << 30]
+		for cell in route:
+			var gap: int = enemy_starts.map(func(e): return absi(e.x - cell.x) + absi(e.y - cell.y)).min()
+			if gap < int(closest[1]): closest = [cell, gap]
+			if first_contact == "none" and gap <= int(mover.attack_range): first_contact = str(cell)
+		route_lines.append("  %s | %d | %s | %s | %s (%d)" % [label, route.size() - 1, str(crossing), first_contact, str(closest[0]), int(closest[1])])
+		_expect(routes[1] == route and routes[2] == route and route.size() - 1 == _distance(ALLY_START, goal) and not crossing.is_empty() and route.all(func(c): return c == ALLY_START or not grid.is_blocked(c)),
+			"4. the engine's route to the %s: the same three times, %d cells = the search's count, over a ford or the bridge %s, on no blocked cell" % [label, route.size() - 1, str(crossing)])
+		if PATH_CROSSINGS.has(label):
+			_expect(crossing == PATH_CROSSINGS[label], "4. the engine's route to the %s crosses at %s (recorded: %s)" % [label, str(crossing), str(PATH_CROSSINGS[label])])
+	print("\n".join(route_lines))
 
 
 # ---------------------------------------------------------------- 10

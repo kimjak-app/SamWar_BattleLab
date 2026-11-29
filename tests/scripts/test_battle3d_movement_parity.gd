@@ -4,6 +4,7 @@ const GridProjection=preload("res://scripts/battle3d/battle3d_grid_projection.gd
 const TerrainBuilder=preload("res://scripts/battle3d/terrain_board_builder.gd")
 const Queries=preload("res://scripts/battle3d/battle3d_movement_adapter.gd")
 const Service=preload("res://scripts/battle/services/battle_movement_query_service.gd")
+const Profile=preload("res://scripts/battle3d/battle3d_board_profile.gd")
 # Independent contract from B3D-F1 brief, not derived from Adapter.VIEW_FIELDS.
 const EXPECTED_VIEW_FIELDS := ["unit_id","side","unit_type","grid_cell","facing","current_troops","max_troops","allocated_troops","footprint","has_moved","has_acted","status_effects","move_range","attack_range"]
 var _checks := 0
@@ -13,6 +14,10 @@ var service=Service.new()
 var flat := BattleGridController.new()
 var projection=GridProjection.new()
 var query=Queries.new()
+# Queue 49b: the same test on another board (pc20). The flat reference grid's size, the last in-bounds cell, the far
+# edge cells, the camera centre and the ray count were 18x10 numbers; on the default board they are still those
+# numbers, on another board they are read from the board profile (play_cells / play_center). Checks are unchanged.
+var play := Vector2i(18,10)
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -69,9 +74,11 @@ func run_scenario(label: String,units: Array[BattleUnitState],breakthrough: bool
 
 func _run() -> void:
 	expect(Adapter.VIEW_FIELDS==EXPECTED_VIEW_FIELDS,"VIEW_FIELDS exact size/order/elements")
-	flat.grid_width=18
-	flat.grid_height=10
-	expect(projection.heightfield.PLAY_SIZE==Vector2i(flat.grid_width,flat.grid_height) and projection.is_in_bounds(Vector2i(17,9)) and not projection.is_in_bounds(Vector2i(18,9)) and not projection.is_in_bounds(Vector2i(17,10)),"block 7: the play area is the 18x10 engine grid")
+	if not Profile.is_default(): play=Profile.play_cells()
+	var last := play-Vector2i.ONE # (17,9) on the default board: the play area's last cell
+	flat.grid_width=play.x
+	flat.grid_height=play.y
+	expect(projection.heightfield.PLAY_SIZE==Vector2i(flat.grid_width,flat.grid_height) and projection.is_in_bounds(last) and not projection.is_in_bounds(last+Vector2i.RIGHT) and not projection.is_in_bounds(last+Vector2i.DOWN),"block 7: the play area is the 18x10 engine grid")
 	query.grid=projection
 	for kind in ["infantry","cavalry","archer","gunner","mounted_archer"]:
 		var mover := fixture("fixture_"+kind,Vector2i(4,4),kind)
@@ -83,7 +90,7 @@ func _run() -> void:
 		var enemy := fixture("fixture_enemy",Vector2i(4,5))
 		enemy.side="enemy"
 		run_scenario("blockers_"+str(breakthrough),[mover,ally,enemy],breakthrough)
-	for cell in [Vector2i(0,0),Vector2i(17,9),Vector2i(0,5),Vector2i(17,0)]:
+	for cell in [Vector2i(0,0),last,Vector2i(0,5),Vector2i(last.x,0)]: # default board: (0,0),(17,9),(0,5),(17,0)
 		run_scenario("edge_"+str(cell),[fixture("edge",cell)],false)
 	for effects in [{"mobility_up":2},{"movement_down":2}]:
 		run_scenario("status_"+str(effects),[fixture("status",Vector2i(5,5),"infantry",effects)],false)
@@ -98,7 +105,7 @@ func _run() -> void:
 	await ray_tests()
 	flat.free()
 	projection.free()
-	print("[BATTLE3D_PARITY] %s: %d checks, %d failures; scenarios=%d; visible_rays=540" % ["PASS" if _failures==0 else "FAIL",_checks,_failures,scenarios])
+	print("[BATTLE3D_PARITY] %s: %d checks, %d failures; scenarios=%d; visible_rays=%d" % ["PASS" if _failures==0 else "FAIL",_checks,_failures,scenarios,3*play.x*play.y]) # 3 zooms x play cells: 540 on the default board
 	quit(0 if _failures==0 else 1)
 
 func ray_tests() -> void:
@@ -112,8 +119,10 @@ func ray_tests() -> void:
 	var camera := Camera3D.new()
 	stage.add_child(camera)
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-	camera.position=Vector3(27,70,15)
-	camera.look_at(Vector3(27,0,15),Vector3.FORWARD)
+	var centre := Vector2(27,15) # the default play area's centre; another board: the profile's
+	if not Profile.is_default(): centre=Profile.play_center()
+	camera.position=Vector3(centre.x,70,centre.y)
+	camera.look_at(Vector3(centre.x,0,centre.y),Vector3.FORWARD)
 	await physics_frame
 	await physics_frame
 	for size in [64.0,80.0,100.0]:

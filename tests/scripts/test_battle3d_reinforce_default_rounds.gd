@@ -67,7 +67,7 @@ func lab_run(golden: Dictionary) -> Dictionary:
 	var lab = h.lab
 	var battle: Node = lab.engine
 	var start := {"units":h.fingerprint.fingerprint_units(battle.all_battle_unit_states), "controller":h.oracle.controller_state(battle)}
-	h.expect(h.fingerprint.diff(golden.layouts.default, start).is_empty(), "default start equals golden (no fixture)")
+	h.expect(h.fingerprint.diff(preload("res://tests/scripts/support/battle3d_test_world.gd").start_golden(golden.layouts.default), start).is_empty(), "default start equals golden (no fixture)")
 	lab._sync_views()
 	h.expect(h.visible_ids().size() == 6 and h.available_ids(battle).size() == 6, "round 1: six deployed units shown")
 	var r02_done := false
@@ -115,6 +115,7 @@ func lab_run(golden: Dictionary) -> Dictionary:
 	return result
 
 func run() -> void:
+	preload("res://tests/scripts/support/battle3d_test_world.gd").real_board = true # queue 49b: no fixture - the battle starts as the board starts it, on the board's own terrain
 	h = load("res://tests/scripts/support/battle3d_reinforce_harness.gd").new()
 	var golden: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GOLDEN))
 	var d: Dictionary = await direct()

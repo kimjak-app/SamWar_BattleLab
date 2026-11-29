@@ -394,7 +394,14 @@ func run() -> void:
 		var golden := []
 		for k in range(units.size()):
 			var u: BattleUnitState = units[k]
-			if card(k).visible != lab.views[u.unit_id].visible: bad.append([frames, u.unit_id, "visible"])
+			# Queue 49b: a routed ally (the engine's troops at 0) keeps its card, dimmed with "퇴각" (block 6a), while its
+			# lab view is hidden. No ally is routed in this run on the default board; on pc20 one is (the enemy arrives
+			# from the far corner and the fight goes on for more rounds). Every other card follows the lab view as before.
+			var routed: bool = u.current_troops <= 0
+			if card(k).visible != (lab.views[u.unit_id].visible or routed): bad.append([frames, u.unit_id, "visible"])
+			if card(k).visible and not lab.views[u.unit_id].visible:
+				var mark := card(k).get_parent().get_node_or_null("RetreatLabel%02d" % (k + 1)) as Label
+				if mark == null or not mark.visible or mark.text != "퇴각": bad.append([frames, u.unit_id, "shown without its view and without 퇴각"])
 			if card(k).visible != twod_card(b, k).visible:
 				var avail: bool = b.call("_is_unit_state_available_for_battle_slot", u)
 				var twod_visible: bool = twod_card(b, k).visible

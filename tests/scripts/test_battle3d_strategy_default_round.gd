@@ -28,19 +28,45 @@ func strategy_cell(battle: Node, unit: BattleUnitState) -> Vector2i:
 	return Vector2i(-1, -1)
 
 const STRATEGY_STEP := 4
+const END_ROUND := 3
+# Queue 49b: step 4 (round 2's first ally) and the end at round 3 are the default board's timing: there the enemy is in
+# strategy range by round 2. On another board the sides start further apart, so (the same rule on both paths) the
+# strategy is used at the first step whose ally has a cell in range (strategy_cell finds one), once, and the run ends
+# when the round after that one starts and the log holds an enemy skill event (the default run has one by round 3);
+# the step limit is World.round_limit's rounds, 5 allies a round. The forced dice asks for outcome 1 of the caster's
+# pool, so the ally must have one (the default board's caster, 정도전, does).
+const FORCED_POOL := 1
+const World = preload("res://tests/scripts/support/battle3d_test_world.gd")
+var strategy_used := false
+var end_round := END_ROUND
+var step_limit := 10
 
-func plan(step: int) -> String:
-	return "strategy" if step == STRATEGY_STEP else "wait"
+func begin(battle: Node) -> void:
+	strategy_used = false
+	end_round = END_ROUND if World.Profile.is_default() else 1 << 30
+	step_limit = 10 if World.Profile.is_default() else World.round_limit(END_ROUND, battle) * 5
+
+func plan(step: int, battle: Node, active) -> String:
+	if World.Profile.is_default(): return "strategy" if step == STRATEGY_STEP else "wait"
+	if strategy_used or strategy_cell(battle, active) == Vector2i(-1, -1) or (battle.call("_get_strategy_outcome_pool", active) as Array).size() <= FORCED_POOL: return "wait"
+	strategy_used = true
+	end_round = int(battle.get("battle_round")) + 1
+	return "strategy"
+
+func finished(battle: Node) -> bool:
+	if int(battle.get("battle_round")) < end_round: return false
+	return World.Profile.is_default() or battle.get("tactic_event_log").export().any(func(e): return e.kind.begins_with("skill_"))
 
 func direct_round() -> Dictionary:
 	var host = await h.open_bare(self)
 	var battle: Node = host.battle
-	battle.strategy_roll_override = h.forced_roll(true, 1)
-	for step in range(10):
-		if battle.get("battle_round") >= 3: break
+	battle.strategy_roll_override = h.forced_roll(true, FORCED_POOL)
+	begin(battle)
+	for step in range(step_limit):
+		if finished(battle): break
 		var active = battle.get("active_unit_state")
 		battle.call("_select_ally_unit", active, false, false, false)
-		if plan(step) == "strategy":
+		if plan(step, battle, active) == "strategy":
 			battle.call("_try_direct_move_to_cell", strategy_cell(battle, active))
 			for i in range(1800):
 				await process_frame
@@ -62,15 +88,17 @@ func lab_round(golden: Dictionary) -> Dictionary:
 	var lab = h.lab
 	var battle: Node = lab.engine
 	var start := {"units":h.fingerprint.fingerprint_units(battle.get("all_battle_unit_states")), "controller":h.oracle.controller_state(battle)}
-	h.expect(h.fingerprint.diff(golden.layouts.default, start).is_empty(), "default start equals golden (no fixture)")
-	battle.strategy_roll_override = h.forced_roll(true, 1)
+	h.expect(h.fingerprint.diff(preload("res://tests/scripts/support/battle3d_test_world.gd").start_golden(golden.layouts.default), start).is_empty(), "default start equals golden (no fixture)")
+	battle.strategy_roll_override = h.forced_roll(true, FORCED_POOL)
 	lab._sync_views()
-	for step in range(10):
-		if battle.battle_round >= 3: break
+	begin(battle)
+	for step in range(step_limit):
+		if finished(battle): break
 		var active = battle.active_unit_state
 		h.click(active.grid_cell)
 		lab._sync_views()
-		if plan(step) == "strategy":
+		var doing := plan(step, battle, active)
+		if doing == "strategy":
 			h.click(strategy_cell(battle, active))
 			await h.wait_for(self, "facing_select")
 			for button in lab.facing_ui.get_children():
@@ -91,8 +119,8 @@ func lab_round(golden: Dictionary) -> Dictionary:
 			h.press_wait()
 		await h.settle_lab(self, "3D step " + str(step), h.strategy_display_probe)
 		lab._sync_views()
-		print("[M4B_DEFAULT_ROUND] step ", step, " ", plan(step), "=", active.unit_id, " round=", battle.battle_round, " lab_round=", lab.current_round, " tactic=", battle.tactic_event_log.export().size())
-	h.expect(battle.battle_round == 3 and lab.current_round == 3, "round 3 reached in the default layout")
+		print("[M4B_DEFAULT_ROUND] step ", step, " ", doing, "=", active.unit_id, " round=", battle.battle_round, " lab_round=", lab.current_round, " tactic=", battle.tactic_event_log.export().size())
+	h.expect(finished(battle) and lab.current_round == battle.battle_round and (battle.battle_round == END_ROUND or not World.Profile.is_default()), "the round after the strategy reached (round 3 in the default layout; here %d)" % end_round)
 	h.expect(battle.tactic_event_log.export().any(func(e): return e.kind.begins_with("skill_")), "the log also holds enemy skill events (skipped)")
 	var result: Dictionary = h.final_state(battle)
 	result["tactic"] = battle.get("tactic_event_log").export()
@@ -104,6 +132,7 @@ func lab_round(golden: Dictionary) -> Dictionary:
 	return result
 
 func run() -> void:
+	preload("res://tests/scripts/support/battle3d_test_world.gd").real_board = true # queue 49b: no fixture - the battle starts as the board starts it, on the board's own terrain
 	h = load("res://tests/scripts/support/battle3d_strategy_harness.gd").new()
 	var golden: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GOLDEN))
 	var direct: Dictionary = await direct_round()

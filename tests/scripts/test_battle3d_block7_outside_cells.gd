@@ -11,7 +11,13 @@ extends SceneTree
 #     then a real click on the acting ally (positive control) does query and write;
 #   - facing: the ally moved by real clicks to an edge cell of the play area gets an arrow exactly for its in-area
 #     neighbours (the shell's command_state and the panel's arrow buttons).
-const PLAY := Vector2i(18, 10)
+# Queue 49b: on another board (pc20) the play area is read from the board profile; it stays written here as 18x10 for
+# the default board. The outside cells clicked are written from the play area's far edges (the same nine cells as
+# before on the default board). Where the play area is the whole ground (pc20) there is no scenery cell: an outside
+# cell is then a point beside the ground, and its independent confirmation is that the ray hits no ground there
+# (instead of hitting that scenery cell). Every other check is the same on both boards.
+const Profile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
+var PLAY: Vector2i = Vector2i(18, 10) if Profile.is_default() else Profile.play_cells()
 const Port = preload("res://scripts/battle3d/lab_demo_port.gd")
 const FACING := {"up":Vector2i(0, -1), "down":Vector2i(0, 1), "left":Vector2i(-1, 0), "right":Vector2i(1, 0)}
 const MISS := Vector2i(-999, -999)
@@ -87,7 +93,7 @@ func run() -> void:
 		for x in range(-2, board.SIZE.x + 2):
 			var c := Vector2i(x, y)
 			if board.valid(c) != in_play(c) or lab.projection.is_in_bounds(c) != in_play(c): disagree.append(c)
-	h.expect(board.SIZE == Vector2i(20, 20) and disagree.is_empty(), "board.valid and the projection's bounds = the 18x10 play area on all %d cells (disagree %s)" % [(board.SIZE.x + 4) * (board.SIZE.y + 4), str(disagree.slice(0, 8))])
+	h.expect(board.SIZE == Vector2i(20, 20) and disagree.is_empty(), "board.valid and the projection's bounds = the %dx%d play area on all %d cells (disagree %s)" % [PLAY.x, PLAY.y, (board.SIZE.x + 4) * (board.SIZE.y + 4), str(disagree.slice(0, 8))])
 	# Move ranges: the engine's (through the lab's queries) and the demo port's.
 	var out_of_area := []
 	for unit in lab.queries.alive_units:
@@ -118,9 +124,11 @@ func run() -> void:
 	lab.queries = spy
 	var view := root.get_visible_rect()
 	var targets := []
-	for c in [Vector2i(18, 2), Vector2i(19, 6), Vector2i(18, 9), Vector2i(4, 10), Vector2i(12, 11), Vector2i(17, 10), Vector2i(19, 12), Vector2i(8, 14), Vector2i(19, 19)]:
+	# Queue 49b: (18,2) (19,6) (18,9) (4,10) (12,11) (17,10) (19,12) (8,14) (19,19) on the default board, written from PLAY.
+	for c in [Vector2i(PLAY.x, 2), Vector2i(PLAY.x + 1, 6), Vector2i(PLAY.x, PLAY.y - 1), Vector2i(4, PLAY.y), Vector2i(12, PLAY.y + 1), Vector2i(PLAY.x - 1, PLAY.y), Vector2i(PLAY.x + 1, PLAY.y + 2), Vector2i(8, PLAY.y + 4), Vector2i(PLAY.x + 1, PLAY.y + 9)]:
 		var at: Vector2 = lab.camera.unproject_position(board.world(c))
-		if view.has_point(at) and first_ground_cell(lab, at) == c: targets.append([c, at])
+		# A scenery cell: the ray's first ground hit is that cell. A cell beside the ground: the ray hits no ground.
+		if not in_play(c) and view.has_point(at) and first_ground_cell(lab, at) == (c if board.on_board(c) else MISS): targets.append([c, at])
 	var sky := Vector2(-1, -1)
 	# Block 4-4: the start zoom is 42 (was 60), a narrower view; search the whole screen (24 px grid) for a ground miss.
 	for y in range(4, int(view.size.y), 24):
@@ -132,7 +140,7 @@ func run() -> void:
 	if sky.x >= 0: targets.append([MISS, sky])
 	var cols := targets.filter(func(t): return t[0] != MISS and t[0].x >= PLAY.x).size()
 	var rows := targets.filter(func(t): return t[0] != MISS and t[0].y >= PLAY.y).size()
-	h.expect(cols >= 1 and rows >= 1 and sky.x >= 0 and targets.size() >= 4, "clickable outside targets: %d, %d in columns 18-19, %d in rows 10+, ground miss at %s (%s)" % [targets.size(), cols, rows, sky, str(targets.map(func(t): return t[0]))])
+	h.expect(cols >= 1 and rows >= 1 and sky.x >= 0 and targets.size() >= 4, "clickable outside targets: %d, %d in columns %d-%d, %d in rows %d+, ground miss at %s (%s)" % [targets.size(), cols, PLAY.x, PLAY.x + 1, rows, PLAY.y, sky, str(targets.map(func(t): return t[0]))])
 	var results := []
 	for t in targets:
 		var before := snapshot(lab, b)

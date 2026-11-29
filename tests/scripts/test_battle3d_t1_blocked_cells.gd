@@ -8,6 +8,10 @@ extends SceneTree
 #   - a click on a forest cell inside the ally's raw range: the engine's move command refuses (the lab counts a
 #     rejection; unit cell, has_moved and phase unchanged); control: a click on a plain cell of the drawn range moves
 #     the ally there.
+# Queue 49b: "forest" below = the cells the board blocks: the board profile's blocked types in the profile's terrain
+# file over the profile's play area (the forest only on the default board; forest, river, mountain and castle on pc20).
+const Profile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
+var PLAY: Vector2i = Profile.play_cells()
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 var h
 
@@ -15,11 +19,12 @@ func _initialize() -> void:
 	run.call_deferred()
 
 func forest_cells() -> Array:
-	var cells: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/battle3d/terrain_types.json")).cells
+	var cells: Array = JSON.parse_string(FileAccess.get_file_as_string(Profile.terrain_path())).cells
+	var types: Array = Profile.blocked_types()
 	var out := []
-	for y in range(10):
-		for x in range(18):
-			if cells[y][x] == "forest": out.append(Vector2i(x, y))
+	for y in range(PLAY.y):
+		for x in range(PLAY.x):
+			if types.has(cells[y][x]): out.append(Vector2i(x, y))
 	return out
 
 func reach(start: Vector2i, steps: int, occupied: Array) -> Array:
@@ -30,7 +35,7 @@ func reach(start: Vector2i, steps: int, occupied: Array) -> Array:
 		if depth[cur] >= steps: continue
 		for d in DIRS:
 			var n: Vector2i = cur + d
-			if depth.has(n) or n.x < 0 or n.y < 0 or n.x >= 18 or n.y >= 10 or occupied.has(n): continue
+			if depth.has(n) or n.x < 0 or n.y < 0 or n.x >= PLAY.x or n.y >= PLAY.y or occupied.has(n): continue
 			depth[n] = depth[cur] + 1
 			frontier.append(n)
 	return depth.keys()
@@ -56,14 +61,14 @@ func run() -> void:
 	var forest := forest_cells()
 	var grid = b.get("battle_grid_controller")
 	var held: Array = grid.blocked_cells.keys()
-	h.expect(held.size() == forest.size() and forest.all(func(c): return grid.is_blocked(c)), "the engine's grid blocks the %d forest cells (holds %d)" % [forest.size(), held.size()])
+	h.expect(held.size() == forest.size() and forest.all(func(c): return grid.is_blocked(c)), "the engine's grid blocks the board's %d blocked cells (holds %d)" % [forest.size(), held.size()])
 	var ally = b.active_unit_state
 	var others := []
 	for u in b.all_battle_unit_states:
 		if u != ally and lab.views[u.unit_id].visible: others.append(u.grid_cell)
 	var start: Vector2i = ally.grid_cell
-	for i in range(180):
-		var c := Vector2i(i % 18, i / 18)
+	for i in range(PLAY.x * PLAY.y):
+		var c := Vector2i(i % PLAY.x, i / PLAY.x)
 		var d: int = forest.map(func(f): return absi(f.x - c.x) + absi(f.y - c.y)).min()
 		if d == 2 and lab.board.terrain(c) == "plain" and not others.has(c):
 			start = c

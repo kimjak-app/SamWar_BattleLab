@@ -17,6 +17,12 @@ class SpyShell extends ShellScript:
 		node.host = HoldHarness.HoldHost.new()
 		return node
 
+# Queue 49b: the shell starts its battles as the game does (scenario presets, no cells written by a test), so on a
+# board other than the default one its tests - and their engine-alone references, which may run before the shell opens -
+# use the board's own terrain, not the fixture world. Set when the harness is made.
+func _init() -> void:
+	preload("res://tests/scripts/support/battle3d_test_world.gd").real_board = true
+
 var shell: Node
 var test_world := true # T2 split: false = the lab keeps terrain_types.json's groves (tests of the presentation default)
 

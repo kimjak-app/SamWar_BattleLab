@@ -28,7 +28,11 @@ func run() -> void:
 	await h.settle_engine(self, b)
 	Engine.time_scale = 1.0
 	var td: Dictionary = h.auto_final(b)
-	h.expect(td.controller.battle_result_state == "defeat" and b.battle_round == 6, "defeat at round %d" % b.battle_round)
+	# Queue 49b: round 6 is the default board's measured round. On another board the sides start further apart; the round
+	# there is the engine-alone run's own (the same waits, the same seed), which the default board's 6 also equals.
+	var alone_round := int(direct.controller.battle_round)
+	h.expect(td.controller.battle_result_state == "defeat" and b.battle_round == alone_round and (alone_round == 6 or not preload("res://scripts/battle3d/battle3d_board_profile.gd").is_default()),
+		"defeat at round %d (engine alone %d; 6 on the default board)" % [b.battle_round, alone_round])
 	h.expect(direct.controller.battle_result_state == "defeat", "engine alone: defeat")
 	h.expect(h.fingerprint.diff(direct.units, td.units).is_empty() and h.fingerprint.diff(direct.controller, td.controller).is_empty(), "final units and controller == engine alone")
 	for name in direct.logs: h.expect(direct.logs[name] == td.logs[name], name + " == engine alone")

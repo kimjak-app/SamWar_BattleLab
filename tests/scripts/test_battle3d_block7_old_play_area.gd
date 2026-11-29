@@ -6,7 +6,11 @@ extends SceneTree
 # T2 (2026-10-28, 김작's grove decision) changes the forest on purpose: the old play area's forest cells become plain and
 # the two groves below become forest (C4b, 10-28 보정; a grove cell may have been hill). That change is written here (not read from the code under test); every other
 # cell keeps its old type.
+# Queue 49b: the fixture's area is the old 18x10 play area on every board (the heights are one file for all boards).
+# On pc20 the play area is the profile's 20x20, and the terrain file's own `changed_cells` list (cell, from, to) is the
+# only further difference of those 180 cells' types from the default board.
 const Board = preload("res://scripts/battle3d/lab_heightfield.gd")
+const Profile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
 const FIXTURE := "res://tests/data/block7_old_play_area_0dd9239.json"
 const TOLERANCE := 0.00001
 const T2_GROVES := [Rect2i(4, 1, 3, 2), Rect2i(11, 7, 3, 2)] # x4-6 y1-2 and x11-13 y7-8
@@ -26,15 +30,25 @@ func run() -> void:
 	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))
 	var board = Board.new()
 	var play := Vector2i(int(old.play_size[0]), int(old.play_size[1]))
-	expect(play == Vector2i(18, 10) and board.PLAY_SIZE == play, "the old play area is 18x10 and PLAY_SIZE is %s" % board.PLAY_SIZE)
+	expect(play == Vector2i(18, 10) and board.PLAY_SIZE == Profile.play_cells() and (board.PLAY_SIZE == play) == Profile.is_default() and board.PLAY_SIZE.x >= play.x and board.PLAY_SIZE.y >= play.y,
+		"the old play area is 18x10, inside the profile's play area; PLAY_SIZE is %s" % board.PLAY_SIZE)
+	var changed := {} # the board's own record of the cells it changed from the default terrain file
+	var board_changes: Variant = JSON.parse_string(FileAccess.get_file_as_string(Profile.terrain_path())).get("changed_cells", [])
+	for change in board_changes: changed[Vector2i(int(change.cell[0]), int(change.cell[1]))] = [String(change.from), String(change.to)]
+	expect(changed.is_empty() == Profile.is_default(), "the default board lists no changed cells; another board lists its own (%d)" % changed.size())
+	var bad_from := []
 	var type_differences := []
 	for y in range(play.y):
 		for x in range(play.x):
 			var got: String = board.terrain(Vector2i(x, y))
 			var want: String = "plain" if String(old.types[y][x]) == "forest" else String(old.types[y][x])
 			if T2_GROVES.any(func(r): return r.has_point(Vector2i(x, y))): want = "forest"
+			if changed.has(Vector2i(x, y)):
+				if changed[Vector2i(x, y)][0] != want: bad_from.append([Vector2i(x, y), want, changed[Vector2i(x, y)]])
+				want = changed[Vector2i(x, y)][1]
 			if got != want: type_differences.append([Vector2i(x, y), old.types[y][x], want, got])
-	expect(type_differences.is_empty(), "the 180 old play cells keep their terrain type, the T2 forest change apart (differences %s)" % str(type_differences))
+	expect(type_differences.is_empty(), "the 180 old play cells keep their terrain type, the T2 forest change and the board's listed changes apart (differences %s)" % str(type_differences))
+	expect(bad_from.is_empty(), "each listed change starts from the default board's type (wrong %s)" % str(bad_from))
 	var worst := 0.0
 	for set_name in ["centre_heights", "random_heights"]:
 		var differences := []

@@ -5,14 +5,20 @@ extends RefCounted
 # turn. Expectations, tolerances and what each test compares stay as they were.
 const Board = preload("res://scripts/battle3d/lab_heightfield.gd")
 
-static func forest_cells() -> Array:
+## Queue 49b: the cells the lab hands its engine on the current board - the board profile's blocked types (forest only
+## on the default board; forest, river, mountain and the castle on pc20), as the lab's blocked_cells().
+static func blocked_cells() -> Array:
 	var board = Board.new()
 	preload("res://tests/scripts/support/battle3d_test_world.gd").freeze(board) # T2 split: the same test world as the harness labs
+	var types: Array = preload("res://scripts/battle3d/battle3d_board_profile.gd").blocked_types()
 	var cells := []
 	for y in range(board.PLAY_SIZE.y):
 		for x in range(board.PLAY_SIZE.x):
-			if board.terrain(Vector2i(x, y)) == "forest": cells.append(Vector2i(x, y))
+			if types.has(board.terrain(Vector2i(x, y))): cells.append(Vector2i(x, y))
 	return cells
 
+static func forest_cells() -> Array:
+	return blocked_cells()
+
 static func apply(battle: Node) -> void:
-	battle.get("battle_grid_controller").set_blocked_cells(forest_cells())
+	battle.get("battle_grid_controller").set_blocked_cells(blocked_cells())

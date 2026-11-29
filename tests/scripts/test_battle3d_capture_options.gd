@@ -23,10 +23,11 @@ extends SceneTree
 # 10. the experiment is off unless the tool asks: on a real battle scene (Battle3D_EnginePlayLab) a run without picture
 #     options leaves the node count and every shader value of both materials as they were; --border off then reaches
 #     both of its materials; no game script loads the capture files
-# Queue 49: 11. --board default18x10|pc20 (default: default18x10) and --camera C (the whole pc20 board)
+# Queue 49: 11. --board default18x10|pc20 and --camera C (the whole pc20 board); queue 49b: both are the defaults
 
 const Board = preload("res://scripts/battle3d/lab_heightfield.gd")
 const Builder = preload("res://scripts/battle3d/terrain_board_builder.gd")
+const Profile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
 const Capture = preload("res://tools/battle3d_capture.gd")
 const SHADER_PATH := "res://scripts/battle3d/eastwar_terrain_20x20.gdshader"
 const Layers = preload("res://tools/battle3d_capture_layers.gd")
@@ -104,8 +105,8 @@ func _check_builder() -> void:
 ## 2. arguments and the camera numbers
 func _check_args() -> void:
 	var defaults: Dictionary = Capture.parse_args(PackedStringArray())
-	_expect(not defaults.has("error") and defaults.camera == "B" and defaults.size == Vector2i(1920, 1080) and defaults.border == true and defaults.units == true
-		and defaults.trees == true and str(defaults.paint).is_empty() and is_equal_approx(float(defaults.outer_size), 220.0), "2. no arguments: camera B, 1920x1080, border on, units / trees on, no paint, outer 220")
+	_expect(not defaults.has("error") and defaults.camera == "C" and defaults.size == Vector2i(1920, 1080) and defaults.border == true and defaults.units == true
+		and defaults.trees == true and str(defaults.paint).is_empty() and is_equal_approx(float(defaults.outer_size), 220.0), "2. no arguments: camera C (queue 49b), 1920x1080, border on, units / trees on, no paint, outer 220")
 	var b: Dictionary = Capture.CAMERAS["B"]
 	_expect(is_equal_approx(float(b.yaw), 0.32) and is_equal_approx(float(b.distance), 43.0) and is_equal_approx(float(b.height), 28.0) and b.focus == Vector3(27.0, 0.0, 5.5) and is_equal_approx(float(b.size), 42.0),
 		"2. camera B = yaw 0.32, distance 43, height 28, focus (27, 0, 5.5), size 42")
@@ -268,7 +269,7 @@ func _check_44c_options() -> void:
 	var pose: Dictionary = Capture.camera_pose("B", close)
 	_expect(not close.has("error") and pose.focus == Vector3(27.5, 0.0, 16.5) and is_equal_approx(float(pose.size), 14.0) and (pose.position as Vector3).is_equal_approx(Vector3(27.5 + sin(0.32) * 43.0, 28.0, 16.5 + cos(0.32) * 43.0))
 		and absf(float(pose.pitch_degrees) - 33.07) < 0.05, "9. --focus / --view-size move and narrow camera B, same angles")
-	_expect(Capture.output_stem(close) == "battle3d_camB_1920x1080_border_off_bridge", "9. --tag in the output name (%s)" % Capture.output_stem(close))
+	_expect(Capture.output_stem(close) == "battle3d_camC_1920x1080_border_off_bridge", "9. --tag in the output name (%s)" % Capture.output_stem(close))
 	var battle: Dictionary = Capture.parse_args(PackedStringArray(["--scene", "battle", "--hud", "off", "--play", "place gwon_yul 10,8;select 10,8; move 10,9 ;face right;wait;defend;speed", "--tag", "forest"]))
 	var steps: Array = battle.play
 	_expect(not battle.has("error") and battle.scene == "battle" and battle.hud == false and steps.size() == 7 and steps[0] == {"step": "place", "unit_id": "gwon_yul", "cell": Vector2i(10, 8)}
@@ -284,13 +285,16 @@ func _check_44c_options() -> void:
 ## 11. queue 49: --board and --camera C
 func _check_board_and_camera_c() -> void:
 	var defaults: Dictionary = Capture.parse_args(PackedStringArray())
-	_expect(defaults.board == "default18x10" and Capture.output_stem(defaults) == "battle3d_camB_1920x1080_border_on", "11. no --board: the default 18x10 board, the output name as before")
+	_expect(defaults.board == Profile.PC20 and defaults.camera == "C" and Capture.output_stem(defaults) == "battle3d_camC_1920x1080_border_on", "11. no --board / --camera: pc20 and camera C (queue 49b), no board tag in the name (%s)" % Capture.output_stem(defaults))
+	var old: Dictionary = Capture.parse_args(PackedStringArray(["--board", "default18x10", "--camera", "B"]))
+	_expect(not old.has("error") and old.board == Profile.DEFAULT and old.camera == "B" and Capture.output_stem(old) == "battle3d_camB_1920x1080_border_on_default18x10" and Capture.capture_record(old, {}, {}).board == "default18x10",
+		"11. --board default18x10 --camera B: the regression board, named in the output (%s)" % Capture.output_stem(old))
 	var pc: Dictionary = Capture.parse_args(PackedStringArray(["--board", "pc20", "--camera", "c"]))
 	var pose: Dictionary = Capture.camera_pose("C")
-	_expect(not pc.has("error") and pc.board == "pc20" and pc.camera == "C" and Capture.output_stem(pc) == "battle3d_camC_1920x1080_border_on_pc20", "11. --board pc20 --camera C parse and name the output (%s)" % Capture.output_stem(pc))
+	_expect(not pc.has("error") and pc.board == "pc20" and pc.camera == "C" and Capture.output_stem(pc) == Capture.output_stem(defaults), "11. --board pc20 --camera C = the defaults (%s)" % Capture.output_stem(pc))
 	_expect(pose.focus == Vector3(30.0, 0.0, 30.0) and is_equal_approx(float(pose.size), 48.0) and (pose.position as Vector3).is_equal_approx(Vector3(30.0 + sin(0.32) * 43.0, 28.0, 30.0 + cos(0.32) * 43.0))
 		and absf(float(pose.pitch_degrees) - 33.07) < 0.05, "11. camera C = camera B's angles on the pc20 board centre (30, 0, 30), size 48")
-	_expect(Capture.capture_record(pc, {}, {}).board == "pc20" and Capture.capture_record(defaults, {}, {}).board == "default18x10", "11. the .json names the board")
+	_expect(Capture.capture_record(pc, {}, {}).board == "pc20" and Capture.capture_record(defaults, {}, {}).board == "pc20", "11. the .json names the board")
 
 
 ## 10. the real battle scene with the experiment off, then with only the border asked

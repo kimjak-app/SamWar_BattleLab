@@ -24,10 +24,12 @@ func settle(lab, b) -> void:
 
 func whole_area(lab) -> void:
 	# The play area's middle at the zoom-out limit, straight on: every play cell is on screen at 1920 x 1080.
+	# Queue 49b: the limit and the middle are the lab's own (the board profile's zoom-out limit, the board's play area
+	# in cells x the cell size): 42 and (27, 15) on the default board, 60 and (30, 30) on pc20.
 	if is_instance_valid(h.shell.camera_tween): h.shell.camera_tween.kill()
 	lab.yaw = 0.0
-	lab.zoom = lab.ZOOM_MAX
-	lab.focus = Vector3(27, 0, 15)
+	lab.zoom = lab.zoom_max
+	lab.focus = Vector3(lab.board.PLAY_SIZE.x * lab.board.CELL * 0.5, 0, lab.board.PLAY_SIZE.y * lab.board.CELL * 0.5)
 	for i in range(3): await process_frame
 
 func run() -> void:

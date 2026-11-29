@@ -5,7 +5,19 @@ extends SceneTree
 #     by 1 -> (11,7): forest, they stay; redeploy from (5,3), range 3: no forest candidate (18 of the 24 cells);
 #   - after the lab syncs its views, each unit's view stands on its engine cell (no view in the forest);
 #   - reinforcement arrival (record only, no code change): the four reinforcement marker cells are not blocked.
+# Queue 49b: both groves stand on every board. The engine's blocked cells are the board profile's blocked types read
+# from the profile's terrain file (12 grove cells on the default board; pc20 adds river, mountain and the castle), and
+# the redeploy count is the diamond of range 3 around (5,3) less this file's blocked cells (18 of 24 on the default).
+const Profile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
 var h
+
+func file_blocked() -> Array:
+	var cells: Array = JSON.parse_string(FileAccess.get_file_as_string(Profile.terrain_path())).cells
+	var out := []
+	for y in range(Profile.play_cells().y):
+		for x in range(Profile.play_cells().x):
+			if Profile.blocked_types().has(cells[y][x]): out.append(Vector2i(x, y))
+	return out
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -31,7 +43,10 @@ func run() -> void:
 	for i in range(60): await process_frame
 	var grid = b.get("battle_grid_controller")
 	var forest: Array = grid.blocked_cells.keys()
-	h.expect(forest.size() == 12 and forest.all(func(c): return lab.board.terrain(c) == "forest"), "the lab handed the engine the 12 grove cells (%s)" % str(forest))
+	var want_blocked := file_blocked()
+	var groves := forest.filter(func(c): return lab.board.terrain(c) == "forest" and Rect2i(4, 1, 3, 2).has_point(c) or Rect2i(11, 7, 3, 2).has_point(c))
+	h.expect(forest.size() == want_blocked.size() and want_blocked.all(func(c): return forest.has(c)) and groves.size() == 12 and (forest.size() == 12) == Profile.is_default(),
+		"the lab handed the engine the board's blocked cells, the 12 grove cells among them (%d, groves %d)" % [forest.size(), groves.size()])
 	# Reinforcement arrival, recorded before any unit is moved: the marker cells.
 	var arrivals := []
 	for u in b.all_battle_unit_states:
@@ -58,7 +73,13 @@ func run() -> void:
 	park(b)
 	yi.set_grid_cell(Vector2i(5, 3))
 	var cand: Array = b.call("_get_post_skill_reposition_valid_cells", yi, 3)
-	h.expect(cand.size() == 18 and cand.all(func(c): return not grid.is_blocked(c)), "redeploy from (5,3) range 3: 18 candidates, none forest (%d, %s)" % [cand.size(), str(cand.filter(func(c): return grid.is_blocked(c)))])
+	var diamond := []
+	for dy in range(-3, 4):
+		for dx in range(-3, 4):
+			var c := Vector2i(5 + dx, 3 + dy)
+			if absi(dx) + absi(dy) in [1, 2, 3] and grid.is_in_bounds(c) and not want_blocked.has(c): diamond.append(c)
+	h.expect(cand.size() == diamond.size() and diamond.all(func(c): return cand.has(c)) and (cand.size() == 18) == Profile.is_default() and cand.all(func(c): return not grid.is_blocked(c)),
+		"redeploy from (5,3) range 3: the diamond less the blocked cells (18 on the default board), none blocked (%d of %d, %s)" % [cand.size(), diamond.size(), str(cand.filter(func(c): return grid.is_blocked(c)))])
 	# The lab's views follow the engine cells: none in the forest.
 	park(b)
 	yi.set_grid_cell(Vector2i(7, 2)); guan.set_grid_cell(Vector2i(10, 7))

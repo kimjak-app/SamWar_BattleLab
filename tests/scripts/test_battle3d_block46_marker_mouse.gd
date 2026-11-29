@@ -48,6 +48,14 @@ func run() -> void:
 	if is_instance_valid(h.shell.camera_tween): h.shell.camera_tween.kill()
 	lab.edge_scroll_enabled = false # keep the camera still while the mouse moves over markers
 	var markers = lab.unit_markers
+	# Queue 49b: this test needs both sides' markers on screen. The start view (centred on the first ally) holds them on
+	# the default board; on pc20 the sides start in opposite corners and that view holds the allies only, so the camera
+	# then looks at the board's own play centre (play area in cells x the cell size) from the lab's zoom-out limit.
+	var enemy_shown := func() -> bool: return b.all_battle_unit_states.any(func(u): return u.side == "enemy" and markers.markers.has(u.unit_id) and markers.markers[u.unit_id].visible)
+	if not enemy_shown.call():
+		lab.zoom = lab.zoom_max
+		lab.focus = Vector3(lab.board.PLAY_SIZE.x * lab.board.CELL * 0.5, 0, lab.board.PLAY_SIZE.y * lab.board.CELL * 0.5)
+		for i in range(3): await process_frame
 	var all_controls: Array = markers.find_children("*", "Control", true, false)
 	h.expect(not all_controls.is_empty() and all_controls.all(func(c): return c.mouse_filter == Control.MOUSE_FILTER_IGNORE), "%d marker controls, all MOUSE_FILTER_IGNORE" % all_controls.size())
 	h.expect(markers.layer == 0 and markers.layer < h.shell.command_panel.layer and markers.layer < h.shell.ally_roster.layer, "markers on layer 0, under the HUD (panel %d, roster %d)" % [h.shell.command_panel.layer, h.shell.ally_roster.layer])

@@ -32,7 +32,9 @@ func click_at(at: Vector2) -> void:
 	await push(at, "up")
 
 func scrolls(lab, at: Vector2) -> bool:
-	lab.focus = Vector3(27, 0, 15) # the play area's middle: room to move every way
+	# Queue 49b: the play area's middle is the board's own (its play area in cells x the cell size): (27, 15) on the
+	# default board, (30, 30) on pc20 - there the acting ally in the far corner stays on screen, so its panel stays open.
+	lab.focus = Vector3(lab.board.PLAY_SIZE.x * lab.board.CELL * 0.5, 0, lab.board.PLAY_SIZE.y * lab.board.CELL * 0.5) # the play area's middle: room to move every way
 	await push(at, "move")
 	var before: Vector3 = lab.focus
 	for i in range(10): await process_frame

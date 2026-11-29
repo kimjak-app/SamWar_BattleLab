@@ -9,6 +9,7 @@ func _initialize() -> void:
 	run.call_deferred()
 
 func run() -> void:
+	preload("res://tests/scripts/support/battle3d_test_world.gd").real_board = true # queue 49b: no fixture - the battle starts as the board starts it, on the board's own terrain
 	h = load("res://tests/scripts/support/battle3d_option_harness.gd").new()
 	# Engine alone.
 	var host = await h.open_option_bare(self)

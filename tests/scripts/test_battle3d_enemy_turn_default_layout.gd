@@ -10,18 +10,19 @@ func _initialize() -> void:
 	run.call_deferred()
 
 func run() -> void:
+	preload("res://tests/scripts/support/battle3d_test_world.gd").real_board = true # queue 49b: no fixture - the battle starts as the board starts it, on the board's own terrain
 	h = load("res://tests/scripts/support/battle3d_enemy_turn_harness.gd").new()
 	var golden = JSON.parse_string(FileAccess.get_file_as_string(GOLDEN))
 	h.expect(golden.base_commit == "cbc1e43abfcc59aa40883883b5dcc4182ecf21e1", "golden base")
 	var bare = await h.open_bare(self, false)
 	var bare_start := {"units":h.fingerprint.fingerprint_units(bare.battle.get("all_battle_unit_states")), "controller":h.oracle.controller_state(bare.battle)}
-	h.expect(h.fingerprint.diff(golden.layouts.default, bare_start).is_empty(), "engine-only default start equals golden")
+	h.expect(h.fingerprint.diff(preload("res://tests/scripts/support/battle3d_test_world.gd").start_golden(golden.layouts.default), bare_start).is_empty(), "engine-only default start equals golden")
 	await h.close_bare(self, bare)
 	await h.open_lab(self)
 	var lab = h.lab
 	var battle: Node = lab.engine
 	var start := {"units":h.fingerprint.fingerprint_units(battle.get("all_battle_unit_states")), "controller":h.oracle.controller_state(battle)}
-	h.expect(h.fingerprint.diff(golden.layouts.default, start).is_empty(), "3D lab default start equals golden")
+	h.expect(h.fingerprint.diff(preload("res://tests/scripts/support/battle3d_test_world.gd").start_golden(golden.layouts.default), start).is_empty(), "3D lab default start equals golden")
 	lab._sync_views()
 	h.expect(lab.turn_label.text == "라운드 1 · 아군 턴 · 행동 중: " + lab.selected, "turn label " + lab.turn_label.text)
 	var visible := 0

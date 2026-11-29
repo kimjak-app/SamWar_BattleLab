@@ -16,7 +16,7 @@ func direct_round() -> Dictionary:
 		var active = battle.get("active_unit_state")
 		battle.call("_select_ally_unit", active, false, false, false)
 		if PLAN[step] == "move_wait":
-			battle.call("_try_direct_move_to_cell", FIRST_MOVE)
+			battle.call("_try_direct_move_to_cell", preload("res://tests/scripts/support/battle3d_test_world.gd").first_step(FIRST_MOVE, battle, active))
 			for i in range(1800):
 				await process_frame
 				if battle.get("current_phase") == "facing_select" and not battle.get("is_demo_animating"): break
@@ -35,7 +35,7 @@ func lab_round(golden: Dictionary) -> Dictionary:
 	var lab = h.lab
 	var battle: Node = lab.engine
 	var start := {"units":h.fingerprint.fingerprint_units(battle.get("all_battle_unit_states")), "controller":h.oracle.controller_state(battle)}
-	h.expect(h.fingerprint.diff(golden.layouts.default, start).is_empty(), "default start equals golden (no fixture)")
+	h.expect(h.fingerprint.diff(preload("res://tests/scripts/support/battle3d_test_world.gd").start_golden(golden.layouts.default), start).is_empty(), "default start equals golden (no fixture)")
 	var acted := []
 	var defenders := []
 	for step in range(3):
@@ -43,7 +43,7 @@ func lab_round(golden: Dictionary) -> Dictionary:
 		h.expect(active != null and active.side == "ally" and not active.has_acted, "step %d: engine offers an unacted ally" % step)
 		h.click(active.grid_cell)
 		if PLAN[step] == "move_wait":
-			h.click(FIRST_MOVE)
+			h.click(preload("res://tests/scripts/support/battle3d_test_world.gd").first_step(FIRST_MOVE, battle, active))
 			await h.wait_for(self, "facing_select")
 			lab._sync_views()
 			h.expect(lab.defend_button.disabled and lab.wait_button.disabled, "defend and wait disabled while facing must be confirmed")
@@ -82,6 +82,7 @@ func lab_round(golden: Dictionary) -> Dictionary:
 	return result
 
 func run() -> void:
+	preload("res://tests/scripts/support/battle3d_test_world.gd").real_board = true # queue 49b: no fixture - the battle starts as the board starts it, on the board's own terrain
 	h = load("res://tests/scripts/support/battle3d_defend_harness.gd").new()
 	var golden: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GOLDEN))
 	var t0 := Time.get_ticks_msec()

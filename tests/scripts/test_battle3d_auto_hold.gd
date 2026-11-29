@@ -22,6 +22,7 @@ func stop_round() -> int:
 	return 0
 
 func run() -> void:
+	preload("res://tests/scripts/support/battle3d_test_world.gd").real_board = true # queue 49b: no fixture - the battle starts as the board starts it, on the board's own terrain
 	h = load("res://tests/scripts/support/battle3d_auto_hold_harness.gd").new()
 	var speed: float = [1.0, 2.0, 4.0][speed_presses()]
 	for seed_value in seeds():
