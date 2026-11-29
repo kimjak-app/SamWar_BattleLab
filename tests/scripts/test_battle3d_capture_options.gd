@@ -275,6 +275,8 @@ func _check_44c_options() -> void:
 	_expect(not battle.has("error") and battle.scene == "battle" and battle.hud == false and steps.size() == 7 and steps[0] == {"step": "place", "unit_id": "gwon_yul", "cell": Vector2i(10, 8)}
 		and steps[1] == {"step": "select", "cell": Vector2i(10, 8)} and steps[2] == {"step": "move", "cell": Vector2i(10, 9)} and steps[3] == {"step": "face", "facing": "right"} and steps[4] == {"step": "wait"},
 		"9. --scene battle, --hud off, --play steps %s" % str(steps))
+	var hover: Array = Capture.parse_play("select 10,8;hover 12,9")
+	_expect(hover.size() == 2 and hover[1] == {"step": "hover", "cell": Vector2i(12, 9)} and Capture.parse_play("hover").is_empty(), "9. --play hover C,R (queue 50: the mouse over a cell) %s" % str(hover))
 	_expect(Capture.output_stem(battle) == "battle3d_battle_1920x1080_border_on_nohud_forest", "9. battle output name (%s)" % Capture.output_stem(battle))
 	_expect(Capture.experiment_options(battle).is_empty() and Capture.experiment_options(defaults).keys() == ["border", "outer_size", "paint", "trees"],
 		"9. a battle run without picture options hands the picture layer nothing; the preview gets all four")

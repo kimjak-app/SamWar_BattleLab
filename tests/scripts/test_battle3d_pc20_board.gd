@@ -80,6 +80,10 @@ func _check_default_board() -> void:
 	if not want is Dictionary:
 		return
 	var now: Dictionary = JSON.parse_string(JSON.stringify(Capture.capture(_lab)))
+	# Queue 50: the lab has one more child than on 6206562 on every board - path_view, the hovered route's holder.
+	_expect(_lab.get("path_view") is Node3D and (_lab.get("path_view") as Node3D).get_parent() == _lab and (_lab.get("path_view") as Node3D).get_child_count() == 0, "6. the one new lab child since 6206562 is the empty path_view (queue 50)")
+	now["lab_children"] = int(now.get("lab_children", 0)) - 1
+	(want as Dictionary)["lab_children"] = int((want as Dictionary).get("lab_children", 0))
 	for key in ["play_size", "builder_play_cells", "engine_grid", "projection_grid", "blocked_cells", "unit_cells", "terrain_nodes", "lab_children", "viewport", "projected_cells"]:
 		_expect(JSON.stringify(now.get(key), "", true) == JSON.stringify(want.get(key), "", true), "6. default board: %s as on 6206562 (%s)" % [key, JSON.stringify(now.get(key)).left(120)])
 	var differ: Array = []

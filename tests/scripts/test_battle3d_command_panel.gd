@@ -121,6 +121,17 @@ func near_candidate(lab) -> bool:
 	var near: Array = panel.candidate_positions(anchor, panel.PANEL_SIZE, view_size).slice(0, 8).map(func(c): return panel.clamp_position(c, panel.PANEL_SIZE, view_size))
 	return near.has(panel.panel.position)
 
+## Queue 50: the panel is further away than the eight near candidates only when none of them is clear of the move
+## cells, the unit's own cell, the unit's marker and the HUD; it is then clear of all of them (steps 3-4).
+func pushed_off_cells(lab) -> bool:
+	var state: Dictionary = h.shell.command_state()
+	var anchor: Vector2 = state.get("anchor", Vector2.ZERO)
+	var view_size := root.get_visible_rect().size
+	var keep: Array = state.get("range_rects", []) + state.get("avoid_rects", []) + state.get("hud_rects", [])
+	var near: Array = panel.candidate_positions(anchor, panel.PANEL_SIZE, view_size).slice(0, 8).map(func(c): return panel.clamp_position(c, panel.PANEL_SIZE, view_size))
+	var none_clear: bool = near.all(func(p): return keep.any(func(r): return Rect2(p, panel.PANEL_SIZE).intersects(r)))
+	return none_clear and bool(panel.cells_avoided) and int(panel.chosen_step) in [3, 4] and not keep.any(func(r): return panel.panel_rect().intersects(r))
+
 func inside_screen() -> bool:
 	return root.get_visible_rect().grow(-panel.VIEWPORT_MARGIN + 0.01).encloses(panel.panel_rect())
 
@@ -170,7 +181,7 @@ func run() -> void:
 			if not panel.panel.visible:
 				if expected_open(lab): follow_bad.append([yaw, zoom, "hidden"])
 				continue
-			if panel_matches(lab) != "" or not inside_screen() or not near_candidate(lab): follow_bad.append([yaw, zoom, panel_matches(lab), panel.panel_rect()])
+			if panel_matches(lab) != "" or not inside_screen() or not (near_candidate(lab) or pushed_off_cells(lab)): follow_bad.append([yaw, zoom, panel_matches(lab), panel.panel_rect()])
 	h.expect(follow_bad.is_empty(), "yaw 0.32/1.2/-0.9 x zoom 20/45/70: panel = rule around the unit model, inside the screen %s" % str(follow_bad))
 	lab.yaw = 0.32
 	lab.zoom = 20.0

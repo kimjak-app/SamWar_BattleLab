@@ -71,7 +71,9 @@ func run() -> void:
 		var keep: Array = panel.avoid_rects
 		panel.avoid_rects = []
 		var state: Dictionary = h.shell.command_state()
-		var plain: Vector2 = panel.choose_position(state.get("anchor", Vector2.ZERO), panel.PANEL_SIZE, state.get("range_rects", []))
+		# Queue 50: the placement as it was before the move cells became a must-not-cover filter (the cells only in the
+		# score) - with that filter the panel is pushed off the unit's cell, and so off its marker, by itself.
+		var plain: Vector2 = panel._choose(state.get("anchor", Vector2.ZERO), panel.PANEL_SIZE, state.get("range_rects", []), false)
 		panel.avoid_rects = keep
 		if overlaps(Rect2(plain, panel.PANEL_SIZE), marker_parts(lab.unit_markers.markers[b.active_unit_state.unit_id])): without += 1
 	h.expect(without > 0, "control: without the avoidance the panel covers the selected marker in %d of the cases" % without)
