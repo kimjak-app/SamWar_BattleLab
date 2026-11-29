@@ -6,7 +6,15 @@ const INCOME_RULES := {
 	"seafood_per_rating_per_turn": 2,
 	"barley_per_rating_in_spring": 5,
 	"rice_per_rating_in_autumn": 5,
+	# Queue 48 (김작 11-28 22:31, Drive 111): wood / iron / horses come in every turn of every season, by the city's
+	# resource seed - like seafood. Coefficients = option ㉮ (10 / 6 / 3), 김작's to confirm before the main merge.
+	"wood_per_rating_per_turn": 10,
+	"iron_per_rating_per_turn": 6,
+	"horses_per_rating_per_turn": 3,
 }
+## Queue 48: the strategic resources with a turn income. They ride the same multiplier path as the four older
+## resources; a multiplier nobody defines for them is 1.0.
+const STRATEGIC_INCOME_RESOURCE_IDS := ["wood", "iron", "horses"]
 const POPULATION_TAX_POINT_PER_RATING := 3
 const COMMERCE_TAX_POINT_PER_RATING := 3
 const TAX_POINT_TO_GOLD := 1
@@ -19,7 +27,7 @@ const SUPPLY_UPKEEP_DISCOUNT_FLOOR := 0.85
 
 
 func empty_income_totals() -> Dictionary:
-	return {"rice": 0, "barley": 0, "seafood": 0, "gold": 0}
+	return {"rice": 0, "barley": 0, "seafood": 0, "gold": 0, "wood": 0, "iron": 0, "horses": 0}
 
 
 func normalize_tax_level(value: Variant) -> int:
@@ -42,6 +50,8 @@ func calculate_city_income(city_data: Dictionary, calendar: Dictionary, tax_leve
 	if str(calendar.get("season", "")) == "autumn":
 		income["rice"] = _get_rating(resource_seed, "rice") * int(INCOME_RULES.get("rice_per_rating_in_autumn", 5))
 	income["gold"] = calculate_city_gold_tax_income(city_data, tax_level)
+	for resource_id in STRATEGIC_INCOME_RESOURCE_IDS:
+		income[resource_id] = _get_rating(resource_seed, resource_id) * int(INCOME_RULES.get("%s_per_rating_per_turn" % resource_id, 0))
 	return apply_income_multipliers(income, city_effects)
 
 
@@ -54,21 +64,27 @@ func calculate_city_gold_tax_income(city_data: Dictionary, tax_level: int) -> in
 
 func apply_chancellor_policy(totals: Dictionary, policy_data: Dictionary) -> Dictionary:
 	var income_multiplier := float(policy_data.get("income_multiplier", 1.0))
-	return {
+	var result := {
 		"rice": maxi(0, int(round(float(totals.get("rice", 0)) * income_multiplier * float(policy_data.get("rice_multiplier", 1.0))))),
 		"barley": maxi(0, int(round(float(totals.get("barley", 0)) * income_multiplier * float(policy_data.get("barley_multiplier", 1.0))))),
 		"seafood": maxi(0, int(round(float(totals.get("seafood", 0)) * income_multiplier * float(policy_data.get("seafood_multiplier", 1.0))))),
 		"gold": maxi(0, int(round(float(totals.get("gold", 0)) * income_multiplier * float(policy_data.get("gold_multiplier", 1.0))))),
 	}
+	for resource_id in STRATEGIC_INCOME_RESOURCE_IDS:
+		result[resource_id] = maxi(0, int(round(float(totals.get(resource_id, 0)) * income_multiplier * float(policy_data.get("%s_multiplier" % resource_id, 1.0)))))
+	return result
 
 
 func apply_income_multipliers(totals: Dictionary, effect: Dictionary) -> Dictionary:
-	return {
+	var result := {
 		"rice": maxi(0, int(round(float(totals.get("rice", 0)) * float(effect.get("rice_multiplier", 1.0))))),
 		"barley": maxi(0, int(round(float(totals.get("barley", 0)) * float(effect.get("barley_multiplier", 1.0))))),
 		"seafood": maxi(0, int(round(float(totals.get("seafood", 0)) * float(effect.get("seafood_multiplier", 1.0))))),
 		"gold": maxi(0, int(round(float(totals.get("gold", 0)) * float(effect.get("gold_multiplier", 1.0))))),
 	}
+	for resource_id in STRATEGIC_INCOME_RESOURCE_IDS:
+		result[resource_id] = maxi(0, int(round(float(totals.get(resource_id, 0)) * float(effect.get("%s_multiplier" % resource_id, 1.0)))))
+	return result
 
 
 func apply_supply_income_effect(effect: Dictionary, supply_state: Dictionary) -> void:
@@ -79,6 +95,8 @@ func apply_supply_income_effect(effect: Dictionary, supply_state: Dictionary) ->
 	effect["barley_multiplier"] = float(effect.get("barley_multiplier", 1.0)) * income_multiplier
 	effect["seafood_multiplier"] = float(effect.get("seafood_multiplier", 1.0)) * income_multiplier
 	effect["gold_multiplier"] = float(effect.get("gold_multiplier", 1.0)) * income_multiplier
+	for resource_id in STRATEGIC_INCOME_RESOURCE_IDS:
+		effect["%s_multiplier" % resource_id] = float(effect.get("%s_multiplier" % resource_id, 1.0)) * income_multiplier
 
 
 func default_chancellor_national_effects() -> Dictionary:

@@ -13,8 +13,8 @@ func _initialize() -> void:
 		"population_rating": 4,
 		"commerce_rating": 2,
 	}
-	_expect(economy.calculate_city_income(city, {"season": "spring"}, 30) == {"rice": 0, "barley": 15, "seafood": 4, "gold": 18}, "spring income and tax parity")
-	_expect(economy.calculate_city_income(city, {"season": "autumn"}, 30) == {"rice": 20, "barley": 0, "seafood": 4, "gold": 18}, "autumn income parity")
+	_expect(_old_four(economy.calculate_city_income(city, {"season": "spring"}, 30)) == {"rice": 0, "barley": 15, "seafood": 4, "gold": 18}, "spring income and tax parity")
+	_expect(_old_four(economy.calculate_city_income(city, {"season": "autumn"}, 30)) == {"rice": 20, "barley": 0, "seafood": 4, "gold": 18}, "autumn income parity")
 	_expect(economy.calculate_city_income(city, {"season": "winter"}, 30).get("seafood") == 4, "seafood every-turn income")
 	_expect(economy.calculate_city_gold_tax_income(city, 0) == 9 and economy.calculate_city_gold_tax_income(city, 100) == 36, "tax multiplier bounds")
 	var supplied_effect := {}
@@ -27,10 +27,16 @@ func _initialize() -> void:
 	_expect(upkeep == {"rice": -15, "seafood": -5, "silk": -1}, "upkeep supplied-frontline discount and floor rounding")
 	var capped_upkeep := economy.calculate_hero_upkeep_delta(10, {"rice": 8}, {"hero_upkeep_multiplier": 1.0}, {"hero_upkeep_multiplier": 1.0}, {"supplied_frontline_count": 20})
 	_expect(capped_upkeep == {"rice": -68}, "upkeep discount floor")
-	_expect(economy.apply_chancellor_policy({"rice": 100, "barley": 100, "seafood": 100, "gold": 100}, {"rice_multiplier": 1.15, "gold_multiplier": 0.95}) == {"rice": 115, "barley": 100, "seafood": 100, "gold": 95}, "chancellor policy multiplier")
+	_expect(_old_four(economy.apply_chancellor_policy({"rice": 100, "barley": 100, "seafood": 100, "gold": 100}, {"rice_multiplier": 1.15, "gold_multiplier": 0.95})) == {"rice": 115, "barley": 100, "seafood": 100, "gold": 95}, "chancellor policy multiplier")
 	_expect(economy.calculate_chancellor_national_effects({"chancellor_primary_type": "economic", "chancellor_primary_aptitude": 4}).get("gold_multiplier") == 1.12, "chancellor aptitude effect")
 	print("[WORLD_TURN_ECONOMY_SERVICE] %s: %d checks, %d failures" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	quit(0 if _failures == 0 else 1)
+
+
+## Queue 48: the income dictionaries also carry wood / iron / horses now; these parity checks are about the four older
+## resources, whose values must stay what they were.
+func _old_four(totals: Dictionary) -> Dictionary:
+	return {"rice": totals.get("rice"), "barley": totals.get("barley"), "seafood": totals.get("seafood"), "gold": totals.get("gold")}
 
 
 func _expect(condition: bool, label: String) -> void:
