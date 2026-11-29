@@ -5,6 +5,7 @@ extends SceneTree
 ## No game file is changed. The user's two save slots are copied before the run and put back after it.
 ##
 ##   godot --path . --script res://tools/worldmap_capture.gd -- [--out <folder>] [--size 1920x1080] [--state 02]
+##         [--flags | --transitions | --cases | --tabs]   (one extra mode instead of the states: order sections 4-7)
 ##
 ## Needs a window (a headless run has no renderer): exit code 2 without one.
 const Describe := preload("res://tools/worldmap_capture_describe.gd")
@@ -61,12 +62,12 @@ func _initialize() -> void:
 
 
 static func parse_args(args: PackedStringArray) -> Dictionary:
-	var options := {"out": "", "sizes": RESOLUTIONS.duplicate(), "states": [], "flags": false, "transitions": false}
+	var options := {"out": "", "sizes": RESOLUTIONS.duplicate(), "states": [], "flags": false, "transitions": false, "cases": false, "tabs": false}
 	var i := 0
 	while i < args.size():
 		var key := args[i]
 		var value := args[i + 1] if i + 1 < args.size() else ""
-		if key == "--flags" or key == "--transitions":
+		if key in ["--flags", "--transitions", "--cases", "--tabs"]:
 			options[key.trim_prefix("--")] = true
 			i += 1
 			continue
@@ -357,6 +358,183 @@ func capture_transitions(size: Vector2i, summary: Array) -> void:
 	await reset()
 
 
+func storage_of(city_id: String) -> Dictionary:
+	var storage: Dictionary = _main.call("_get_city_storage", city_id, _main.call("_get_city_hud_entry", city_id))
+	var out := {}
+	for resource_id in ["gold", "rice", "barley", "seafood", "wood", "iron", "horses", "silk", "salt"]:
+		out[resource_id] = int(_main.call("_get_city_storage_amount", storage, resource_id))
+	return out
+
+
+func label_text(variable: String) -> String:
+	var label = _main.get(variable)
+	return (label as Label).text if label is Label and is_instance_valid(label) else ""
+
+
+func set_trade_row(resource_id: String, action_index: int, amount: float) -> Dictionary:
+	var option := (_main.get("_manual_trade_action_options") as Dictionary).get(resource_id) as OptionButton
+	var spin := (_main.get("_manual_trade_amount_spinboxes") as Dictionary).get(resource_id) as SpinBox
+	if option == null or spin == null: return {"error": "no row for %s" % resource_id}
+	option.select(action_index)
+	option.item_selected.emit(action_index)
+	spin.value = amount
+	await frames(3)
+	return {"resource": resource_id, "action": option.get_item_text(option.selected), "asked": amount, "value_now": spin.value, "max": spin.max_value}
+
+
+## Order section 7 (채비서 168) and the end of section 5: what the trade order window and the transfer window do now in
+## the cases asked. Run in a new game that is thrown away; the user's save slots are put back by run(). Every step is
+## made through the windows' own widgets and buttons; what happened is read back from the game (stored order, city
+## storage, the windows' own status texts).
+func capture_cases(size: Vector2i, summary: Array) -> void:
+	var cases := []
+	var controller = _main.call("_ensure_trade_controller")
+	# T1: two import rows, each within the city's gold, their sum above it
+	await make_state("09a")
+	var gold: int = storage_of(OWN_CITY).gold
+	var efficiency: float = float(_main.call("_get_trade_efficiency_for_cities", OWN_CITY, str(_main.call("_get_selected_manual_trade_target_city_id"))))
+	var picked := {}
+	for resource_id in ["silk", "salt"]:
+		var best := 0
+		for amount in range(1, 1000):
+			if int(_main.call("_calculate_trade_import_cost", resource_id, amount, efficiency)) <= gold: best = amount
+			else: break
+		picked[resource_id] = best
+	var t1 := {"case": "T1 타국무역: 두 줄이 각각은 금전 안, 합계는 금전 초과", "city_gold": gold, "efficiency": efficiency, "steps": []}
+	var rows := []
+	for resource_id in picked: rows.append(await set_trade_row(resource_id, 1, float(picked[resource_id])))
+	var costs := {}
+	for resource_id in picked: costs[resource_id] = int(_main.call("_calculate_trade_import_cost", resource_id, int(picked[resource_id]), efficiency))
+	t1.steps.append({"step": "편집", "rows": rows, "cost_each": costs, "cost_sum": costs.values().reduce(func(a, b): return a + b, 0), "preview_text": label_text("_manual_trade_preview_label"), "status_text": label_text("_manual_trade_status_label"),
+		"confirm_enabled": not (_main.find_child("ManualTradeConfirmButton", true, false) as Button).disabled})
+	await shoot("worldmap_case_T1_편집_%dx%d" % [size.x, size.y], Describe.describe(_main, Vector2(root.size)))
+	var before := storage_of(OWN_CITY)
+	(_main.find_child("ManualTradeConfirmButton", true, false) as Button).pressed.emit()
+	await frames(6)
+	var order: Dictionary = controller.call("get_manual_trade_order", OWN_CITY)
+	t1.steps.append({"step": "명령 저장", "window_open_after": (_main.get("_manual_trade_order_panel") as Control).is_visible_in_tree(), "order_stored": not order.is_empty(), "stored_orders": order.get("orders", []), "stored_preview": order.get("preview", {}),
+		"status_text": label_text("_manual_trade_status_label"), "storage_changed": storage_of(OWN_CITY) != before})
+	var validation: Dictionary = controller.call("validate_external_manual_trade_execution", order) if not order.is_empty() else {}
+	var execute := _main.get("_manual_trade_execution_button") as Button
+	t1.steps.append({"step": "실행 전 검증(게임의 validate_external_manual_trade_execution)", "result": validation, "execute_button_shown": execute != null and execute.is_visible_in_tree(), "execute_button_enabled": execute != null and not execute.disabled})
+	await shoot("worldmap_case_T1_저장뒤_%dx%d" % [size.x, size.y], Describe.describe(_main, Vector2(root.size)))
+	if execute != null: execute.pressed.emit()
+	await frames(8)
+	var after := storage_of(OWN_CITY)
+	var changed := {}
+	for key in before:
+		if before[key] != after[key]: changed[key] = [before[key], after[key]]
+	t1.steps.append({"step": "수동 무역 실행", "storage_change": changed, "order_left": controller.call("get_manual_trade_order", OWN_CITY)})
+	cases.append(t1)
+	# T2: edit, then cancel
+	await make_state("09a")
+	var order_before: Dictionary = controller.call("get_manual_trade_order", OWN_CITY)
+	var storage_before := storage_of(OWN_CITY)
+	var edited: Dictionary = await set_trade_row("rice", 2, 50.0)
+	(_main.find_child("ManualTradeCancelButton", true, false) as Button).pressed.emit()
+	await frames(6)
+	cases.append({"case": "T2 타국무역: 값을 바꾼 뒤 취소", "edited": edited, "window_open_after": (_main.get("_manual_trade_order_panel") as Control).is_visible_in_tree(),
+		"order_same": controller.call("get_manual_trade_order", OWN_CITY) == order_before, "storage_same": storage_of(OWN_CITY) == storage_before})
+	# T3: the amount field asked above its limit, and what a target change does to typed amounts
+	await make_state("09a")
+	var over: Dictionary = await set_trade_row("rice", 1, 5000.0)
+	var target := _main.find_child("ManualTradeTargetOption", true, false) as OptionButton
+	var target_change := {}
+	if target != null and target.item_count > 1:
+		var other := (target.selected + 1) % target.item_count
+		target.select(other)
+		target.item_selected.emit(other)
+		await frames(4)
+		target_change = {"target_now": target.get_item_text(other), "rice_amount_after": ((_main.get("_manual_trade_amount_spinboxes") as Dictionary).rice as SpinBox).value,
+			"rice_action_after": ((_main.get("_manual_trade_action_options") as Dictionary).rice as OptionButton).get_item_text(((_main.get("_manual_trade_action_options") as Dictionary).rice as OptionButton).selected), "preview_text": label_text("_manual_trade_preview_label")}
+	cases.append({"case": "T3 타국무역: 상한보다 큰 수 입력, 교역 상대를 바꿨을 때", "asked_5000": over, "after_target_change": target_change})
+	# I1: transfer window - a resource with no stock, the limit, and a confirm with nothing entered
+	await make_state("09b")
+	var spins: Dictionary = _main.get("_internal_trade_amount_spinboxes")
+	var stock := storage_of(OWN_CITY)
+	var zero_rows := []
+	for resource_id in spins:
+		if int(stock.get(resource_id, 0)) == 0:
+			var spin := spins[resource_id] as SpinBox
+			spin.value = 5.0
+			zero_rows.append({"resource": resource_id, "max": spin.max_value, "value_after_asking_5": spin.value, "editable": spin.editable})
+	var confirm := _main.find_child("InternalTradeConfirmButton", true, false) as Button
+	var i1 := {"case": "I1 자국 이송: 재고 0인 품목, 아무것도 넣지 않고 확인", "stock": stock, "zero_stock_rows": zero_rows, "confirm_enabled_with_nothing": not confirm.disabled}
+	confirm.pressed.emit()
+	await frames(6)
+	i1["after_confirm_with_nothing"] = {"window_open": (_main.get("_internal_trade_transfer_panel") as Control).is_visible_in_tree(), "status_text": label_text("_internal_trade_status_label"), "storage_same": storage_of(OWN_CITY) == stock}
+	cases.append(i1)
+	# I2: the limit of a field, a cancel, then a confirm - is the transfer applied at once?
+	await make_state("09b")
+	spins = _main.get("_internal_trade_amount_spinboxes")
+	var gold_spin := spins.gold as SpinBox
+	gold_spin.value = 99999.0
+	await frames(3)
+	var limit := {"asked": 99999, "value_now": gold_spin.value, "max": gold_spin.max_value, "city_gold": stock.gold, "limit_is_stock": int(gold_spin.max_value) == int(stock.gold)}
+	(_main.find_child("InternalTradeCancelButton", true, false) as Button).pressed.emit()
+	await frames(6)
+	var after_cancel := {"window_open": (_main.get("_internal_trade_transfer_panel") as Control).is_visible_in_tree(), "storage_same": storage_of(OWN_CITY) == stock}
+	await make_state("09b")
+	spins = _main.get("_internal_trade_amount_spinboxes")
+	(spins.gold as SpinBox).value = 100.0
+	await frames(3)
+	var target_city := str(_main.call("_get_selected_internal_trade_target_city_id"))
+	var target_before := storage_of(target_city)
+	await shoot("worldmap_case_I2_이송입력_%dx%d" % [size.x, size.y], Describe.describe(_main, Vector2(root.size)))
+	(_main.find_child("InternalTradeConfirmButton", true, false) as Button).pressed.emit()
+	await frames(8)
+	cases.append({"case": "I2 자국 이송: 상한, 취소, 확인하면 바로 이송되는지", "limit": limit, "after_cancel": after_cancel, "sent_gold": 100, "target_city": target_city,
+		"after_confirm": {"window_open": (_main.get("_internal_trade_transfer_panel") as Control).is_visible_in_tree(), "source_gold": [stock.gold, storage_of(OWN_CITY).gold], "target_gold": [target_before.gold, storage_of(target_city).gold],
+			"status_text": label_text("_internal_trade_status_label")}})
+	var stem := "worldmap_cases_%dx%d" % [size.x, size.y]
+	var file := FileAccess.open(_out.path_join(stem + ".json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify(cases, "  "))
+	file.close()
+	summary.append({"file": stem, "cases": cases.size()})
+	for entry in cases: print("[WORLDMAP_CAPTURE] case %s" % JSON.stringify(entry).left(1500))
+	await reset()
+
+
+## Order section 6: every tab-like button shown with an own city selected is pressed once (its own pressed signal), and
+## the screen is captured again: does the pressed tab look selected afterwards (toggle state, modulate, style)?
+func capture_tabs(size: Vector2i, summary: Array) -> void:
+	await make_state("02")
+	var first: Dictionary = Describe.describe(_main, Vector2(root.size))
+	var tabs: Array = (first.buttons as Array).filter(func(b): return b.role == Describe.ROLE_TAB and not b.has("option_selected"))
+	var rows := []
+	var index := 0
+	for tab in tabs:
+		await make_state("02")
+		var node := _main.get_node_or_null(str(tab.path)) as BaseButton
+		if node == null or not node.is_visible_in_tree(): continue
+		var before: Dictionary = Describe.describe(_main, Vector2(root.size))
+		if node.toggle_mode: node.button_pressed = true
+		node.pressed.emit()
+		await frames(8)
+		var after: Dictionary = Describe.describe(_main, Vector2(root.size))
+		index += 1
+		var look := func(record: Dictionary) -> Dictionary:
+			for button in record.buttons:
+				if button.path == tab.path: return {"shown": true, "style": button.style, "modulate": button.modulate, "selected_now": button.selected_now, "enabled": button.enabled}
+			return {"shown": false}
+		var siblings := []
+		for button in after.buttons:
+			if str(button.path).get_base_dir() == str(tab.path).get_base_dir() and button.path != tab.path: siblings.append({"text": button.text, "style": button.style, "modulate": button.modulate, "selected_now": button.selected_now})
+		var was: Dictionary = look.call(before)
+		var now: Dictionary = look.call(after)
+		var stem := "worldmap_tab_%02d_%s_%dx%d" % [index, str(tab.text).replace("·", "").replace(" ", "").replace("/", "").left(12), size.x, size.y]
+		after["pressed_tab"] = {"text": tab.text, "path": tab.path, "before": was, "after": now, "siblings_after": siblings, "keeps_selection_toggle": tab.keeps_selection,
+			"looks_different_after": was != now, "differs_from_siblings": siblings.any(func(s): return s.style != now.get("style") or s.modulate != now.get("modulate"))}
+		await shoot(stem, after)
+		rows.append({"file": stem, "text": tab.text, "toggle": tab.keeps_selection, "before": was, "after": now, "differs_from_siblings": after.pressed_tab.differs_from_siblings})
+		print("[WORLDMAP_CAPTURE] tab %s | toggle %s | before %s | after %s | differs from siblings %s" % [tab.text, str(tab.keeps_selection), JSON.stringify(was), JSON.stringify(now), str(after.pressed_tab.differs_from_siblings)])
+	summary.append({"file": "worldmap_tabs_%dx%d" % [size.x, size.y], "tabs": rows})
+	var file := FileAccess.open(_out.path_join("worldmap_tabs_%dx%d.json" % [size.x, size.y]), FileAccess.WRITE)
+	file.store_string(JSON.stringify(rows, "  "))
+	file.close()
+	await reset()
+
+
 func run() -> void:
 	var options := parse_args(OS.get_cmdline_user_args())
 	if options.has("error"):
@@ -387,6 +565,12 @@ func run() -> void:
 			continue
 		if bool(options.transitions):
 			await capture_transitions(size, summary)
+			continue
+		if bool(options.cases):
+			await capture_cases(size, summary)
+			continue
+		if bool(options.tabs):
+			await capture_tabs(size, summary)
 			continue
 		for state in STATES:
 			if not (options.states as Array).is_empty() and not (options.states as Array).has(state[0]): continue

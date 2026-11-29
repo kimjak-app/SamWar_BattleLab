@@ -72,6 +72,15 @@ static func role_of(button: BaseButton, text: String) -> String:
 	if text.contains("닫기") or text == "×" or text == "X" or name.contains("Close"): return ROLE_CLOSE
 	if text.contains("취소") or name.contains("Cancel"): return ROLE_CANCEL
 	if button is OptionButton or button is CheckBox or button is CheckButton or button.toggle_mode or name.contains("Tab") or (parent != null and str(parent.name).contains("Tab")): return ROLE_TAB
+	# a row of buttons where one is tinted differently from the others: tabs that show the selection by colour
+	if parent != null:
+		var tints := {}
+		var row := 0
+		for sibling in parent.get_children():
+			if sibling is BaseButton and (sibling as BaseButton).is_visible_in_tree() and str(sibling.name).begins_with("@"):
+				row += 1
+				tints[(sibling as BaseButton).modulate] = true
+		if str(button.name).begins_with("@") and row >= 2 and tints.size() >= 2: return ROLE_TAB
 	return ROLE_MAIN
 
 
