@@ -75,6 +75,23 @@ func run() -> void:
 	h.expect(bad.is_empty(), "21 heroes: entry and files, the video loaded into the shared cut-in scene, cutin_finished at the end of its schedule %s" % str(bad))
 	ends.sort()
 	print("[CUTIN] 21 heroes: video.is_playing() right after play_cutin = ", playing_after_start, "/21; schedule length (scaled s) min ", ends[0] if ends.size() else -1, " max ", ends[-1] if ends.size() else -1)
+	# Queue 51: at lab speeds x1 / x2 / x4 a cut-in the shell would end (cutin_schedule_done) has been up for at least
+	# 4.0 real seconds from its stamp; the shared scene's own cutin_finished may come earlier and is printed.
+	var first_entry: Dictionary = Reader.entry_for(str(entries[0].hero_id), str(entries[0].skill_id))
+	var real_spans := []
+	for scale in [1.0, 2.0, 4.0]:
+		Engine.time_scale = scale
+		for i in range(3): await process_frame
+		hud.play_cutin(first_entry, 1.0 / scale)
+		var tween_at := -1.0
+		while not hud.cutin_schedule_done() and hud.cutin_seconds() < 12.0:
+			await process_frame
+			if tween_at < 0.0 and hud.cutin_tween_done: tween_at = hud.cutin_seconds()
+		real_spans.append([scale, snappedf(tween_at, 0.001), snappedf(hud.cutin_seconds(), 0.001)])
+		hud.end_cutin()
+	Engine.time_scale = 1.0
+	print("[CUTIN] real seconds from the stamp (time scale, the scene's cutin_finished, the shell's end condition)=", real_spans)
+	h.expect(real_spans.size() == 3 and real_spans.all(func(r): return r[2] >= 4.0 and r[2] < 6.0 and r[1] > 0.0), "x1 / x2 / x4: the 3D cut-in is not ended before 4.0 real seconds from its stamp %s" % str(real_spans))
 	h.expect(Reader.entry_for("guan_yu", "anything").is_empty() and Reader.fallback_image("guan_yu", "x") != "", "a hero outside the registry: no entry (still toast route) and a still picture")
 	var before := engine_print(b)
 	for k in range(20):

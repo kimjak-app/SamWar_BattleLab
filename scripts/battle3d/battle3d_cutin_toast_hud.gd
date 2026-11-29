@@ -164,6 +164,13 @@ func end_cutin() -> void:
 func cutin_seconds() -> float:
 	return (Time.get_ticks_msec() - cutin_started_msec) / 1000.0
 
+func cutin_schedule_done() -> bool:
+	# Queue 51: the cut-in's 4.01 s are real seconds counted from cutin_started_msec. The shared scene's schedule is a
+	# tween: it is fed the frame's delta the moment it is made (the length of the frame before) and the next frame's
+	# (which holds the video load and configure done before the stamp), so its cutin_finished comes up to ~0.2 s
+	# early on the wall clock. The schedule length is not changed; the 3D only does not end the cut-in before it.
+	return cutin_tween_done and cutin_seconds() >= float(presentation.full_video_duration)
+
 # --- unique-skill still toast (no cut-in video) -----------------------------
 
 func show_still_toast(texture: Texture2D, text: String, enemy: bool) -> void:
