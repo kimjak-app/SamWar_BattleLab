@@ -202,7 +202,7 @@ func commit_city_stock_payment_plan(payment: Dictionary) -> Dictionary:
 
 
 func apply_city_production(turn_number: int, tax_level: int, policy_id: String, national_effects: Dictionary, supply_states: Dictionary) -> Dictionary:
-	var totals := {"rice": 0, "barley": 0, "seafood": 0, "gold": 0}
+	var totals := {"rice": 0, "barley": 0, "seafood": 0, "gold": 0, "wood": 0, "iron": 0, "horses": 0} # queue 48: + the strategic three
 	var city_results: Array[Dictionary] = []
 	var city_ids: Array[String] = _string_array(_query_value("ordered_player_city_ids", [], []))
 	for city_id in city_ids:
