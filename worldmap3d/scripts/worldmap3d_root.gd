@@ -81,13 +81,21 @@ func _ready() -> void:
 		pal = cfg.territory.get("faction_palette", {})
 	for f in rules.factions:
 		faction_color[f.id] = Color(pal.get(f.id, f.get("color", "#808080")))
+	# Queue 53: the palette is the faction table. A faction it lists that the rule data does not (placement A has 34
+	# factions, the rule data 13) is a faction of the map too - before, the game's owner was rejected and its cities
+	# stayed grey like unclaimed ones.
+	var faction_rows: Array = rules.factions.duplicate()
+	for fid in pal:
+		if not faction_color.has(fid):
+			faction_color[fid] = Color(str(pal[fid]))
+			faction_rows.append({"id": str(fid), "color": str(pal[fid])})
 	for c in rules.cities:
 		cities[c.id] = c.duplicate()
 	var md = JSON.parse_string(FileAccess.get_file_as_string(cfg.markers_path))
 	for cid in md.markers:
 		marker_def[cid] = md.markers[cid]
 		marker_xz[cid] = Vector2(float(md.markers[cid].x_km), float(md.markers[cid].z_km))
-	regions.load_tables(cfg.regions_path, rules.factions, String(cfg.territory.get("border_group", "owner")), pal)
+	regions.load_tables(cfg.regions_path, faction_rows, String(cfg.territory.get("border_group", "owner")), pal)
 	var owners := {}
 	for cid in cities:
 		owners[cid] = cities[cid].get("owner", "")
@@ -607,7 +615,33 @@ func region_at(xz: Vector2) -> int:
 var _rid_img: Image
 var selected_city := ""
 
+## Queue 53: the city whose banner (body, name or troop plate) is under a screen point; of several banners there, the
+## one nearest to the camera (the one drawn in front). "" when no banner is under the point.
+func banner_at(sp: Vector2) -> String:
+	if camera == null:
+		return ""
+	var best := ""
+	var best_distance := INF
+	for id in banners:
+		var banner := banners[id] as WorldMapCityBanner
+		if banner == null or not banner.is_visible_in_tree() or camera.is_position_behind(banner.global_position):
+			continue
+		if not banner.screen_hit(camera, sp):
+			continue
+		var distance := camera.global_position.distance_to(banner.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			best = str(id)
+	return best
+
+## A left click: a banner under the pointer selects its own city (queue 53; before, the ground behind the banner
+## decided, so a click on 한성's banner selected 철원); anywhere else the territory region under the pointer decides.
 func _on_select(sp: Vector2) -> void:
+	var flag_city := banner_at(sp)
+	if not flag_city.is_empty():
+		selected_city = flag_city
+		city_selected.emit(flag_city, region_of_city(flag_city))
+		return
 	var xz := screen_to_ground(sp)
 	var r := region_at(xz)
 	var cid: String = regions.city_by_index.get(r, "")

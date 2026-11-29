@@ -42,6 +42,10 @@ static func flag_rects(camera: Camera3D, banner: Node3D) -> Dictionary:
 
 
 static func city_at(root3d: Node, point: Vector2) -> String:
+	# Queue 53: the map's click asks the banners first (banner_at), then the ground - the same order here.
+	if root3d.has_method("banner_at"):
+		var flag := str(root3d.call("banner_at", point))
+		if not flag.is_empty(): return flag
 	var xz: Vector2 = root3d.call("screen_to_ground", point)
 	var region: int = root3d.call("region_at", xz)
 	return str((root3d.get("regions").city_by_index as Dictionary).get(region, ""))
@@ -95,7 +99,7 @@ static func describe(root3d: Node, camera: Camera3D, screen_size: Vector2, only:
 		out_flags[city_id] = {"rects": entry.rects, "castle_screen": entry.castle_screen, "click_on_body_centre": entry.click_on_body_centre,
 			"clicks_own_city": str(entry.click_on_body_centre.selects) == city_id, "name_cover_share": snappedf(float(covered) / float(maxi(samples, 1)), 0.01)}
 	return {"flags": out_flags, "overlapping_pairs": overlaps, "flags_on_screen": ids.size(),
-		"click_rule": "the map does not hit-test flags: a left click selects the city of the territory region under the cursor (worldmap3d_root.gd _on_select: screen_to_ground, region_at)"}
+		"click_rule": "a left click on a flag (body, name, troop plate) selects that flag's city, the nearest flag to the camera where flags overlap; elsewhere the territory region under the cursor (worldmap3d_root.gd _on_select: banner_at, then screen_to_ground + region_at)"}
 
 
 ## The cities nearest to a seed city (the seed first), by map distance.
