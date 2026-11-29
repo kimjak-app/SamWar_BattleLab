@@ -297,6 +297,18 @@ func _check_board_and_camera_c() -> void:
 	_expect(pose.focus == Vector3(30.0, 0.0, 30.0) and is_equal_approx(float(pose.size), 48.0) and (pose.position as Vector3).is_equal_approx(Vector3(30.0 + sin(0.32) * 43.0, 28.0, 30.0 + cos(0.32) * 43.0))
 		and absf(float(pose.pitch_degrees) - 33.07) < 0.05, "11. camera C = camera B's angles on the pc20 board centre (30, 0, 30), size 48")
 	_expect(Capture.capture_record(pc, {}, {}).board == "pc20" and Capture.capture_record(defaults, {}, {}).board == "pc20", "11. the .json names the board")
+	# 12. queue 50b: camera P (the game's battle camera on pc20), --band-check, the band measure
+	var play: Dictionary = Capture.parse_args(PackedStringArray(["--camera", "p", "--band-check", "--tag", "x"]))
+	var play_pose: Dictionary = Capture.camera_pose("P")
+	_expect(not play.has("error") and play.camera == "P" and bool(play.band_check) and str(play.tag) == "x" and not bool(defaults.band_check) and Capture.parse_args(PackedStringArray(["--camera", "Q"])).has("error"),
+		"12. --camera P and the flag --band-check are read (the option after the flag too); --camera Q is an error")
+	_expect(play_pose.focus == Vector3(30.0, 0.0, 30.0) and is_equal_approx(float(play_pose.size), Profile.PROFILES[Profile.PC20].zoom_max) and (play_pose.position as Vector3).is_equal_approx(Vector3(30.0 + sin(0.32) * 43.0, 40.0, 30.0 + cos(0.32) * 43.0))
+		and absf(float(play_pose.pitch_degrees) - 42.93) < 0.05, "12. camera P = lab_presentation's camera at the start on pc20 (focus + (sin 0.32 x 43, 40, cos 0.32 x 43), size = the pc20 zoom_max, pitch %.2f)" % float(play_pose.pitch_degrees))
+	var paint := Color("806336")
+	var same := Capture.band_tint_difference(paint * 0.9, paint, paint * 0.95, paint)
+	var green := Capture.band_tint_difference(Color("675a39"), paint, Color("7a5f34"), Color("816131"))
+	_expect(same < 0.001 and green > Capture.BAND_TOLERANCE and Capture.BAND_TOLERANCE > 0.0 and Capture.BAND_NEAR < 3.0 and Capture.BAND_FAR > 3.0,
+		"12. the band measure: the painting under a darker light = %.3f, the measured green band (before the fix) = %.3f > the tolerance %.2f" % [same, green, Capture.BAND_TOLERANCE])
 
 
 ## 10. the real battle scene with the experiment off, then with only the border asked

@@ -140,6 +140,11 @@ var _tree_bark_mat: StandardMaterial3D
 var _tree_foliage_mat: StandardMaterial3D
 var _forest_cell_to_instances: Dictionary = {} # Vector2i(x, y) -> PackedInt32Array
 var _faded_forest_cells: Dictionary = {}       # Vector2i(x, y) -> bool
+var _occluding_trees := {} # queue 50b: tree instance index -> true while it hides the selected unit / its route
+var _tree_bounds: Array = [] # queue 50b: world AABB per tree instance (tree_bounds())
+var _tree_single_mat: BaseMaterial3D = null # queue 50b: the copy of a one-material tree's material that the fade switches
+var _tree_single_base_transparency: int = BaseMaterial3D.TRANSPARENCY_DISABLED
+var _tree_single_base_vertex_color := false
 var forest_tree_transforms: Array[Transform3D] = [] # T2: the transforms last given to the forest MultiMesh (a headless renderer does not keep them)
 
 
@@ -1029,6 +1034,8 @@ func _scatter_symbolic_boundary_trees() -> void:
 	var tree_transforms: Array[Transform3D] = []
 	var tree_colors: Array[Color] = []
 	_forest_cell_to_instances.clear()
+	_occluding_trees.clear() # queue 50b: the instances are rebuilt, so are their boxes
+	_tree_bounds.clear()
 
 	var board_w: float = float(GRID_W) * TILE_SIZE
 	var play_rect_world: Vector4 = _get_play_rect_world()
@@ -1123,6 +1130,15 @@ func _scatter_symbolic_boundary_trees() -> void:
 		mm.set_instance_color(idx, tree_colors[idx])
 	forest_multimesh.multimesh = mm
 	forest_tree_transforms = tree_transforms.duplicate()
+	# Queue 50b: a one-material tree (the Tripo pine) gets its own copy of that material on the MultiMesh instance, so
+	# the fade can switch it without touching the imported resource; while nothing is faded the copy is as imported.
+	_tree_single_mat = null
+	forest_multimesh.material_override = null
+	if chosen_mesh.get_surface_count() == 1 and chosen_mesh.surface_get_material(0) is BaseMaterial3D and chosen_mesh.surface_get_material(0) != _tree_bark_mat:
+		_tree_single_mat = (chosen_mesh.surface_get_material(0) as BaseMaterial3D).duplicate()
+		_tree_single_base_transparency = _tree_single_mat.transparency
+		_tree_single_base_vertex_color = _tree_single_mat.vertex_color_use_as_albedo
+		forest_multimesh.material_override = _tree_single_mat
 	_sync_tree_material_transparency_mode()
 
 
@@ -1250,7 +1266,7 @@ func set_forest_cell_fade(cell: Vector2i, fade: bool) -> void:
 	var indices: PackedInt32Array = _forest_cell_to_instances[cell]
 	for idx in indices:
 		if idx >= 0 and idx < forest_multimesh.multimesh.instance_count:
-			forest_multimesh.multimesh.set_instance_color(idx, Color(1.0, 1.0, 1.0, target_alpha))
+			forest_multimesh.multimesh.set_instance_color(idx, Color(1.0, 1.0, 1.0, maxf(0.0, minf(target_alpha, tree_alpha(idx)))))
 
 
 ## Helper for preview testing (F key): toggles fade on all active forest cells at once
@@ -1271,11 +1287,73 @@ func set_all_forest_cells_fade(fade: bool) -> void:
 		var indices: PackedInt32Array = _forest_cell_to_instances[cell_key]
 		for idx in indices:
 			if idx >= 0 and idx < forest_multimesh.multimesh.instance_count:
-				forest_multimesh.multimesh.set_instance_color(idx, Color(1.0, 1.0, 1.0, target_alpha))
+				forest_multimesh.multimesh.set_instance_color(idx, Color(1.0, 1.0, 1.0, maxf(0.0, minf(target_alpha, tree_alpha(idx)))))
+
+
+## Queue 50b: the world bounding box of every tree instance (the mesh's box moved by the instance's transform), in
+## instance order. Built once per planting from forest_tree_transforms (a headless renderer keeps no instance data).
+func tree_bounds() -> Array:
+	if _tree_bounds.is_empty() and forest_multimesh != null and forest_multimesh.multimesh != null and forest_multimesh.multimesh.mesh != null:
+		var box: AABB = forest_multimesh.multimesh.mesh.get_aabb()
+		for t in forest_tree_transforms:
+			_tree_bounds.append(forest_multimesh.global_transform * (t * box))
+	return _tree_bounds
+
+
+## Queue 50b: the tree instances that hide any of `points` (world) from an orthographic camera - a line from the point
+## towards the camera (`to_camera`: the camera's backward axis) meets the tree's bounding box, or the point is in it.
+func trees_hiding(points: Array, to_camera: Vector3) -> PackedInt32Array:
+	var hit := PackedInt32Array()
+	if points.is_empty():
+		return hit
+	var boxes := tree_bounds()
+	for idx in range(boxes.size()):
+		var box: AABB = boxes[idx]
+		for point in points:
+			if box.has_point(point) or box.intersects_ray(point, to_camera) != null:
+				hit.append(idx)
+				break
+	return hit
+
+
+## Queue 50b: fades exactly these tree instances to FOREST_OCCUPIED_ALPHA (the hiding ones) and brings every other
+## one back to its own alpha (1.0, or the faded cell's). Same switch as the cell fade (forest_fade_when_occupied).
+func set_occluding_trees(indices: PackedInt32Array) -> void:
+	var wanted := {}
+	if forest_fade_when_occupied:
+		for idx in indices:
+			wanted[idx] = true
+	if wanted.size() == _occluding_trees.size() and wanted.keys().all(func(i): return _occluding_trees.has(i)):
+		return
+	var touched := _occluding_trees.keys()
+	touched.append_array(wanted.keys())
+	_occluding_trees = wanted
+	_sync_tree_material_transparency_mode()
+	if forest_multimesh == null or forest_multimesh.multimesh == null:
+		return
+	for idx in touched:
+		if idx >= 0 and idx < forest_multimesh.multimesh.instance_count:
+			forest_multimesh.multimesh.set_instance_color(idx, Color(1.0, 1.0, 1.0, tree_alpha(idx)))
+
+
+## Queue 50b: the alpha tree instance `idx` is drawn with now (kept here: a headless renderer keeps no instance colour).
+func tree_alpha(idx: int) -> float:
+	if not forest_fade_when_occupied:
+		return 1.0
+	if _occluding_trees.has(idx):
+		return FOREST_OCCUPIED_ALPHA
+	for cell in _faded_forest_cells:
+		if _forest_cell_to_instances.has(cell) and (_forest_cell_to_instances[cell] as PackedInt32Array).has(idx):
+			return FOREST_OCCUPIED_ALPHA
+	return 1.0
+
+
+func occluding_trees() -> Array:
+	return _occluding_trees.keys()
 
 
 func _sync_tree_material_transparency_mode() -> void:
-	var any_faded: bool = forest_fade_when_occupied and not _faded_forest_cells.is_empty()
+	var any_faded: bool = forest_fade_when_occupied and not (_faded_forest_cells.is_empty() and _occluding_trees.is_empty())
 	var mode: BaseMaterial3D.Transparency = (
 		BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS if any_faded else BaseMaterial3D.TRANSPARENCY_DISABLED
 	)
@@ -1283,6 +1361,10 @@ func _sync_tree_material_transparency_mode() -> void:
 		_tree_bark_mat.transparency = mode
 	if _tree_foliage_mat != null:
 		_tree_foliage_mat.transparency = mode
+	if _tree_single_mat != null:
+		# the instance colour's alpha reaches the picture only through the vertex colour
+		_tree_single_mat.transparency = mode if any_faded else _tree_single_base_transparency
+		_tree_single_mat.vertex_color_use_as_albedo = true if any_faded else _tree_single_base_vertex_color
 
 
 ## Low-poly Oriental Pine Mesh:

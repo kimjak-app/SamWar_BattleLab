@@ -16,6 +16,10 @@ var range_cells: Array = [] # queue 49: the cells of the reachable marks shown n
 var path_view := Node3D.new() # queue 50: the engine's route to the hovered reachable cell (line + destination mark)
 var path_cells: Array = [] # queue 50: that route's cells, start to destination ([] = no route shown)
 var castle_marker: Node3D = null # queue 49: only on a board whose terrain data has a castle (pc20)
+const SCENERY_GROUND_POINT := 0.2 # queue 50b: the two heights (m above the cell's ground) a tree must not hide
+const SCENERY_BODY_POINT := 1.5
+const SCENERY_FORMATION_HALF := 0.9 # m from the cell centre to the four side points of a unit's formation (cell 3 m)
+const SCENERY_OCCLUDER_GROUP := "battle3d_scenery_occluder"
 var facing_ui: HBoxContainer
 var ready_for_input := false
 var event_cursor := 0
@@ -521,6 +525,7 @@ func _sync_views() -> void:
 			if child.has_meta("facing_arrow"): _place_facing_arrow(child, root, value.facing)
 	_consume_enemy_events()
 	if castle_marker != null: castle_marker.update_for(castle_touch_cells())
+	_update_scenery_fade()
 	var ended := not battle_result.is_empty()
 	facing_ui.visible = engine.get("current_phase") == "facing_select" and not ended
 	var active = engine.get("active_unit_state")
@@ -768,6 +773,66 @@ func castle_touch_cells() -> Array:
 	if active != null: cells.append(active.grid_cell)
 	for motion in playback.values(): cells.append_array(motion.path)
 	return cells
+
+func scenery_touch_cells() -> Array:
+	# Queue 50b: what the scenery must not hide - the selected unit's cell (selected = its reachable marks are shown),
+	# the cells of the route shown under the mouse (its last cell is the destination), and the path a unit is walking.
+	var cells: Array = path_cells.duplicate()
+	var unit_cell = scenery_unit_cell()
+	if unit_cell != null: cells.append(unit_cell)
+	for motion in playback.values(): cells.append_array(motion.path)
+	return cells
+
+func scenery_unit_cell():
+	# The unit the player is handling: its reachable marks are shown (selected), or it is past that step - choosing a
+	# facing, an attack target, a strategy or a skill target.
+	var active = engine.get("active_unit_state")
+	if active == null or active.side != "ally": return null
+	var phase := str(engine.get("current_phase"))
+	var handling: bool = not range_cells.is_empty() or (phase != "ally_turn" and HUD_ALLY_ACTOR_PHASES.has(phase))
+	return active.grid_cell if handling else null
+
+func scenery_touch_points() -> Array:
+	# The world points of those cells: every cell's centre on the ground (the route line, the destination mark); a
+	# unit's cell (selected or walking) also at body height, and at the formation's four sides at both heights.
+	var points := []
+	var unit_cells := []
+	var unit_cell = scenery_unit_cell()
+	if unit_cell != null: unit_cells.append(unit_cell)
+	for motion in playback.values(): unit_cells.append_array(motion.path)
+	for cell in scenery_touch_cells():
+		if not board.valid(cell): continue
+		var ground: Vector3 = board.world(cell)
+		points.append(ground + Vector3(0, SCENERY_GROUND_POINT, 0))
+		if not unit_cells.has(cell): continue
+		points.append(ground + Vector3(0, SCENERY_BODY_POINT, 0))
+		for side in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			var x: float = ground.x + side.x * SCENERY_FORMATION_HALF
+			var z: float = ground.z + side.y * SCENERY_FORMATION_HALF
+			var y: float = board.height(x, z)
+			points.append(Vector3(x, y + SCENERY_GROUND_POINT, z))
+			points.append(Vector3(x, y + SCENERY_BODY_POINT, z))
+	return points
+
+func _update_scenery_fade() -> void:
+	# Queue 50b: the trees (and picture props) whose bounding box stands between one of those points and the camera
+	# fade to the castle's alpha (0.35); the others are opaque.
+	var points := scenery_touch_points()
+	var to_camera: Vector3 = camera.global_transform.basis.z
+	if terrain_field != null: terrain_field.set_occluding_trees(terrain_field.trees_hiding(points, to_camera))
+	# Standing scenery that is not a tree of the builder (picture props: trees, rocks): a node in SCENERY_OCCLUDER_GROUP
+	# with the meta "occluder_box" (world AABB). Its sprites are drawn with the same alpha while it hides a point.
+	for node in get_tree().get_nodes_in_group(SCENERY_OCCLUDER_GROUP):
+		if not is_ancestor_of(node) or not node.has_meta("occluder_box"): continue
+		var box: AABB = node.get_meta("occluder_box")
+		var hides: bool = points.any(func(p): return box.has_point(p) or box.intersects_ray(p, to_camera) != null)
+		if hides == bool(node.get_meta("occluder_faded", false)): continue
+		node.set_meta("occluder_faded", hides)
+		for child in node.get_children():
+			if not child is SpriteBase3D: continue
+			if not child.has_meta("occluder_alpha_cut"): child.set_meta("occluder_alpha_cut", child.alpha_cut)
+			child.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED if hides else int(child.get_meta("occluder_alpha_cut")) # a cut-out sprite would vanish at 0.35
+			child.modulate.a = CastleMarker.OCCLUSION_ALPHA if hides else 1.0
 
 func blocked_cells() -> Array:
 	# Queue 49: the play area's cells no unit may enter, from the terrain types and the board profile's blocked types.

@@ -21,6 +21,7 @@ const BOARD_SIZE_M := 60.0
 const GUIDE_BOARD_FILE := "guide_board_60m"
 const GUIDE_OUTER_FILE := "guide_outer"
 const PROPS_FILE := "props.json"
+const OCCLUDER_GROUP := "battle3d_scenery_occluder"   # = battle3d_engine_play.gd SCENERY_OCCLUDER_GROUP
 const PROPS_ROOT := "BillboardProps"
 const CONTOUR_STEP_M := 0.5
 const CELL_M := 3.0
@@ -326,6 +327,11 @@ static func add_props(parent: Node3D, folder: String, height_at: Callable, outer
 		sprite.position = Vector3(0.0, height_m * 0.5 - float(base_px) * sprite.pixel_size, 0.0)
 		prop.set_meta("base_px", base_px)
 		prop.add_child(sprite)
+		# Queue 50b: the game's own occlusion rule fades a prop that hides the selected unit / its route. The box is the
+		# picture's standing rectangle (full width, 0.4 m deep: a billboard), from the ground to its top.
+		var half_w := float(image.get_width()) * sprite.pixel_size * 0.5
+		prop.set_meta("occluder_box", AABB(Vector3(x - half_w, base_y, z - 0.2), Vector3(half_w * 2.0, height_m - float(base_px) * sprite.pixel_size, 0.4)))
+		prop.add_to_group(OCCLUDER_GROUP)
 		if bool(entry.get("shadow", false)):
 			var shadow := MeshInstance3D.new()
 			shadow.name = "GroundShadow"

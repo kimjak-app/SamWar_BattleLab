@@ -9,8 +9,13 @@ extends SceneTree
 #     reachable cells: no route; a cleared selection: no outline, no route
 #  3. the selected unit near each of the four edges of the board: the command panel's rect overlaps none of the move
 #     cells' screen rects nor the unit's own cell (the panel reports cells_avoided), and it is on screen
+#  4. queue 50b: the selected unit on a cell where trees stand between it and the camera - exactly the trees whose
+#     bounding box a line from the unit's points to the camera meets are drawn at 0.35 (the castle's alpha), every other
+#     tree at 1.0; each faded tree's box covers one of those points on screen; the route under the mouse joins the
+#     cells; clearing the selection brings every tree back to 1.0 and the tree material back to its imported mode
 const Profile := preload("res://scripts/battle3d/battle3d_board_profile.gd")
 const MoveMarks := preload("res://scripts/battle3d/battle3d_move_marks.gd")
+const CastleMarker := preload("res://scripts/battle3d/battle3d_castle_marker.gd")
 const SHELL_SCENE := "res://scenes/battle3d/Battle3D_ScenarioShell.tscn"
 
 var _checks := 0
@@ -186,6 +191,48 @@ func _check_board(board_id: String) -> void:
 		_expect(str(_lab.get("selected")) == ally.unit_id and open and rects.size() >= 3 and hit.is_empty() and bool(panel.get("cells_avoided")) and Rect2(Vector2.ZERO, Vector2(root.size)).encloses(panel_rect),
 			tag + "3. %s edge, unit on %s: the panel %s covers none of the %d move cell rects (overlapping %d, step %s, cells_avoided %s)" % [edge[0], str(cell), str(panel_rect), rects.size(), hit.size(), str(panel.get("chosen_step")), str(panel.get("cells_avoided"))])
 		_lab.call("_clear_range")
+	# 4 (queue 50b)
+	var field = _lab.get("terrain_field")
+	var camera: Camera3D = _lab.get("camera")
+	var forest: Array = _lab.call("forest_cells")
+	var boxes: Array = field.call("tree_bounds")
+	_expect(field != null and boxes.size() >= 4 and boxes.size() == (field.get("forest_tree_transforms") as Array).size() and (field.call("occluding_trees") as Array).is_empty(),
+		tag + "4. %d trees with a bounding box each, none faded with nothing selected" % boxes.size())
+	var hidden_cell := Vector2i(-1, -1)
+	for y in board.PLAY_SIZE.y:
+		for x in board.PLAY_SIZE.x:
+			var cell := Vector2i(x, y)
+			if hidden_cell.x >= 0 or grid.is_blocked(cell) or others.has(cell) or not forest.any(func(f): return absi(f.x - x) <= 1 and absi(f.y - y) <= 2): continue
+			_place(ally, cell)
+			await _look_at(cell)
+			await _mouse(board.world(cell), true)
+			if not (field.call("occluding_trees") as Array).is_empty(): hidden_cell = cell
+			else: _lab.call("_clear_range")
+	var faded: Array = field.call("occluding_trees")
+	var points: Array = _lab.call("scenery_touch_points")
+	var pixels: Array = points.map(func(p): return camera.unproject_position(p))
+	var covers := func(idx: int) -> bool:
+		var box: AABB = boxes[idx]
+		var hull := Rect2(camera.unproject_position(box.position), Vector2.ZERO)
+		for corner in 8: hull = hull.expand(camera.unproject_position(box.get_endpoint(corner)))
+		return pixels.any(func(px): return hull.has_point(px))
+	var alpha_wrong: Array = range(boxes.size()).filter(func(i): return not is_equal_approx(float(field.call("tree_alpha", i)), 0.35 if faded.has(i) else 1.0))
+	_expect(hidden_cell.x >= 0 and not faded.is_empty() and faded.size() < boxes.size() and alpha_wrong.is_empty() and is_equal_approx(CastleMarker.OCCLUSION_ALPHA, 0.35) and is_equal_approx(float(field.get("FOREST_OCCUPIED_ALPHA")), CastleMarker.OCCLUSION_ALPHA),
+		tag + "4. %s selected on %s beside the forest: the %d hiding trees are drawn at 0.35 (the castle's alpha), the other %d at 1.0 (wrong %s)" % [ally.unit_id, str(hidden_cell), faded.size(), boxes.size() - faded.size(), str(alpha_wrong)])
+	print("[MOVE_UI] %s: unit on %s, faded trees %s of %d" % [board_id, str(hidden_cell), str(faded), boxes.size()])
+	_expect(not faded.is_empty() and faded.all(func(i): return covers.call(i)), tag + "4. every faded tree's box covers one of the unit's %d points on screen" % points.size())
+	var single = (field.get("forest_multimesh") as MultiMeshInstance3D).material_override as BaseMaterial3D
+	_expect(single == null or (single.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and single.vertex_color_use_as_albedo), tag + "4. the tree material lets the instance alpha through while a tree is faded")
+	var reach_now: Array = (queries.call("query", ally.unit_id, ally.grid_cell).get("reachable", {}) as Dictionary).keys().filter(func(c): return c != ally.grid_cell)
+	if not reach_now.is_empty():
+		await _mouse(board.world(reach_now[0]))
+		var touch: Array = _lab.call("scenery_touch_cells")
+		var route: Array = _lab.get("path_cells")
+		_expect(not route.is_empty() and route.all(func(c): return touch.has(c)) and touch.has(ally.grid_cell), tag + "4. the route under the mouse (%d cells) and the unit's cell are the cells the scenery must not hide" % route.size())
+	_lab.call("_clear_range")
+	for i in 3: await process_frame
+	_expect((field.call("occluding_trees") as Array).is_empty() and range(boxes.size()).all(func(i): return is_equal_approx(float(field.call("tree_alpha", i)), 1.0)) and (_lab.call("scenery_touch_cells") as Array).is_empty()
+		and (single == null or single.transparency == int(field.get("_tree_single_base_transparency"))), tag + "4. the selection cleared: every tree back at 1.0, the tree material as imported")
 	await _close()
 
 

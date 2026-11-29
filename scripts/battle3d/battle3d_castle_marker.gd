@@ -13,7 +13,8 @@ const GATE_COLOR := Color(1.0, 0.82, 0.1)
 const CELL_M := 3.0
 
 var occlusion_cells: Array[Vector2i] = []
-var occlusion_alpha := 0.35
+const OCCLUSION_ALPHA := 0.35 # the one alpha of "this hides what the player must see": the castle, and (queue 50b) the trees and props
+var occlusion_alpha := OCCLUSION_ALPHA
 var faded := false
 var box: MeshInstance3D
 var gate_plate: MeshInstance3D
@@ -48,7 +49,7 @@ func _setup(castle: Dictionary, board) -> void:
 	gate_plate.position = Vector3(centre.x + (size_x * 0.5 + 0.2) * (1.0 if east else -1.0), ground + height * 0.35, gate_z)
 	for cell in castle.get("occlusion_cells", []):
 		occlusion_cells.append(Vector2i(int(cell[0]), int(cell[1])))
-	occlusion_alpha = float(castle.get("occlusion_alpha", 0.35))
+	occlusion_alpha = float(castle.get("occlusion_alpha", OCCLUSION_ALPHA))
 	set_meta("anchor_m", castle.get("anchor_m", []))
 	set_meta("size_m", float(castle.get("size_m", size_x)))
 	set_meta("gate_cell", Vector2i(int(gate[0]), int(gate[1])))
