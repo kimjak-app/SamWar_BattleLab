@@ -19,3 +19,4 @@
 | (상시) | 큐 하나가 끝나면 다음 준비됨 큐로 바로 넘어가기 | **승인** | 11-29 09:40 | 운영 규칙(08:26) |
 | (상시) | force push, main push, 브랜치 삭제 | **금지** | 11-29 09:40 | 꼭 필요하면 요청 파일로 올린다 |
 | `agent/CLAUDE_CODE_SETTINGS_LOCAL_20261129.json` | 클코드 `.claude/settings.local.json`을 이 파일로 바꾸기. 바뀌는 것: 위 상시 승인을 autoMode 환경과 permissions allow/deny로 적는다. force push·main push·주문 브랜치 push는 deny로 막는다. | **승인** | 11-29 09:40 | 원격 도구로는 `.claude`에 쓸 수 없어서 클코드가 직접 바꾼다. 바꾸기 전에 원본을 `.claude/settings.local.json.bak_20261129`로 복사해 둔다. |
+| 129(Drive)·e986324 | 큐 48 보고서의 질문 4개 | **답함** | 11-29 09:45 | 지시서 48의 8절. 말 씨앗 넣고 CI 통과 뒤 클코치가 합친다. 김작 확인을 기다리지 않는다 |
