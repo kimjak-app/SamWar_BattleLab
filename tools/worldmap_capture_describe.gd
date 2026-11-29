@@ -5,8 +5,11 @@ extends RefCounted
 ##   buttons     - every button shown: text, enabled, rect, role, style, toggle / pressed state
 ##   numbers     - every shown label (2D and the 3D map's Label3D) whose text holds a number: value text, node path, the
 ##                 script that owns the node (the nearest ancestor with a script), rect
-##   duplicates  - numbers of two digits or more shown by two or more nodes
+##   duplicates  - whole numbers of two digits or more shown by two or more nodes (the same number, not necessarily
+##                 the same quantity; only_flags marks numbers that only different cities' flags share)
 ##   turn_button - the turn button's rect and the shown windows it overlaps
+##   inputs      - every shown widget a number or a choice is entered with (SpinBox, slider, option list): its range,
+##                 step and value now
 
 const WINDOW_NAMES := ["CityDetailPanel", "HudMenuPopup", "ManualTradeOrderPanel", "InternalTradeTransferPanel", "tech_tree_overlay_mvp", "Window",
 	"CityActionPanel", "PlayerAttackDeploymentPanel", "AudioSettingsPopup", "CityInfoPanel", "LeftWorldStatusPanel", "TurnSummaryPopup"]
@@ -87,10 +90,11 @@ static func describe(main: Node, screen_size: Vector2) -> Dictionary:
 	var nodes := []
 	walk(main, nodes)
 	var windows := []
+	var inputs := []
 	var buttons := []
 	var numbers := []
 	var digits := RegEx.new()
-	digits.compile("\\d[\\d,]*")
+	digits.compile("(?<![\\d.,])\\d[\\d,]*(?![\\d,]*\\.\\d)")   # whole numbers; the parts of 1.00 are not numbers of their own
 	var by_number := {}
 	for node in nodes:
 		if node is Control and shown(node, screen):
@@ -98,6 +102,16 @@ static func describe(main: Node, screen_size: Vector2) -> Dictionary:
 			var path := str(main.get_path_to(control))
 			if WINDOW_NAMES.has(str(control.name)) and (control is PanelContainer or control is Panel or control.get_child_count() > 0):
 				windows.append({"name": str(control.name), "path": path, "rect": rect_list(control.get_global_rect()), "side_panel": SIDE_PANELS.has(str(control.name))})
+			if control is Range and not control is ScrollBar and not control is ProgressBar:
+				var value_range := control as Range
+				inputs.append({"widget": control.get_class(), "path": path, "min": value_range.min_value, "max": value_range.max_value, "step": value_range.step, "value": value_range.value,
+					"editable": (control as SpinBox).editable if control is SpinBox else (control as Slider).editable if control is Slider else true, "rect": rect_list(control.get_global_rect()), "source_script": owner_script(control)})
+			elif control is OptionButton:
+				var option := control as OptionButton
+				var items := []
+				for i in option.item_count: items.append(option.get_item_text(i))
+				inputs.append({"widget": "OptionButton", "path": path, "items": items, "value": option.get_item_text(option.selected) if option.selected >= 0 else "", "editable": not option.disabled,
+					"rect": rect_list(control.get_global_rect()), "source_script": owner_script(control)})
 			if control is BaseButton and (control as BaseButton).mouse_filter != Control.MOUSE_FILTER_IGNORE:
 				var button := control as BaseButton
 				var text := button_text(button)
@@ -135,7 +149,9 @@ static func describe(main: Node, screen_size: Vector2) -> Dictionary:
 	for token in by_number:
 		var paths := {}
 		for path in by_number[token]: paths[path] = true
-		if paths.size() >= 2: duplicates.append({"number": token, "count": paths.size(), "paths": paths.keys()})
+		if paths.size() >= 2:
+			# only_flags: every place is a 3D flag's troop plate (different cities that happen to hold the same number)
+			duplicates.append({"number": token, "count": paths.size(), "paths": paths.keys(), "only_flags": paths.keys().all(func(p): return str(p).contains("Banner_"))})
 	duplicates.sort_custom(func(a, b): return int(a.count) > int(b.count) or (int(a.count) == int(b.count) and str(a.number) < str(b.number)))
 	var turn := {}
 	var compass := main.get_node_or_null("WorldMapUI/TurnEndCompass") as Control
@@ -149,4 +165,4 @@ static func describe(main: Node, screen_size: Vector2) -> Dictionary:
 				var cut := other.intersection(rect)
 				overlaps.append({"window": window.name, "overlap_px": int(cut.size.x * cut.size.y)})
 		turn = {"rect": rect_list(rect), "overlaps": overlaps}
-	return {"screen": [int(screen_size.x), int(screen_size.y)], "windows": windows, "buttons": buttons, "numbers": numbers, "duplicates": duplicates, "turn_button": turn}
+	return {"screen": [int(screen_size.x), int(screen_size.y)], "windows": windows, "inputs": inputs, "buttons": buttons, "numbers": numbers, "duplicates": duplicates, "turn_button": turn}
