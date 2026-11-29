@@ -18,6 +18,9 @@ extends SceneTree
 #  7. save, then load in a fresh WorldMap: wood / iron / horses stock kept
 #  8. display: the warehouse rows and the city storage summary show the real stock; the turn result line names wood
 #     and iron and leaves out a resource whose delta is 0
+#  9. (order section 7, 김작 11-29 08:25) the 26 new cities' horses seed = the type table (fortress 중성 2 / 소성 1,
+#     production 1 / 1, commerce-capital, river-trade and coast-trade 0), the 13 legacy cities keep theirs; a fortress
+#     중성 (고후) earns 6 horses a turn, a production 중성 (전주) 3
 # Regression (PLACEMENT_A, HERO_REG119, CITIES65, P0-P2, HUD, trade P2) runs as the rest of the C-track list.
 
 const Economy := preload("res://scripts/worldmap/turn/world_turn_economy_service.gd")
@@ -31,6 +34,17 @@ const CHECKPOINT_SAVE := "user://worldmap_left_panel_state.json"
 const COEFFICIENTS := {"wood": 10, "iron": 6, "horses": 3}   # option ㉮
 const NEW_IDS := ["wood", "iron", "horses"]
 const SEASONS := ["spring", "summer", "autumn", "winter"]
+## Order 48 section 7: horses seed of the 26 new cities, typed from the order's table and Drive 104's city types.
+const NEW_CITY_HORSES := {
+	"gungnaeseong": 1, "longxi": 1,   # 요새형 소성
+	"cheorwon": 2, "kofu": 2, "echigo": 2, "odawara": 2, "xiangyang": 2, "hetuala": 2, "orkhon": 2, "lhasa": 2,   # 요새형 중성
+	"xuchang": 1,   # 생산 도시형 소성
+	"jeonju": 1, "goryeong": 1, "aizu": 1, "jizhou": 1, "puyang": 1,   # 생산 도시형 중성
+	"gaeseong": 0, "sanggyeong_yongcheonbu": 0, "kaifeng": 0, "dadu": 0, "changan": 0,   # 상업 수도형
+	"jiangdong": 0, "pengcheng": 0, "yangzhou": 0,   # 강 무역형
+	"hiroshima": 0, "bungo": 0,   # 해안 무역형
+}
+const LEGACY_HORSES := {"pyeongyang": 3, "hanseong": 0, "sabi": 1, "gyeongju": 1, "edo": 2, "kyoto": 0, "osaka": 0, "kyushu": 0, "yecheng": 4, "luoyang": 2, "jianye": 0, "chengdu": 1, "karakorum": 5}
 const SIEGE_TECH := "mil_siege_unit"
 const SIEGE_CITY := "chengdu"
 ## The 8 factions blocked by siege research only (order 48 section 2: 촉, 도쿠가와, 다테, 발해, 동탁, 호조, 다케다, 토번), each one's fastest city.
@@ -57,6 +71,7 @@ func _run() -> void:
 		_saved_files[path] = FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else null
 	await _new_game_world()
 	_print_seed_table()
+	_check_new_city_horses()
 	_check_capacity()
 	_check_display()
 	_check_ai_cities()
@@ -151,6 +166,33 @@ func _print_seed_table() -> void:
 		lines.append("  %s | %s | %d | %d | %d | %d | %d | %d | %s" % [city_id, str(entry.get("owner", "")), wood, iron, horses, wood * 10, iron * 6, horses * 3, str(ceili(300.0 / (wood * 10))) if wood > 0 else "-"])
 	lines.append("[STRATEGIC_INCOME] cities with a horses seed: %d of %d" % [horse_cities, placement.city_order.size()])
 	print("\n".join(lines))
+
+
+# ---------------------------------------------------------------- 9
+func _check_new_city_horses() -> void:
+	var hud: Dictionary = _main.get("CITY_HUD_DATA")
+	var placement: Dictionary = Placement.load_placement(HeroDefinitionRegistry.HERO_DATA, hud)
+	var new_ids: Array = placement.city_order.filter(func(c): return not bool(placement.cities[c].legacy))
+	var table_ids: Array = NEW_CITY_HORSES.keys()
+	new_ids.sort()
+	table_ids.sort()
+	_expect(new_ids == table_ids and NEW_CITY_HORSES.size() == 26, "9. the horses table covers exactly the 26 new cities (%d / %d)" % [table_ids.size(), new_ids.size()])
+	var bad: Array = []
+	for city_id in NEW_CITY_HORSES:
+		var resource_seed: Dictionary = (_main.call("_get_city_hud_entry", city_id) as Dictionary).get("resource_seed", {})
+		if not resource_seed.has("horses") or int(resource_seed.horses) != int(NEW_CITY_HORSES[city_id]):
+			bad.append("%s %s want %d" % [city_id, str(resource_seed.get("horses")), NEW_CITY_HORSES[city_id]])
+	_expect(bad.is_empty(), "9. the 26 new cities' horses seed equals order 48 section 7 %s" % str(bad.slice(0, 6)))
+	var legacy_bad: Array = []
+	for city_id in LEGACY_HORSES:
+		var have := int(((_main.call("_get_city_hud_entry", city_id) as Dictionary).get("resource_seed", {}) as Dictionary).get("horses", -1))
+		if have != int(LEGACY_HORSES[city_id]) or int((hud[city_id].get("resource_seed", {}) as Dictionary).get("horses", -1)) != have:
+			legacy_bad.append("%s %d" % [city_id, have])
+	_expect(legacy_bad.is_empty(), "9. the 13 legacy cities keep their horses seed (worldmap_main.gd's) %s" % str(legacy_bad))
+	var economy := Economy.new()
+	var kofu: Dictionary = economy.calculate_city_income(_main.call("_get_city_hud_entry", "kofu"), {"season": "winter"}, 30)
+	var jeonju: Dictionary = economy.calculate_city_income(_main.call("_get_city_hud_entry", "jeonju"), {"season": "summer"}, 30)
+	_expect(int(kofu.horses) == 6 and int(jeonju.horses) == 3, "9. 고후 (fortress 중성) earns 6 horses a turn, 전주 (production 중성) 3 (%d, %d)" % [int(kofu.horses), int(jeonju.horses)])
 
 
 # ---------------------------------------------------------------- 4

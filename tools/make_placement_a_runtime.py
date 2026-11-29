@@ -14,6 +14,7 @@ an error: nothing is written.
 Queue 47: each of the 26 new cities carries city_values (gold, food, population / commerce rating, resource_seed rice /
 barley / seafood / wood / iron / salt / gold, values_status "proposal"); a new city without it, a legacy city with it,
 or a missing / non-integer key is an error.
+Queue 48 (section 7, 김작 11-29 08:25): resource_seed also carries horses for the 26 new cities.
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ PLACEMENT_ID = "placement_A_revised_20261128"
 LEGACY_GROUP_PREFIX = "기존 13성"
 GOVERNOR_UNDECIDED_PREFIX = "미정"
 CITY_VALUE_KEYS = ("gold", "food", "population_rating", "commerce_rating")
-RESOURCE_SEED_KEYS = ("rice", "barley", "seafood", "wood", "iron", "salt", "gold")
+RESOURCE_SEED_KEYS = ("rice", "barley", "seafood", "wood", "iron", "horses", "salt", "gold")
 
 
 def _city_values(entry: dict, city_id: str, legacy: bool, errors: list[str]) -> dict | None:
