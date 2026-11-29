@@ -5,8 +5,8 @@
 
 지시서: `agent/ORDER_STRATEGIC_RESOURCE_INCOME_20261129.md` (주문 브랜치 `c58ab49`)
 브랜치: `feature/strategic-income-20261129` (main `d1e4ab6`에서 분기)
-코드 커밋: `e2fe5bd`
-CI: C-track `46204653795` 4/4 성공 (코드 커밋 `e2fe5bd`)
+코드 커밋: `e2fe5bd`(수입 규칙), `e8a9a61`(새 26성 말 씨앗, 지시서 7절)
+CI: C-track `46204653795` 4/4 성공 (`e2fe5bd`), `46207691933` 4/4 성공 (`e8a9a61`; shard 0은 알려진 컷인 길이 검사 흔들림으로 한 번 실패해 실패 작업만 재실행)
 
 ## 0. 먼저 볼 것 — 지시서의 [사실] 두 곳이 코드와 다르다
 
@@ -34,16 +34,17 @@ CI: C-track `46204653795` 4/4 성공 (코드 커밋 `e2fe5bd`)
 |---|---|
 | `scripts/worldmap/turn/world_turn_economy_service.gd` | `INCOME_RULES`에 키 3개(㉮: 10 / 6 / 3), `calculate_city_income`에 나무·철·말(사계절 매 턴), 정책·승수·보급 배수가 새 자원에도 같은 경로로 곱해짐(정의 안 된 배수는 1.0) |
 | `scripts/worldmap/economy_city/city_resource_service.gd` | 턴 생산 합계에 나무·철·말 추가(한 줄) |
-| `tests/scripts/test_strategic_resource_income.gd` (새 파일) | `[STRATEGIC_INCOME] checks=30 failures=[]` |
+| `tests/scripts/test_strategic_resource_income.gd` (새 파일) | `[STRATEGIC_INCOME] checks=34 failures=[]` |
 | `tools/make_strategic_income_snapshot.gd` (새 파일), `tests/fixtures/strategic_income/income_snapshot_3c0a224.json` | `3c0a224`의 수입 계산을 git에서 그대로 읽어 만든 기준값 864건 |
 | `tests/scripts/test_world_turn_economy_service_extraction.gd` | 수입 표 전체를 통째로 비교하던 3줄을 기존 네 자원만 비교하도록 고침(기대값은 그대로) |
 | `.github/workflows/verify-c-track.yml` | 새 시험 한 줄 추가 |
+| `data/heroes/source/placement_A_revised_20261128.json`, `data/worldmap/placement_a_runtime.json`, `tools/make_placement_a_runtime.py` | 지시서 7절: 새 26성 `resource_seed.horses`. 원본에 넣고 실행용을 다시 만들었다(`make_placement_a_runtime.py --check`와 `validate_placement_a_runtime.py` 통과) |
 
 `worldmap_main.gd`는 바꾸지 않았다(`p1_exact_delta` 체크포인트 그대로). 턴 결과 줄과 창고 행은 이미 9개 자원을 도는 코드라 손댈 곳이 없었다. 기존 수입 공식·수치, 연구 조건, 무역 가격, 창고 상한 숫자는 그대로다.
 
 ## 2. 계수
 
-㉮안: 나무 10, 철 6, 말 3 (씨앗 1당, 매 턴, 사계절). **김작 확인 대상이다.** ㉯(5 / 3 / 2)로 바꾸려면 `INCOME_RULES` 세 숫자와 시험의 `COEFFICIENTS`만 바꾸면 된다.
+㉮안: 나무 10, 철 6, 말 3 (씨앗 1당, 매 턴, 사계절). **확정** — 김작 11-29 08:25 "1. 가"(지시서 7절), 11-29 클코드 세션 채팅 "㉮로 확정".
 
 ## 3. 39성 턴 수입 표 (㉮, 배수 없음 기준)
 
@@ -63,33 +64,34 @@ CI: C-track `46204653795` 4/4 성공 (코드 커밋 `e2fe5bd`)
 | chengdu | shu | 4 | 2 | 1 | 40 | 12 | 3 | 8턴 |
 | karakorum | mongol_faction | 2 | 4 | 5 | 20 | 24 | 15 | 15턴 |
 | gaeseong | player | 1 | 1 | 0 | 10 | 6 | 0 | 30턴 |
-| gungnaeseong | goguryeo | 1 | 2 | 0 | 10 | 12 | 0 | 30턴 |
-| jeonju | hubaekje | 2 | 1 | 0 | 20 | 6 | 0 | 15턴 |
-| cheorwon | taebong | 1 | 2 | 0 | 10 | 12 | 0 | 30턴 |
-| goryeong | gaya | 2 | 1 | 0 | 20 | 6 | 0 | 15턴 |
+| gungnaeseong | goguryeo | 1 | 2 | 1 | 10 | 12 | 3 | 30턴 |
+| jeonju | hubaekje | 2 | 1 | 1 | 20 | 6 | 3 | 15턴 |
+| cheorwon | taebong | 1 | 2 | 2 | 10 | 12 | 6 | 30턴 |
+| goryeong | gaya | 2 | 1 | 1 | 20 | 6 | 3 | 15턴 |
 | sanggyeong_yongcheonbu | balhae | 1 | 1 | 0 | 10 | 6 | 0 | 30턴 |
-| kofu | takeda | 1 | 2 | 0 | 10 | 12 | 0 | 30턴 |
-| echigo | uesugi | 1 | 2 | 0 | 10 | 12 | 0 | 30턴 |
+| kofu | takeda | 1 | 2 | 2 | 10 | 12 | 6 | 30턴 |
+| echigo | uesugi | 1 | 2 | 2 | 10 | 12 | 6 | 30턴 |
 | hiroshima | mori | 1 | 1 | 0 | 10 | 6 | 0 | 30턴 |
 | bungo | mori | 1 | 0 | 0 | 10 | 0 | 0 | 30턴 |
-| aizu | date | 2 | 1 | 0 | 20 | 6 | 0 | 15턴 |
-| odawara | hojo | 1 | 2 | 0 | 10 | 12 | 0 | 30턴 |
-| xuchang | wei | 1 | 1 | 0 | 10 | 6 | 0 | 30턴 |
-| longxi | shu | 1 | 2 | 0 | 10 | 12 | 0 | 30턴 |
+| aizu | date | 2 | 1 | 1 | 20 | 6 | 3 | 15턴 |
+| odawara | hojo | 1 | 2 | 2 | 10 | 12 | 6 | 30턴 |
+| xuchang | wei | 1 | 1 | 1 | 10 | 6 | 3 | 30턴 |
+| longxi | shu | 1 | 2 | 1 | 10 | 12 | 3 | 30턴 |
 | jiangdong | sun_jian | 2 | 1 | 0 | 20 | 6 | 0 | 15턴 |
-| jizhou | yuan_shao | 2 | 1 | 0 | 20 | 6 | 0 | 15턴 |
-| puyang | zhang_jiao | 2 | 1 | 0 | 20 | 6 | 0 | 15턴 |
+| jizhou | yuan_shao | 2 | 1 | 1 | 20 | 6 | 3 | 15턴 |
+| puyang | zhang_jiao | 2 | 1 | 1 | 20 | 6 | 3 | 15턴 |
 | kaifeng | song | 1 | 1 | 0 | 10 | 6 | 0 | 30턴 |
 | pengcheng | ming | 2 | 1 | 0 | 20 | 6 | 0 | 15턴 |
 | dadu | gongsun_zan | 1 | 1 | 0 | 10 | 6 | 0 | 30턴 |
 | changan | dong_zhuo | 1 | 1 | 0 | 10 | 6 | 0 | 30턴 |
-| xiangyang | liu_biao | 1 | 2 | 0 | 10 | 12 | 0 | 30턴 |
+| xiangyang | liu_biao | 1 | 2 | 2 | 10 | 12 | 6 | 30턴 |
 | yangzhou | wuyue | 2 | 1 | 0 | 20 | 6 | 0 | 15턴 |
-| hetuala | qing | 1 | 2 | 0 | 10 | 12 | 0 | 30턴 |
-| orkhon | gokturk | 1 | 2 | 0 | 10 | 12 | 0 | 30턴 |
-| lhasa | tibet | 1 | 2 | 0 | 10 | 12 | 0 | 30턴 |
+| hetuala | qing | 1 | 2 | 2 | 10 | 12 | 6 | 30턴 |
+| orkhon | gokturk | 1 | 2 | 2 | 10 | 12 | 6 | 30턴 |
+| lhasa | tibet | 1 | 2 | 2 | 10 | 12 | 6 | 30턴 |
 
-- 말 씨앗이 있는 성은 39곳 중 8곳(평양, 사비, 경주, 에도, 업성, 낙양, 성도, 카라코룸)이다. 31곳은 0이고 새 26성은 모두 0이다. 이번 큐에서 말 씨앗은 넣지 않았다(김작 결정 사항).
+- 말 씨앗(지시서 7절, 김작 11-29 08:25 "응 씨앗 넣어"): 새 26성에 유형 평균 × 중성 0.6 / 소성 0.4로 넣었다. 요새형 중성 8곳 2, 요새형 소성 2곳 1, 생산 도시형 6곳 1, 상업 수도형·강 무역형·해안 무역형 10곳 0. 말 씨앗이 있는 성은 39곳 중 24곳이 됐다(기존 8 + 새 16). 기존 13성은 그대로다.
+- 고후(요새형 중성)는 말 턴당 6, 전주(생산 도시형 중성)는 턴당 3이다(시험 9).
 - 플레이어 성은 보급 연결 보너스(×1.10)를 기존 자원과 똑같이 받는다. 새 게임 첫 턴 실측: 한성·개성 합계 나무 +21, 철 +13(씨앗 합 2 → 20 / 12에 한 성 보너스).
 
 ## 4. 공성만 막힌 8세력 — 나무가 모이는 턴 (실측)
@@ -115,7 +117,7 @@ CI: C-track `46204653795` 4/4 성공 (코드 커밋 `e2fe5bd`)
 - 턴 결과 줄(실제 턴 종료): `쌀 -77 · 보리 +21 · 수산물 -25 · 목재 +21 · 철 +13 · 금전 +37`. 말은 변화가 0이라 줄에서 빠진다.
 - 무역 화면은 건드리지 않았다.
 
-## 6. 시험 (`[STRATEGIC_INCOME] checks=30 failures=[]`)
+## 6. 시험 (`[STRATEGIC_INCOME] checks=34 failures=[]`)
 
 | 지시서 | 검사 | 결과 |
 |---|---|---|
@@ -126,6 +128,7 @@ CI: C-track `46204653795` 4/4 성공 (코드 커밋 `e2fe5bd`)
 | 4-5 | 성도 8턴 뒤 나무 320 ≥ 300, 연구 시작 판정 통과. **단 판정은 처음부터 통과였다(0-2).** | 통과 + 기록 |
 | 4-6 | AI 성 표 출력(적용 3, 미적용 34) | 기록 |
 | 4-7 | 저장 후 새 월드맵에서 불러오기: 나무 123 / 철 45 / 말 6, 성도의 번 나무 320 유지 | 통과 |
+| 7절 | 새 26성 말 씨앗이 7절 표와 같음, 기존 13성 그대로, 고후 말 6 / 전주 말 3 | 통과 (9번) |
 | 4-8 | 회귀 | CI C-track 4/4. 로컬: PLACEMENT_A 130, HERO_REG119 41, CITIES65 323, STOCK_AUTHORITY_P0 86, SPY_INTEL_P3 48, STRATEGY_P1 49, TRADE_P2 61, HUD_CONNECT_3D 70, HUD41_FOLLOWUP 33, HUD_LAYOUT_3D 578, DEBUG_CHEATS 62 — 실패 0 |
 
 ## 7. 택한 해석
@@ -137,8 +140,6 @@ CI: C-track `46204653795` 4/4 성공 (코드 커밋 `e2fe5bd`)
 
 ## 8. 남은 것 (김작 결정)
 
-1. 계수 ㉮ / ㉯.
-2. 창고 상한을 실제로 적용할지(0-1).
-3. 공성 연구가 나무를 요구하게 할지(0-2). 지금은 나무가 쌓여도 쓰이는 곳이 연구가 아니다.
-4. 새 성 말 씨앗.
-5. main 합류는 위 확인 뒤.
+1. 창고 상한을 실제로 적용할지(0-1).
+2. 공성 연구가 나무를 요구하게 할지(0-2). 지금은 나무가 쌓여도 쓰이는 곳이 연구가 아니다.
+3. main 합류 확인(Drive 111 조건). 계수와 새 성 말 씨앗은 결정됐다(지시서 7절).
