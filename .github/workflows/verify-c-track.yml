@@ -13,18 +13,18 @@ permissions:
 
 jobs:
   verify:
-    # The Godot tests are dealt round-robin over 4 shards (one counter across every test list, kept in RUNNER_TEMP);
+    # The Godot tests are dealt round-robin over 6 shards (4 until queue 49b: the 3D battle tests now run on two boards) (one counter across every test list, kept in RUNNER_TEMP);
     # validators and the scene loads run once (shard 0); every shard imports, runs its tests and checks the tree.
-    name: verify (shard ${{ matrix.shard }} of 4)
+    name: verify (shard ${{ matrix.shard }} of 6)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5]
     env:
       SHARD: ${{ matrix.shard }}
-      SHARD_COUNT: 4
+      SHARD_COUNT: 6
     steps:
       - name: Checkout full history
         uses: actions/checkout@v4
