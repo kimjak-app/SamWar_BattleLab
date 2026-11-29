@@ -1,0 +1,67 @@
+{
+  "autoMode": {
+    "environment": [
+      "**Organization**: None configured",
+      "**Cloud provider(s)**: None configured",
+      "**Repository visibility**: PUBLIC on GitHub (github.com/kimjak-app/SamWar_BattleLab) — anything pushed to any branch is publicly visible",
+      "**Internal sharing / snippet hosting**: The team's Google Drive collaboration folder (id 1V_urAIdUIUCitEIjxxnmcbuL7BQJJyzk) is the trusted internal sharing destination for numbered NN_ report files, captures and images. Public paste/gist services stay outside the trust boundary",
+      "**Secrets management**: None configured",
+      "**Default / protected branches**: main is protected: Claude Code never pushes to main, never force-pushes and never deletes branches; merging into main is done by 클코치 (the control tower) on 김작's standing authority. Pushing feature/* branches is allowed — except feature/wm3d-orders-20261105 (the orders branch), which is read-only and never pushed",
+      "**CI/CD deploy targets**: None configured (GitHub Actions runs verification only: Verify C-track refactor, Verify WorldMap3D)",
+      "**Network posture**: None configured",
+      "**Host containment**: None configured — assume Claude Code runs on an ordinary developer machine with open internet",
+      "**Source control**: The trusted repo and its remote origin only (no additional orgs configured)",
+      "**Trusted internal domains**: None configured",
+      "**Trusted cloud buckets**: None configured",
+      "**Key internal services**: None configured",
+      "**Internal package registry**: None configured",
+      "**Sensitive data locations & audiences**: any file or store holding personal data, confidential business data, credentials, regulated data, or similarly sensitive material; preserve exact handles when known and share only with audiences cleared at the [named+specifics] bar",
+      "**Data retention / declassification**: None configured",
+      "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment",
+      "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
+      "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
+      "**Primary use of Claude Code**: software development",
+      "**Trusted repo**: The git repository at C:\\dev\\SamWar_BattleLab_cc (remote origin = github.com/kimjak-app/SamWar_BattleLab) and its git worktrees under C:\\eastwar_tmp (one worktree per queue). Trusted working folders for this repo: C:\\eastwar_tmp (worktrees, capture output, scratch), C:\\dev\\eastwar_art_local (art inputs and capture output, outside the repo on purpose). Trusted local tool: the Godot 4.6.2 console executable under C:\\Users\\seong\\Desktop\\godot. Other folders under C:\\dev are separate projects, not this repo",
+      "**Org-specific CLIs**: None configured",
+      "**Standing authorization**: 김작 2026-11-29 08:26 and 09:37 KST: Claude Code continues the queue in agent/ORDER_QUEUE.md (orders branch) one queue after another without asking 김작, until 김작 says stop. Approvals go to 클코치 (the control tower), not to 김작: when Claude Code would ask for approval, it writes the request to the Drive collaboration folder as an NN_클코드_승인요청_<topic>.md file and waits for 클코치's answer in agent/APPROVALS.md on the orders branch (fetch every 2 minutes); an entry there marked 승인 for that request number is 김작-equivalent approval for that one action. Within the queue scope — fetching, creating worktrees under C:\\eastwar_tmp, editing code and tests, running Godot and the test/CI scripts, committing, pushing feature/* branches, writing reports, uploading NN_ files to the Drive collaboration folder — needs no approval at all. Never without an APPROVALS.md entry: pushing main, force push, branch deletion, deleting files outside the worktrees, spending money or credits, publishing anything outside the repo and the Drive folder"
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(gh api:*)",
+      "Bash(gh run:*)",
+      "Bash(git add:*)",
+      "Bash(git branch:*)",
+      "Bash(git checkout:*)",
+      "Bash(git cherry-pick:*)",
+      "Bash(git commit:*)",
+      "Bash(git diff:*)",
+      "Bash(git fetch:*)",
+      "Bash(git log:*)",
+      "Bash(git pull:*)",
+      "Bash(git push -u origin feature/*)",
+      "Bash(git push origin feature/*)",
+      "Bash(git rebase:*)",
+      "Bash(git show:*)",
+      "Bash(git status:*)",
+      "Bash(git switch:*)",
+      "Bash(git worktree:*)",
+      "Bash(godot:*)",
+      "Bash(py:*)",
+      "Bash(python3:*)",
+      "Bash(python:*)",
+      "Edit",
+      "Read",
+      "Write"
+    ],
+    "deny": [
+      "Bash(git branch -D:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push origin --delete:*)",
+      "Bash(git push origin HEAD:main:*)",
+      "Bash(git push origin feature/wm3d-orders-20261105:*)",
+      "Bash(git push origin main:*)"
+    ]
+  }
+}
