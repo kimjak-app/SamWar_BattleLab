@@ -4,12 +4,15 @@ const GridProjection = preload("res://scripts/battle3d/battle3d_grid_projection.
 const Queries = preload("res://scripts/battle3d/battle3d_movement_adapter.gd")
 const Host = preload("res://scripts/battle3d/battle3d_engine_host.gd")
 const UnitMarkers = preload("res://scripts/battle3d/battle3d_unit_markers.gd")
+const CastleMarker = preload("res://scripts/battle3d/battle3d_castle_marker.gd")
 var host = Host.new()
 var engine: Node
 var projection = GridProjection.new()
 var queries = Queries.new()
 var display_values := {}
 var range_view := Node3D.new()
+var range_cells: Array = [] # queue 49: the cells of the reachable marks shown now (for the castle's occlusion rule)
+var castle_marker: Node3D = null # queue 49: only on a board whose terrain data has a castle (pc20)
 var facing_ui: HBoxContainer
 var ready_for_input := false
 var event_cursor := 0
@@ -285,8 +288,10 @@ func _ready() -> void:
 	add_child(projection)
 	projection.world_3d = get_world_3d()
 	queries.grid = engine.get("battle_grid_controller")
-	queries.grid.set_blocked_cells(forest_cells()) # T1: the one write that hands the engine its blocked cells (the forest)
+	queries.grid.set_blocked_cells(blocked_cells()) # T1: the one write that hands the engine its blocked cells (the forest; queue 49: the board profile's blocked types)
 	add_child(range_view)
+	castle_marker = CastleMarker.build(board)
+	if castle_marker != null: add_child(castle_marker)
 	add_child(target_marks)
 	add_child(action_badges)
 	actor_ring = _disc(1.27,Color("e0533f"),.035)
@@ -511,6 +516,7 @@ func _sync_views() -> void:
 			if child is Label3D: child.text = "%s | %s\n%s" % [value.unit_id,value.unit_type,value.current_troops]
 			if child.has_meta("facing_arrow"): _place_facing_arrow(child, root, value.facing)
 	_consume_enemy_events()
+	if castle_marker != null: castle_marker.update_for(castle_touch_cells())
 	var ended := not battle_result.is_empty()
 	facing_ui.visible = engine.get("current_phase") == "facing_select" and not ended
 	var active = engine.get("active_unit_state")
@@ -581,6 +587,7 @@ func _unit_defending(unit: BattleUnitState) -> bool:
 	return unit != null and unit.is_defending
 
 func _clear_range() -> void:
+	range_cells.clear()
 	for child in range_view.get_children():
 		range_view.remove_child(child)
 		child.queue_free()
@@ -633,6 +640,7 @@ func _click_world(pos: Vector2) -> void:
 			var dot := _disc(.6,Color("397c8c"),.025)
 			range_view.add_child(dot)
 			dot.position = board.world(reachable)+Vector3(0,.12,0)
+			range_cells.append(reachable)
 		status.text = "선택됨 / 이동할 칸 또는 [공격] 선택"
 	else:
 		if _waiting_unit_at(cell):
@@ -724,6 +732,26 @@ func _refresh_unit_markers() -> void:
 		var on: bool = root.visible and not camera.is_position_behind(root.position) and view_rect.has_point(chip_centre)
 		var status_badges: Array = hud_status_entries(id).map(func(entry): return str(entry.get("badge", ""))) if on else []
 		unit_markers.show_unit(id, display_values.get(id, {}), hud_portrait(id) if on else null, id == selected, status_badges.filter(func(b): return not b.is_empty()), geometry, on)
+
+func castle_touch_cells() -> Array:
+	# Queue 49: what the castle must not hide - the selected (active) unit's cell, the reachable marks shown now, and
+	# the path a unit is walking.
+	var cells: Array = range_cells.duplicate()
+	var active = engine.get("active_unit_state")
+	if active != null: cells.append(active.grid_cell)
+	for motion in playback.values(): cells.append_array(motion.path)
+	return cells
+
+func blocked_cells() -> Array:
+	# Queue 49: the play area's cells no unit may enter, from the terrain types and the board profile's blocked types.
+	# Default board: the forest only (= forest_cells()). pc20: forest, river, mountain and the castle cells; a ford or
+	# a bridge cell (type "ford") is not blocked.
+	var types: Array = BoardProfile.blocked_types()
+	var cells := []
+	for y in range(board.PLAY_SIZE.y):
+		for x in range(board.PLAY_SIZE.x):
+			if types.has(board.terrain(Vector2i(x, y))): cells.append(Vector2i(x, y))
+	return cells
 
 func forest_cells() -> Array:
 	# T1: the play area's forest cells, from the terrain types (terrain_types.json) the lab already reads; the engine

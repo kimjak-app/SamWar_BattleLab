@@ -2,8 +2,10 @@ extends RefCounted
 ## Pure presentation mapping. Integer cells match BattleGridController.
 # Block 7: the board (ground mesh, heights, terrain types) is SIZE (20x20 from heightfield.json); the play area is the
 # engine's battle grid, PLAY_SIZE, at its top-left (columns 0-17, rows 0-9). Columns 18-19 and rows 10-19 are scenery.
-# PLAY_SIZE is the one place the play area is defined: when the engine grid is configured to 20x20, change it here.
-const PLAY_SIZE := Vector2i(18, 10)
+# Queue 49: PLAY_SIZE is read from the board profile (battle3d_board_profile.gd) when the heightfield is made:
+# 18x10 on the default board, 20x20 (the whole board) on pc20. The terrain types file comes from the profile too.
+const Profile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
+var PLAY_SIZE: Vector2i = Profile.play_cells()
 var SIZE: Vector2i
 var CELL: float
 var river_center: float
@@ -15,8 +17,8 @@ var terrain_cells: Array
 
 func _init() -> void:
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/battle3d/heightfield.json"))
-	if FileAccess.file_exists("res://assets/battle3d/terrain_types.json"):
-		terrain_data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/battle3d/terrain_types.json"))
+	if FileAccess.file_exists(Profile.terrain_path()):
+		terrain_data = JSON.parse_string(FileAccess.get_file_as_string(Profile.terrain_path()))
 		terrain_cells = terrain_data.get("cells", [])
 	else:
 		terrain_data = {}

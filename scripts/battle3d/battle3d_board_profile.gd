@@ -1,0 +1,84 @@
+extends RefCounted
+
+## Queue 49: the one place the 3D battle's board is chosen and described.
+##   default18x10 - the board every battle has used so far (mobile, the regression board): play area 18x10 at the
+##                  top-left of the 20x20 ground, terrain_types.json, the engine is handed the forest cells only.
+##   pc20         - the PC board: the whole 20x20 ground (60 m x 60 m) is the play area, terrain_types_pc20.json
+##                  (시안 B: a 3x3 castle, fords on rows 0 and 16), river / mountain / castle cells cannot be entered.
+## The play area size is read from here by the heightfield (PLAY_SIZE), and through it by the terrain builder's
+## play_cells, the click projection and - at the engine host - the engine's battle grid. Nothing else holds a size.
+##
+## Which board: an explicit override (tests, the capture tool) > the user argument `--board <id>` > the environment
+## variable EASTWAR_BATTLE_BOARD > default18x10 on a headless run (automated tests keep the regression board unless
+## they ask) and on mobile / web > pc20 on a desktop build.
+
+const DEFAULT := "default18x10"
+const PC20 := "pc20"
+const ENV_KEY := "EASTWAR_BATTLE_BOARD"
+const ARG_KEY := "--board"
+const PROFILES := {
+	DEFAULT: {
+		"play_cells": Vector2i(18, 10),
+		"terrain_path": "res://assets/battle3d/terrain_types.json",
+		"blocked_types": ["forest"],
+		"zoom_max": 42.0,
+	},
+	PC20: {
+		"play_cells": Vector2i(20, 20),
+		"terrain_path": "res://assets/battle3d/terrain_types_pc20.json",
+		"blocked_types": ["forest", "river", "mountain", "castle_wall", "castle_gate", "castle_keep"],
+		"zoom_max": 60.0,   # the whole 60 m board in view (the preview scene's own start size)
+	},
+}
+
+## Set by tests and by the capture tool; "" = decide from the run.
+static var override := ""
+
+
+static func current_id() -> String:
+	if PROFILES.has(override):
+		return override
+	var args := OS.get_cmdline_user_args()
+	var at := args.find(ARG_KEY)
+	if at >= 0 and at + 1 < args.size() and PROFILES.has(args[at + 1]):
+		return args[at + 1]
+	var from_env := OS.get_environment(ENV_KEY)
+	if PROFILES.has(from_env):
+		return from_env
+	if DisplayServer.get_name() == "headless" or OS.has_feature("mobile") or OS.has_feature("web"):
+		return DEFAULT
+	return PC20
+
+
+static func current() -> Dictionary:
+	return PROFILES[current_id()]
+
+
+static func is_default() -> bool:
+	return current_id() == DEFAULT
+
+
+static func play_cells() -> Vector2i:
+	return current().play_cells
+
+
+static func terrain_path() -> String:
+	return str(current().terrain_path)
+
+
+static func blocked_types() -> Array:
+	return current().blocked_types
+
+
+static func zoom_max() -> float:
+	return float(current().zoom_max)
+
+
+## World xz of the play area's centre and of the outer painting's top-left corner, computed from the play area
+## (cell 3 m): default18x10 -> (27, 15) and (-63, -75) at 180 m; pc20 -> (30, 30) and (-60, -60).
+static func play_center(cell_size: float = 3.0) -> Vector2:
+	return Vector2(play_cells()) * cell_size * 0.5
+
+
+static func outer_origin(outer_size: float = 180.0, cell_size: float = 3.0) -> Vector2:
+	return play_center(cell_size) - Vector2.ONE * outer_size * 0.5

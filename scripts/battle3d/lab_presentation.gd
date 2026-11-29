@@ -5,6 +5,7 @@ const MockPort = preload("res://scripts/battle3d/lab_demo_port.gd")
 const TerrainBuilder = preload("res://scripts/battle3d/terrain_board_builder.gd")
 const OUTER_GROUND = preload("res://assets/terrain_textures_pack/outer_ground_B20.png")
 const EdgeScroll = preload("res://scripts/battle3d/battle3d_edge_scroll.gd")
+const BoardProfile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
 # HUD block 4-4: the orthographic zoom range (wheel); beyond 42 the painted ground ends in an oval and the haze shows.
 const ZOOM_MIN := 20.0
 const ZOOM_MAX := 42.0
@@ -24,7 +25,8 @@ var port = MockPort.new()
 var camera := Camera3D.new()
 var focus := Vector3(board.PLAY_SIZE.x*board.CELL*.5,0,board.PLAY_SIZE.y*board.CELL*.5) # block 7: the play area's centre (camera limits are the play area)
 var yaw := 0.32
-var zoom := ZOOM_MAX # block 4-4: was 60, now the zoom-out limit
+var zoom_max: float = BoardProfile.zoom_max() # queue 49: ZOOM_MAX on the default board, the whole 60 m board on pc20
+var zoom := zoom_max # block 4-4: was 60, now the zoom-out limit
 var selected := ""
 var views: Dictionary = {}
 var soldiers: Dictionary = {}
@@ -303,7 +305,7 @@ func _pick(pos: Vector2,mask: int) -> Dictionary:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index==MOUSE_BUTTON_WHEEL_UP or event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
-			zoom=clampf(zoom+(-3 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 3),ZOOM_MIN,ZOOM_MAX)
+			zoom=clampf(zoom+(-3 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 3),ZOOM_MIN,zoom_max)
 			_update_camera()
 			_event("camera_zoom",{"size":zoom})
 		elif event.button_index==MOUSE_BUTTON_RIGHT and not port.busy:
@@ -326,7 +328,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode==KEY_HOME:
 			focus=Vector3(board.PLAY_SIZE.x*board.CELL*.5,0,board.PLAY_SIZE.y*board.CELL*.5)
 			yaw=.32
-			zoom=ZOOM_MAX # block 4-4: was 60
+			zoom=zoom_max # block 4-4: was 60
 		if event.keycode==KEY_F12: _capture()
 		if event.keycode in [KEY_Q,KEY_E]:
 			yaw+=.12 if event.keycode==KEY_Q else -.12
