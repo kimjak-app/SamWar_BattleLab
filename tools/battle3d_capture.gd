@@ -34,6 +34,7 @@ extends SceneTree
 ##                       camera is used (--camera is ignored; --focus / --view-size set its focus and zoom).
 ##   --hud on|off        battle scene: the HUD layers, unit markers, badges and grid (default on)
 ##   --play "<steps>"    battle scene: play through the game's own input functions before the shot, steps split by ";":
+##                       hover C,R (the mouse over that cell, queue 50) |
 ##                       select C,R | move C,R (a click on that cell) | face up|down|left|right | wait | defend | speed
 ##                       place <unit_id> C,R = a FIXTURE, not a game path: writes that unit's cell on this run's engine
 ##                       (the default battle has no ally beside the painted forest); written to the .json as "fixture"
@@ -52,7 +53,7 @@ const BATTLE_SCENARIO := "default"
 const BATTLE_READY_FRAMES := 1800
 const BATTLE_SETTLE_FRAMES := 90   # the turn-start camera centring (0.35 s) and the HUD's first layout
 const BATTLE_STEP_FRAMES := 3600   # the longest wait for one --play step (an enemy turn replays inside it)
-const PLAY_STEPS := ["select", "move", "face", "wait", "defend", "speed", "place"]
+const PLAY_STEPS := ["select", "move", "face", "wait", "defend", "speed", "place", "hover"]
 const FACINGS := ["up", "down", "left", "right"]
 const NO_FOCUS := Vector2(INF, INF)
 const EXIT_NEEDS_WINDOW := 2
@@ -167,7 +168,7 @@ static func parse_play(text: String) -> Array:
 		if words.is_empty() or not PLAY_STEPS.has(words[0]):
 			return []
 		var step := {"step": words[0]}
-		if words[0] in ["select", "move", "place"]:
+		if words[0] in ["select", "move", "place", "hover"]:
 			var cell_at := 2 if words[0] == "place" else 1
 			var cell := (words[cell_at] if words.size() == cell_at + 1 else "").split(",")
 			if cell.size() != 2 or not cell[0].is_valid_int() or not cell[1].is_valid_int() or int(cell[0]) < 0 or int(cell[1]) < 0:
@@ -423,6 +424,12 @@ func _play_step(lab: Node, step: Dictionary) -> void:
 		"select", "move":
 			var camera: Camera3D = lab.get("camera")
 			lab.call("_click_world", camera.unproject_position(lab.get("board").call("world", step.cell)))
+		"hover":   # queue 50: the mouse over a cell (no click) - shows the route to a reachable cell
+			var hover_camera: Camera3D = lab.get("camera")
+			var motion := InputEventMouseMotion.new()
+			motion.position = hover_camera.unproject_position(lab.get("board").call("world", step.cell))
+			motion.global_position = motion.position
+			lab.call("_unhandled_input", motion)
 		"place":
 			var unit = lab.get("queries").call("find_unit", str(step.unit_id))
 			if unit != null:

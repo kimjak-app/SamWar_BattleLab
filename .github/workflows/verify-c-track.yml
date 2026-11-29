@@ -332,6 +332,7 @@ jobs:
             tests/scripts/test_battle_t1_enemy_ai_blocked.gd
             tests/scripts/test_battle_t3_blocked_paths.gd
             tests/scripts/test_battle3d_t3_blocked_paths.gd
+            tests/scripts/test_battle3d_move_ui.gd
             tests/scripts/test_battle3d_auto_budget_seed_1.gd
             tests/scripts/test_battle3d_auto_budget_seed_2.gd
             tests/scripts/test_battle3d_auto_budget_seed_3.gd

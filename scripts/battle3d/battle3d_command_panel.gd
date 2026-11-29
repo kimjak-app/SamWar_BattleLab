@@ -45,6 +45,8 @@ var hud_rects := [] # block 4-6c: the HUD's rects (rosters, actor panel, log, to
 var reach_rect := Rect2() # block 4-6d: the selected unit and its marker together on screen, from the last state
 var reach_enabled := true # block 4-6d: the candidates around reach_rect (off only in the tests' controls)
 var chosen_step := 0 # block 4-6d: which step of choose_position placed the panel last (1-5, see there), for reports
+var cells_avoided := true # queue 50: the last placement is clear of every move cell (false: no such place existed)
+var _reach_blocked_cells: Array = [] # queue 50: the move cells step 3 must not cover (set only while choose_position runs it)
 var round_hud := false # block 4-6d: step 3 went round a HUD panel (reach_position), for reports
 
 func _ready() -> void:
@@ -132,9 +134,20 @@ func _on_panel_input(event: InputEvent) -> void:
 		drag_key = str(shown.get("turn_key", ""))
 		panel.accept_event()
 
+## Queue 50 (approval Drive 186): the panel never covers a move cell while a place clear of them exists. The five steps
+## below run first with the move cells (and the unit's own cell) as a must-not-cover filter on steps 1-4; only when
+## no such place exists (cells_avoided = false) do they run as before, where the cells only count in the score.
 func choose_position(anchor: Vector2, panel_size: Vector2, cell_rects: Array) -> Vector2:
+	cells_avoided = true
+	var strict := _choose(anchor, panel_size, cell_rects, true)
+	if strict != Vector2.INF: return strict
+	cells_avoided = false
+	return _choose(anchor, panel_size, cell_rects, false)
+
+func _choose(anchor: Vector2, panel_size: Vector2, cell_rects: Array, must_clear_cells: bool) -> Vector2:
 	# _choose_floating_ally_command_panel_position
 	var viewport_size := get_viewport().get_visible_rect().size
+	var blocked_cells: Array = cell_rects if must_clear_cells else []
 	var candidates := candidate_positions(anchor, panel_size, viewport_size)
 	var best_position := clamp_position(anchor + Vector2(52.0, -panel_size.y - ANCHOR_GAP), panel_size, viewport_size)
 	var best_score := INF
@@ -154,7 +167,7 @@ func choose_position(anchor: Vector2, panel_size: Vector2, cell_rects: Array) ->
 			best_index = index
 		var rect := Rect2(clamped, panel_size)
 		var marker_free := not covers(rect, avoid_rects)
-		var both_free := marker_free and not covers(rect, hud_rects)
+		var both_free := marker_free and not covers(rect, hud_rects) and not covers(rect, blocked_cells)
 		if index < NEAR_CANDIDATE_COUNT and score < clear_score and marker_free:
 			clear_score = score
 			clear_position = clamped
@@ -171,14 +184,17 @@ func choose_position(anchor: Vector2, panel_size: Vector2, cell_rects: Array) ->
 	# the 2D choice.
 	var best_rect := Rect2(best_position, panel_size)
 	chosen_step = 1
-	if not covers(best_rect, avoid_rects) and not covers(best_rect, hud_rects): return best_position
+	if not covers(best_rect, avoid_rects) and not covers(best_rect, hud_rects) and not covers(best_rect, blocked_cells): return best_position
 	chosen_step = 2
 	if free_near != Vector2.INF: return free_near
 	chosen_step = 3
+	_reach_blocked_cells = blocked_cells
 	var free_reach := reach_position(anchor, panel_size, cell_rects, viewport_size)
+	_reach_blocked_cells = []
 	if free_reach != Vector2.INF: return free_reach
 	chosen_step = 4
 	if free_corner != Vector2.INF: return free_corner
+	if must_clear_cells: return Vector2.INF
 	chosen_step = 5
 	if best_index < NEAR_CANDIDATE_COUNT and covers(best_rect, avoid_rects) and clear_position != Vector2.INF:
 		return clear_position
@@ -214,7 +230,7 @@ func _best_around(area: Rect2, anchor: Vector2, panel_size: Vector2, cell_rects:
 	for index in range(candidates.size()):
 		var clamped := clamp_position(candidates[index], panel_size, viewport_size)
 		var rect := Rect2(clamped, panel_size)
-		if covers(rect, avoid_rects) or covers(rect, hud_rects): continue
+		if covers(rect, avoid_rects) or covers(rect, hud_rects) or covers(rect, _reach_blocked_cells): continue
 		var score := score_position(clamped, panel_size, cell_rects, anchor, false) + float(index) * 0.01
 		if score < best_score:
 			best_score = score

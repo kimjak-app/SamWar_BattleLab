@@ -5,6 +5,7 @@ const Queries = preload("res://scripts/battle3d/battle3d_movement_adapter.gd")
 const Host = preload("res://scripts/battle3d/battle3d_engine_host.gd")
 const UnitMarkers = preload("res://scripts/battle3d/battle3d_unit_markers.gd")
 const CastleMarker = preload("res://scripts/battle3d/battle3d_castle_marker.gd")
+const MoveMarks = preload("res://scripts/battle3d/battle3d_move_marks.gd")
 var host = Host.new()
 var engine: Node
 var projection = GridProjection.new()
@@ -12,6 +13,8 @@ var queries = Queries.new()
 var display_values := {}
 var range_view := Node3D.new()
 var range_cells: Array = [] # queue 49: the cells of the reachable marks shown now (for the castle's occlusion rule)
+var path_view := Node3D.new() # queue 50: the engine's route to the hovered reachable cell (line + destination mark)
+var path_cells: Array = [] # queue 50: that route's cells, start to destination ([] = no route shown)
 var castle_marker: Node3D = null # queue 49: only on a board whose terrain data has a castle (pc20)
 var facing_ui: HBoxContainer
 var ready_for_input := false
@@ -290,6 +293,7 @@ func _ready() -> void:
 	queries.grid = engine.get("battle_grid_controller")
 	queries.grid.set_blocked_cells(blocked_cells()) # T1: the one write that hands the engine its blocked cells (the forest; queue 49: the board profile's blocked types)
 	add_child(range_view)
+	add_child(path_view)
 	castle_marker = CastleMarker.build(board)
 	if castle_marker != null: add_child(castle_marker)
 	add_child(target_marks)
@@ -586,7 +590,30 @@ func _unit_defending(unit: BattleUnitState) -> bool:
 	# M4-a approval: the engine's is_defending is read (never written) for badges and the unit panel.
 	return unit != null and unit.is_defending
 
+func _clear_path() -> void:
+	path_cells.clear()
+	for child in path_view.get_children():
+		path_view.remove_child(child)
+		child.queue_free()
+
+## Queue 50: the route to a reachable cell under the mouse - the engine's own path search (the movement adapter's
+## query), drawn through the cell centres with a mark on the destination. Any other cell: no route.
+func _hover_move_cell(cell: Vector2i) -> void:
+	var active = engine.get("active_unit_state")
+	if active == null or selected.is_empty() or not range_cells.has(cell) or cell == active.grid_cell or engine.get("current_phase") != "ally_turn" or _input_locked():
+		if not path_cells.is_empty(): _clear_path()
+		return
+	if not path_cells.is_empty() and path_cells[-1] == cell: return
+	_clear_path()
+	var result: Dictionary = queries.query(active.unit_id, cell)
+	var route: Array = result.get("path", [])
+	if not bool(result.get("can_preview", false)) or route.size() < 2: return
+	path_cells = route.duplicate()
+	path_view.add_child(MoveMarks.path_line(board, route))
+	path_view.add_child(MoveMarks.destination(board, cell))
+
 func _clear_range() -> void:
+	_clear_path()
 	range_cells.clear()
 	for child in range_view.get_children():
 		range_view.remove_child(child)
@@ -637,9 +664,7 @@ func _click_world(pos: Vector2) -> void:
 		_clear_range()
 		var result: Dictionary = queries.query(unit.unit_id,unit.grid_cell)
 		for reachable in result.get("reachable",{}):
-			var dot := _disc(.6,Color("397c8c"),.025)
-			range_view.add_child(dot)
-			dot.position = board.world(reachable)+Vector3(0,.12,0)
+			range_view.add_child(MoveMarks.cell_outline(board, reachable)) # queue 50: the cell's outline on the ground (was a disc)
 			range_cells.append(reachable)
 		status.text = "선택됨 / 이동할 칸 또는 [공격] 선택"
 	else:
@@ -675,6 +700,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				target_id=candidate.unit_id
 				_refresh_target_info(candidate)
 				break
+	if event is InputEventMouseMotion and engine.get("current_phase") == "ally_turn":
+		_hover_move_cell(projection.world_to_grid_from_ray(camera.project_ray_origin(event.position),camera.project_ray_normal(event.position)))
 	if event is InputEventMouseMotion and engine.get("current_phase") == "strategy":
 		_hover_strategy_cell(projection.world_to_grid_from_ray(camera.project_ray_origin(event.position),camera.project_ray_normal(event.position)))
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:

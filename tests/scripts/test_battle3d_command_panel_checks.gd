@@ -187,8 +187,16 @@ func block43_additions() -> void:
 	var overlapping := boxes.filter(func(c): return (c as Rect2).intersects(pr))
 	h.expect(overlapping.is_empty() or all_near_overlap, "the panel %s overlaps no move-range cell (%d overlap; every near candidate overlapping: %s)" % [pr, overlapping.size(), all_near_overlap])
 	var keep_clear: Array = lab.unit_markers.rects_of(u.unit_id) + h.shell.hud_rects()
-	var want_live := expected_live(k, anchor, panel.PANEL_SIZE, view, avoid, keep_clear)
-	h.expect(pr.position.is_equal_approx(want_live), "live position = the 2D rule recomputed with the range cells and the unit's own cell (its best near candidate clear of the unit's marker and the HUD when the 2D choice %s is on one) %s / %s" % [expected_position(k, anchor, panel.PANEL_SIZE, view, avoid), pr.position, want_live])
+	# Queue 50 (approval Drive 186): the move cells and the unit's own cell are a must-not-cover filter. When a near
+	# candidate clear of the marker, the HUD and those cells exists, the live position is the rule recomputed here with
+	# the cells in the filter. When none exists, the panel went further (step 3 or 4) and must still be clear of all of
+	# them; only when no place at all is clear (cells_avoided false) does the old rule apply.
+	var strict_live := expected_live(k, anchor, panel.PANEL_SIZE, view, avoid, keep_clear + avoid)
+	var old_live := expected_live(k, anchor, panel.PANEL_SIZE, view, avoid, keep_clear)
+	var clear_of_all: bool = not (keep_clear + avoid).any(func(r): return pr.intersects(r))
+	h.expect((strict_live != Vector2.INF and pr.position.is_equal_approx(strict_live)) or (strict_live == Vector2.INF and bool(panel.cells_avoided) and int(panel.chosen_step) in [3, 4] and clear_of_all)
+		or (not bool(panel.cells_avoided) and pr.position.is_equal_approx(old_live)),
+		"live position: the rule recomputed with the move cells as a filter %s, or further away and clear of marker, HUD and cells (step %s, cells_avoided %s), at %s" % [str(strict_live), str(panel.chosen_step), str(panel.cells_avoided), str(pr.position)])
 	# 1. N7 under a raised cost: the skill line shows the engine's effective cost, not the base cost.
 	var skill: Dictionary = b.call("_get_unique_skill_for_unit", u)
 	var base := int(skill.get("momentum_cost", 0))
