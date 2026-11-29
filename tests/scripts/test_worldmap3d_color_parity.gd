@@ -29,9 +29,9 @@ func _run() -> void:
 	var palette: Dictionary = _read_json(MAP_CONFIG_PATH).get("territory", {}).get("faction_palette", {})
 	var rule: Dictionary = _read_json(RULE_DATA_PATH)
 
-	# 1. the same 13 faction keys
-	_expect(palette.size() == 13 and _sorted(owner_colors.keys()) == _sorted(palette.keys()),
-		"OWNER_COLORS keys == faction_palette keys (13) %s / %s" % [_sorted(owner_colors.keys()), _sorted(palette.keys())])
+	# 1. the same faction keys (queue 53: the 2D table is read from the palette; 13 first factions + placement A's)
+	_expect(palette.size() >= 13 and _sorted(owner_colors.keys()) == _sorted(palette.keys()),
+		"OWNER_COLORS keys == faction_palette keys (%d) %s / %s" % [palette.size(), _sorted(owner_colors.keys()), _sorted(palette.keys())])
 
 	# 2. OWNER_COLORS == faction_palette per key
 	for k in _sorted(palette.keys()):
@@ -42,8 +42,9 @@ func _run() -> void:
 	var rule_colors := {}
 	for f in rule.get("factions", []):
 		rule_colors[str(f.get("id", ""))] = str(f.get("color", ""))
-	_expect(_sorted(rule_colors.keys()) == _sorted(palette.keys()), "rule_data factions ids == palette keys %s" % [_sorted(rule_colors.keys())])
-	for k in _sorted(palette.keys()):
+	# queue 53: rule_data holds the first 13 factions (the fallback table); each of them is in the palette, same colour
+	_expect(rule_colors.size() == 13 and _sorted(rule_colors.keys()).all(func(k): return palette.has(k)), "rule_data's 13 faction ids are palette keys %s" % [_sorted(rule_colors.keys())])
+	for k in _sorted(rule_colors.keys()):
 		_expect(rule_colors.has(k) and Color(rule_colors[k]) == Color(str(palette[k])), "rule_data faction %s color %s == palette %s" % [k, rule_colors.get(k, "?"), palette[k]])
 
 	# 4. WorldMap.tscn CityDot colors == palette of the marker's starting owner

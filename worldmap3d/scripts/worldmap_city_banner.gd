@@ -10,6 +10,7 @@ var _body: Sprite3D
 var _emblem: Sprite3D
 var _name: Label3D
 var _troops: Label3D
+var _plate: Sprite3D
 
 func _sprite(tex: String, height: float, y: float, prio: int, col := Color.WHITE, x := 0.0) -> Sprite3D:
 	var s := Sprite3D.new()
@@ -58,7 +59,7 @@ func build(city: Dictionary, faction_color: Color, font: Font) -> void:
 	_name = _label(vertical, font, 112, 0.215, Vector3(0, 1.10, 0), 6, Color(1, 1, 1), 26)
 	_sprite("crest_base.png", 0.22, 0.56, 7)
 	_emblem = _sprite("crest_emblem.png", 0.22, 0.56, 8, faction_color.darkened(0.05))
-	_sprite("troop_plate.png", 0.13, 0.37, 9)
+	_plate = _sprite("troop_plate.png", 0.13, 0.37, 9)
 	_troops = _label(_fmt(int(city.get("troops", 0))), font, 80, 0.082, Vector3(0.034, 0.373, 0), 11, Color(1.0, 0.93, 0.75), 8)
 
 static func _fmt(n: int) -> String:
@@ -84,3 +85,24 @@ func set_offset_x(dx: float) -> void:
 
 func set_troops(n: int) -> void:
 	_troops.text = _fmt(n)
+
+## Queue 53: the banner's clickable parts on screen - the body, the name and the troop plate - as viewport rects
+## (each part's own box projected by the camera). A click inside one of them selects this banner's city.
+func screen_rects(camera: Camera3D) -> Array:
+	var rects: Array = []
+	for part in [_body, _name, _plate]:
+		if part == null:
+			continue
+		var box: AABB = part.get_aabb()
+		var rect := Rect2()
+		for i in 8:
+			var point := camera.unproject_position(part.global_transform * box.get_endpoint(i))
+			rect = Rect2(point, Vector2.ZERO) if i == 0 else rect.expand(point)
+		rects.append(rect)
+	return rects
+
+func screen_hit(camera: Camera3D, screen_pos: Vector2) -> bool:
+	for rect in screen_rects(camera):
+		if (rect as Rect2).has_point(screen_pos):
+			return true
+	return false

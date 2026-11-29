@@ -132,7 +132,28 @@
    "chu": "#2E7D32",
    "wu": "#C8283C",
    "shu": "#E2C23A",
-   "mongol_faction": "#17B3B0"
+   "mongol_faction": "#17B3B0",
+   "balhae": "#3C8ED6",
+   "date": "#B43FD4",
+   "dong_zhuo": "#5E52E3",
+   "gaya": "#BBCC37",
+   "gokturk": "#BB51DB",
+   "gongsun_zan": "#CCAE3F",
+   "hojo": "#4C53E6",
+   "hubaekje": "#C74842",
+   "liu_biao": "#B53FE8",
+   "ming": "#CB3BDB",
+   "mori": "#40CF3E",
+   "qing": "#9ACF3A",
+   "song": "#CF3057",
+   "sun_jian": "#93E856",
+   "taebong": "#2BE3A9",
+   "takeda": "#97CF38",
+   "tibet": "#9ED43B",
+   "uesugi": "#36D936",
+   "wuyue": "#D47F31",
+   "yuan_shao": "#4A2ED9",
+   "zhang_jiao": "#A9E334"
   },
   "_palette_note": "v2.2: 세력 색(지도 팔레트). palette_source = \"map\"이면 이 표가 rule data의 faction color보다 우선, \"rules\"면 rule data 색 사용. 게임에서 바꾸려면 이 표를 고치거나 런타임에 WorldMap3DRoot.set_faction_color(id, color). 위(업성) = v3 색 #62A6F2 유지(감독 확인: 바다로 안 읽힘). 낙양 = 초(항우) 독립 세력, 진한 녹색 #2E7D32(위 파랑·촉 노랑·오 진홍·몽골 청록과 구분).",
   "faction_palette_v3_original": {
@@ -182,7 +203,31 @@
     "fill_near": 0.08,
     "band": 0.8
    }
-  }
+  },
+  "faction_palette_temporary": [
+   "balhae",
+   "date",
+   "dong_zhuo",
+   "gaya",
+   "gokturk",
+   "gongsun_zan",
+   "hojo",
+   "hubaekje",
+   "liu_biao",
+   "ming",
+   "mori",
+   "qing",
+   "song",
+   "sun_jian",
+   "taebong",
+   "takeda",
+   "tibet",
+   "uesugi",
+   "wuyue",
+   "yuan_shao",
+   "zhang_jiao"
+  ],
+  "_palette_temporary_note": "queue 53: the factions in faction_palette_temporary carry TEMPORARY colours made by tools/make_faction_palette_temp.py (hue from the faction id, >= 30 degrees from neighbours); to be replaced by the art side's table once 김작 confirms it"
  },
  "look": {
   "edge_mist_km": 70.0,

@@ -65,21 +65,21 @@ const REFRESH_CITY_POSITIONS := {
 	"kyushu": Vector2(1397.5, 628.5),
 }
 
-const OWNER_COLORS := {
-	"player": Color(0.184, 0.420, 1.000, 1.0),  # #2F6BFF (v3/v2.2 3D palette)
-	"goguryeo": Color(0.608, 0.420, 0.878, 1.0),  # #9B6BE0 (v3/v2.2 3D palette)
-	"baekje_faction": Color(0.690, 0.486, 0.941, 1.0),  # #B07CF0 (v3/v2.2 3D palette)
-	"silla": Color(0.878, 0.333, 0.604, 1.0),  # #E0559A (v3/v2.2 3D palette)
-	"chu": Color("#2E7D32"),  # #2E7D32 (v3/v2.2 3D palette)
-	"wei": Color(0.384, 0.651, 0.949, 1.0),  # #62A6F2 (v3/v2.2 3D palette)
-	"shu": Color(0.886, 0.761, 0.227, 1.0),  # #E2C23A (v3/v2.2 3D palette)
-	"wu": Color(0.784, 0.157, 0.235, 1.0),  # #C8283C (v3/v2.2 3D palette)
-	"oda": Color(1.000, 0.847, 0.290, 1.0),  # #FFD84A (v3/v2.2 3D palette)
-	"toyotomi": Color(0.910, 0.314, 0.357, 1.0),  # #E8505B (v3/v2.2 3D palette)
-	"kyushu_faction": Color(0.788, 0.541, 0.290, 1.0),  # #C98A4A (v3/v2.2 3D palette)
-	"tokugawa": Color(1.000, 0.478, 0.102, 1.0),  # #FF7A1A (v3/v2.2 3D palette)
-	"mongol_faction": Color("#17B3B0"),  # #17B3B0 (v3/v2.2 3D palette)
-}
+## Queue 53: one colour table for the world map. The 2D map reads the 3D map's palette
+## (worldmap3d/maps/eastasia/map_config.json territory.faction_palette) instead of holding its own copy; the table
+## lists every faction of placement A (tests/scripts/test_worldmap_faction_palette.gd fails when one is missing).
+const PALETTE_CONFIG_PATH := "res://worldmap3d/maps/eastasia/map_config.json"
+static var OWNER_COLORS: Dictionary = _load_owner_colors()
+
+static func _load_owner_colors() -> Dictionary:
+	var colors := {}
+	var config: Variant = JSON.parse_string(FileAccess.get_file_as_string(PALETTE_CONFIG_PATH))
+	if config is Dictionary and (config as Dictionary).get("territory") is Dictionary:
+		var palette: Variant = (config as Dictionary).territory.get("faction_palette", {})
+		if palette is Dictionary:
+			for faction_id in palette:
+				colors[str(faction_id)] = Color(str(palette[faction_id]))
+	return colors
 
 
 func _ready() -> void:

@@ -5,7 +5,7 @@ extends SceneTree
 ## No game file is changed. The user's two save slots are copied before the run and put back after it.
 ##
 ##   godot --path . --script res://tools/worldmap_capture.gd -- [--out <folder>] [--size 1920x1080] [--state 02]
-##         [--flags | --transitions | --cases | --tabs]   (one extra mode instead of the states: order sections 4-7)
+##         [--flags | --transitions | --cases | --tabs | --interior]   (one extra mode instead of the states: order sections 4-7)
 ##
 ## Needs a window (a headless run has no renderer): exit code 2 without one.
 const Describe := preload("res://tools/worldmap_capture_describe.gd")
@@ -62,12 +62,12 @@ func _initialize() -> void:
 
 
 static func parse_args(args: PackedStringArray) -> Dictionary:
-	var options := {"out": "", "sizes": RESOLUTIONS.duplicate(), "states": [], "flags": false, "transitions": false, "cases": false, "tabs": false}
+	var options := {"out": "", "sizes": RESOLUTIONS.duplicate(), "states": [], "flags": false, "transitions": false, "cases": false, "tabs": false, "interior": false, "stretch": false}
 	var i := 0
 	while i < args.size():
 		var key := args[i]
 		var value := args[i + 1] if i + 1 < args.size() else ""
-		if key in ["--flags", "--transitions", "--cases", "--tabs"]:
+		if key in ["--flags", "--transitions", "--cases", "--tabs", "--interior", "--stretch"]:
 			options[key.trim_prefix("--")] = true
 			i += 1
 			continue
@@ -89,8 +89,8 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 	return options
 
 
-static func file_stem(state: Array, size: Vector2i) -> String:
-	return "worldmap_%s_%s_%dx%d" % [state[0], state[1], size.x, size.y]
+static func file_stem(state: Array, size: Vector2i, stretch := false) -> String:
+	return "worldmap_%s_%s_%dx%d%s" % [state[0], state[1], size.x, size.y, "_stretch" if stretch else ""]
 
 
 func frames(count: int) -> void:
@@ -224,7 +224,7 @@ func make_state(state_id: String) -> void:
 
 
 func state_record(state: Array, size: Vector2i) -> Dictionary:
-	var record: Dictionary = Describe.describe(_main, Vector2(root.size))
+	var record: Dictionary = Describe.describe(_main, root.get_visible_rect().size)
 	record["state"] = {"id": state[0], "label": state[1], "what": state[2]}
 	record["resolution"] = [size.x, size.y]
 	record["map_view"] = "3d" if is_3d() else "2d"
@@ -535,6 +535,39 @@ func capture_tabs(size: Vector2i, summary: Array) -> void:
 	await reset()
 
 
+## Queue 53 (C, order section 5): the city interior window at this resolution - the open city, is_folded(), the dock
+## rule's rect, the window's real rect and the centre windows' rects (one coordinate frame: viewport pixels), first
+## with the city detail window shown, then with only that window closed (the city stays selected).
+func capture_interior(size: Vector2i, summary: Array) -> void:
+	await make_state("05")
+	var interior := _main.get_node_or_null("WorldMapCityInteriorController")
+	var rows := []
+	for step in ["성 내부 열림 + 도시 상세 창", "도시 상세 창만 닫음"]:
+		if step != "성 내부 열림 + 도시 상세 창":
+			_router.call("close_all")
+			await frames(8)
+		var window := interior.call("get_window_panel") as Control
+		var dock: Dictionary = interior.call("compute_dock")
+		var centre := []
+		for other in interior.call("get_menu_windows"):
+			centre.append({"name": str((other as Control).name), "rect": Describe.rect_list((other as Control).get_global_rect())})
+		var window_rect := window.get_global_rect() if window != null else Rect2()
+		var left := _main.get_node_or_null("WorldMapUI/LeftWorldStatusPanel") as Control
+		var right := _main.get_node_or_null("WorldMapUI/CityInfoPanel") as Control
+		var row := {"step": step, "open_city": str(interior.call("get_open_city_id")), "is_open": bool(interior.call("is_open")), "is_folded": bool(interior.call("is_folded")),
+			"dock_position": [dock.position.x, dock.position.y], "dock_width": dock.width, "window_rect": Describe.rect_list(window_rect),
+			"window_shown_on_screen": window != null and window.is_visible_in_tree() and not bool(interior.call("is_folded")),
+			"centre_windows": centre, "overlaps_centre_window": centre.any(func(c): return window_rect.intersects(Rect2(c.rect[0], c.rect[1], c.rect[2], c.rect[3]))),
+			"left_panel_rect": Describe.rect_list(left.get_global_rect()) if left != null else [], "right_panel_rect": Describe.rect_list(right.get_global_rect()) if right != null else [],
+			"view_button_text": str((interior.call("get_view_button") as Button).text) if interior.call("get_view_button") != null else "", "selected_city": str(_main.get("selected_city_id"))}
+		rows.append(row)
+		await shoot("worldmap_interior_%s_%dx%d" % ["1_상세창있음" if rows.size() == 1 else "2_상세창닫음", size.x, size.y], row)
+		print("[WORLDMAP_CAPTURE] interior %dx%d | %s | open %s | folded %s | window %s | dock width %.0f | centre %s | overlaps %s" % [size.x, size.y, step, row.open_city, str(row.is_folded), str(row.window_rect), float(row.dock_width),
+			str(centre.map(func(c): return [c.name, c.rect])), str(row.overlaps_centre_window)])
+	summary.append({"file": "worldmap_interior_%dx%d" % [size.x, size.y], "rows": rows})
+	await reset()
+
+
 func run() -> void:
 	var options := parse_args(OS.get_cmdline_user_args())
 	if options.has("error"):
@@ -554,6 +587,12 @@ func run() -> void:
 	for size in options.sizes:
 		DisplayServer.window_set_size(size)
 		root.size = size
+		if bool(options.stretch):
+			# Queue 53 (D): an EXPERIMENT in this tool run only - what the screen would look like with the project's
+			# stretch setting (canvas_items, base 1920x1080, keep aspect). The project file is not changed.
+			root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+			root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+			root.content_scale_size = Vector2i(1920, 1080)
 		await frames(3)
 		if not await open_new_game():
 			printerr("[WORLDMAP_CAPTURE] the new game did not start at %s" % str(size))
@@ -572,12 +611,15 @@ func run() -> void:
 		if bool(options.tabs):
 			await capture_tabs(size, summary)
 			continue
+		if bool(options.interior):
+			await capture_interior(size, summary)
+			continue
 		for state in STATES:
 			if not (options.states as Array).is_empty() and not (options.states as Array).has(state[0]): continue
 			_notes.clear()
 			await make_state(state[0])
 			var record := state_record(state, size)
-			var stem := file_stem(state, size)
+			var stem := file_stem(state, size, bool(options.stretch))
 			await shoot(stem, record)
 			summary.append({"file": stem, "windows": (record.windows as Array).filter(func(w): return not w.side_panel).map(func(w): return w.name), "buttons": (record.buttons as Array).size(),
 				"numbers": (record.numbers as Array).size(), "duplicates": (record.duplicates as Array).size(), "turn_overlaps": (record.turn_button as Dictionary).get("overlaps", []), "notes": record.notes})
