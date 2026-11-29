@@ -537,7 +537,7 @@ func _refresh_cutin_toasts() -> void:
 			cutin_hud.toast_reinforcement()
 	if cutin_hud.cutin_playing:
 		var next_event_arrived: bool = not lab.hud_held_skill_events.is_empty()
-		if cutin_hud.cutin_tween_done and (next_event_arrived or cutin_hud.cutin_seconds() > CUTIN_EVENT_WAIT_SEC):
+		if cutin_hud.cutin_schedule_done() and (next_event_arrived or cutin_hud.cutin_seconds() > CUTIN_EVENT_WAIT_SEC):
 			cutin_hud.end_cutin()
 			lab.hud_release_cutin_hold()
 		return
