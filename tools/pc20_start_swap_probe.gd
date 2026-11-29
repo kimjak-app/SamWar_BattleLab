@@ -2,6 +2,8 @@ extends SceneTree
 ## Queue 49c: pc20 default deployment, as it is (A) and with the two sides' start cells swapped slot by slot (B: ally
 ## slot i stands on the enemy list's cell i and the other way round - main units with main units, reinforcements with
 ## reinforcements). Troops, heroes, reinforcement timing, terrain, AI and speed are the same; only the cells differ.
+## A_inward (order section 4): layout A with every unit's first facing turned toward the inside of the board.
+## The first loss also carries the engine's own log entry for it (attacker, angle, damage).
 ## Each layout is played by the engine's full auto (one press) for seeds 1..3, engine alone (no 3D), on the pc20 board
 ## with the cells the lab hands its engine blocked (the board profile's blocked types in terrain_types_pc20.json).
 ## An experiment tool: not a test, not in CI, changes no game file.
@@ -45,10 +47,35 @@ func swap_sides(battle: Node) -> void:
 	battle.call("_sync_demo_positions")
 
 
+## Order section 4: A' = layout A with every unit's first facing turned toward the inside of the board (allies left,
+## enemies right); cells, troops and AI as in A.
+func face_inward(battle: Node) -> void:
+	for unit in battle.call("_get_all_unit_states_in_slot_order"):
+		if unit == null: continue
+		unit.set("facing", "left" if unit.side == "ally" else "right")
+		battle.call("_sync_resumed_unit_markers_to_grid", unit)
+	battle.call("_sync_demo_positions")
+
+
+## The first damage as the engine's own logs record it: the newest attack / skill-damage entry whose target is the unit
+## that just lost troops (ally attacks: battle_action_event_log attack_resolved; enemy attacks: enemy_action_event_log
+## enemy_attack_resolved; skills: tactic_event_log damage effects). {} when no log entry names that unit.
+func first_damage_event(battle: Node, loser_id: String) -> Dictionary:
+	for log_name in ["enemy_action_event_log", "battle_action_event_log", "tactic_event_log"]:
+		var entries: Array = battle.get(log_name).export()
+		for i in range(entries.size() - 1, -1, -1):
+			var entry: Dictionary = entries[i]
+			var target := str(entry.get("target_id", entry.get("target", "")))
+			var is_damage := str(entry.get("kind", "")).ends_with("attack_resolved") or str(entry.get("effect_kind", "")) == "damage"
+			if is_damage and target == loser_id:
+				return {"log": log_name, "event": entry}
+	return {}
+
+
 func snapshot(battle: Node) -> Dictionary:
 	var out := {}
 	for unit in battle.get("all_battle_unit_states"):
-		out[unit.unit_id] = {"side": unit.side, "cell": unit.grid_cell, "troops": int(unit.current_troops), "deployed": bool(battle.call("_is_unit_state_available_for_battle_slot", unit))}
+		out[unit.unit_id] = {"side": unit.side, "cell": unit.grid_cell, "facing": str(unit.facing), "troops": int(unit.current_troops), "deployed": bool(battle.call("_is_unit_state_available_for_battle_slot", unit))}
 	return out
 
 
@@ -69,14 +96,20 @@ func play(layout: String, seed_value: int) -> Dictionary:
 	var battle: Node = host.battle
 	battle.get("battle_grid_controller").set_blocked_cells(blocked_cells())
 	if layout == "B": swap_sides(battle)
+	if layout == "A_inward": face_inward(battle)
 	await process_frame
 	var start := snapshot(battle)
-	var record := {"layout": layout, "seed": seed_value, "spawn": {}, "first_loss": {}, "limit": int(battle.call("_get_auto_battle_max_steps"))}
-	for unit_id in start: record.spawn[unit_id] = [start[unit_id].cell.x, start[unit_id].cell.y]
+	var record := {"layout": layout, "seed": seed_value, "spawn": {}, "spawn_facing": {}, "first_loss": {}, "limit": int(battle.call("_get_auto_battle_max_steps"))}
+	for unit_id in start:
+		record.spawn[unit_id] = [start[unit_id].cell.x, start[unit_id].cell.y]
+		record.spawn_facing[unit_id] = start[unit_id].facing
 	Engine.time_scale = SPEED
 	seed(seed_value)
 	battle.call("_toggle_full_auto_battle")
 	var before := start
+	var pending_loser := ""
+	var pending_before_facing := ""
+	var pending_frames := 0
 	var used := 0
 	var stopped_early := false
 	for i in range(200000):
@@ -89,6 +122,22 @@ func play(layout: String, seed_value: int) -> Dictionary:
 					var other := nearest_other(now, unit_id)
 					record.first_loss = {"round": int(battle.get("battle_round")), "unit": unit_id, "side": now[unit_id].side, "cell": [now[unit_id].cell.x, now[unit_id].cell.y],
 						"loss": before[unit_id].troops - now[unit_id].troops, "nearest_other": other[0], "nearest_other_cell": [other[1].x, other[1].y], "cells_apart": other[2]}
+					pending_loser = unit_id
+					pending_before_facing = before[unit_id].facing
+					break
+		if not pending_loser.is_empty() and not (record.first_loss as Dictionary).has("engine_event") and pending_frames < 120:
+			pending_frames += 1
+			for unit_id in [pending_loser]:
+				if true:
+					var logged := first_damage_event(battle, unit_id)
+					if not logged.is_empty():
+						var event: Dictionary = logged.event
+						var attacker_id := str(event.get("attacker_id", event.get("caster_id", event.get("unit_id", ""))))
+						var angle := str(event.get("angle_type", ""))
+						record.first_loss["engine_event"] = {"log": logged.log, "kind": str(event.get("kind", "")), "attacker": attacker_id, "target": unit_id, "angle": angle,
+							"angle_multiplier": {"front": 1.0, "side": 1.15, "back": 1.3}.get(angle, 0.0), "damage_applied": event.get("damage_applied", event.get("value", event.get("amount", -1))),
+							"attacker_cell": [now[attacker_id].cell.x, now[attacker_id].cell.y] if now.has(attacker_id) else [], "attacker_facing_now": now[attacker_id].facing if now.has(attacker_id) else "",
+							"target_facing_now": now[unit_id].facing, "target_facing_before_frame": pending_before_facing, "frames_after_loss": pending_frames - 1, "raw": event}
 					break
 		before = now
 		if battle.call("_get_battle_result_state") != "": break
@@ -122,11 +171,11 @@ func play(layout: String, seed_value: int) -> Dictionary:
 func run() -> void:
 	Profile.override = Profile.PC20
 	var records := []
-	for layout in ["A", "B"]:
+	for layout in ["A", "A_inward", "B"]:
 		for seed_value in SEEDS:
 			records.append(await play(layout, seed_value))
 	for record in records:
-		if int(record.seed) == SEEDS[0]: print("[START_SWAP] %s spawn %s" % [record.layout, JSON.stringify(record.spawn)])
+		if int(record.seed) == SEEDS[0]: print("[START_SWAP] %s spawn %s facing %s" % [record.layout, JSON.stringify(record.spawn), JSON.stringify(record.spawn_facing)])
 	var file := FileAccess.open("user://pc20_start_swap_probe.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify(records, "  "))
 	file.close()
