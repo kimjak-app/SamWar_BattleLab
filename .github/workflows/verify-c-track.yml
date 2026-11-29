@@ -435,6 +435,7 @@ jobs:
             tests/scripts/test_hero_register_119.gd
             tests/scripts/test_worldmap_placement_a.gd
             tests/scripts/test_strategic_resource_income.gd
+            tests/scripts/test_battle3d_pc20_board.gd
           )
           index=$(cat "$RUNNER_TEMP/ci_test_index" 2>/dev/null || echo 0)
           for test_script in "${tests[@]}"; do

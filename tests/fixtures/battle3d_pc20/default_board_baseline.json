@@ -1,0 +1,474 @@
+{
+  "base_commit": "6206562e14c562705831c1730059f5a209548054",
+  "blocked_cells": [
+    [
+      4,
+      1
+    ],
+    [
+      4,
+      2
+    ],
+    [
+      5,
+      1
+    ],
+    [
+      5,
+      2
+    ],
+    [
+      6,
+      1
+    ],
+    [
+      6,
+      2
+    ],
+    [
+      11,
+      7
+    ],
+    [
+      11,
+      8
+    ],
+    [
+      12,
+      7
+    ],
+    [
+      12,
+      8
+    ],
+    [
+      13,
+      7
+    ],
+    [
+      13,
+      8
+    ]
+  ],
+  "builder_play_cells": [
+    18,
+    10
+  ],
+  "engine_grid": [
+    18,
+    10
+  ],
+  "lab_children": 33,
+  "play_size": [
+    18,
+    10
+  ],
+  "projected_cells": [
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      2,
+      2
+    ],
+    [
+      4,
+      1
+    ],
+    [
+      7,
+      0
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      0,
+      5
+    ],
+    [
+      2,
+      4
+    ],
+    [
+      5,
+      3
+    ],
+    [
+      8,
+      2
+    ],
+    [
+      10,
+      1
+    ],
+    [
+      13,
+      0
+    ],
+    [
+      16,
+      0
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      1,
+      7
+    ],
+    [
+      3,
+      6
+    ],
+    [
+      6,
+      6
+    ],
+    [
+      8,
+      4
+    ],
+    [
+      11,
+      4
+    ],
+    [
+      14,
+      3
+    ],
+    [
+      17,
+      2
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      4,
+      9
+    ],
+    [
+      7,
+      8
+    ],
+    [
+      9,
+      7
+    ],
+    [
+      12,
+      6
+    ],
+    [
+      15,
+      5
+    ],
+    [
+      17,
+      4
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      10,
+      9
+    ],
+    [
+      13,
+      9
+    ],
+    [
+      16,
+      8
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1
+    ]
+  ],
+  "projection_grid": [
+    18,
+    10
+  ],
+  "shader_values": {
+    "ground.board_paint_world_size": "60.0",
+    "ground.border_line_color": "Color(0.92, 0.84, 0.58, 1)",
+    "ground.border_line_strength": "0.85",
+    "ground.border_line_width": "0.12",
+    "ground.grid_dimensions": "Vector2(20, 20)",
+    "ground.haze_color": "Vector3(0.5529412, 0.5372549, 0.47843137)",
+    "ground.mountain_visual_style": "0",
+    "ground.outer_ground_strength": "1.0",
+    "ground.outer_ground_world_size": "220.0",
+    "ground.play_rect": "Vector4(0, 0, 54, 30)",
+    "ground.show_border_line": "true",
+    "ground.tile_world_size": "3.0",
+    "ground.use_board_paint_tex": "false",
+    "ground.use_outer_ground_tex": "true",
+    "ground.use_pbr_textures": "true",
+    "ground.vista_max_distance": "45.0",
+    "ground.water_level_y": "-0.12",
+    "water.border_line_color": "Color(0.92, 0.84, 0.58, 1)",
+    "water.border_line_strength": "0.85",
+    "water.border_line_width": "0.12",
+    "water.haze_color": "Vector3(0.5529412, 0.5372549, 0.47843137)",
+    "water.play_rect": "Vector4(0, 0, 54, 30)",
+    "water.show_border_line": "true",
+    "water.vista_max_distance": "45.0",
+    "water.water_deep_color": "Color(0.14, 0.21, 0.26, 1)",
+    "water.water_flow_speed": "0.08",
+    "water.water_foam_width": "0.16",
+    "water.water_ripple_scale": "0.22",
+    "water.water_shallow_color": "Color(0.27, 0.36, 0.4, 1)"
+  },
+  "terrain_nodes": 26,
+  "unit_cells": {
+    "ally_reinforce_01_demo": [
+      3,
+      9
+    ],
+    "ally_reinforce_02_test_unit": [
+      1,
+      7
+    ],
+    "enemy_reinforce_01_demo": [
+      14,
+      1
+    ],
+    "enemy_reinforce_02_test_unit": [
+      16,
+      3
+    ],
+    "guan_yu": [
+      14,
+      2
+    ],
+    "gwon_yul": [
+      4,
+      6
+    ],
+    "jeong_dojeon": [
+      5,
+      7
+    ],
+    "xiahou_dun": [
+      13,
+      4
+    ],
+    "yi_sunsin": [
+      3,
+      8
+    ],
+    "zhang_fei": [
+      12,
+      3
+    ]
+  },
+  "viewport": [
+    1280,
+    800
+  ]
+}

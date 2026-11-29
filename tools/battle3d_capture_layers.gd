@@ -33,13 +33,14 @@ const LEGEND := {
 	"water": "#2f78d0 water surface",
 	"bridge": "#b07030 bridge deck, #ff2020 bridge ends",
 	"castle": "#a040c0 castle (fort) cells - the board data has no separate gate cell",
+	"castle_pc20": "#303038 the pc20 castle: wall and keep cells dark, the gate cell lighter (pc20 board only)",
 	"board_corner": "#ffd000 the four board corners (0,0) (60,0) (0,60) (60,60)",
 	"play_area": "#ff8000 play area outline (outer image)",
 }
 const COLORS := {
 	"contour": Color8(0x5a, 0x4a, 0x3a), "cell_border": Color8(0xff, 0xff, 0xff), "forest": Color8(0x3c, 0x8c, 0x3c),
 	"water": Color8(0x2f, 0x78, 0xd0), "bridge": Color8(0xb0, 0x70, 0x30), "bridge_end": Color8(0xff, 0x20, 0x20),
-	"castle": Color8(0xa0, 0x40, 0xc0), "board_corner": Color8(0xff, 0xd0, 0x00), "play_area": Color8(0xff, 0x80, 0x00),
+	"castle": Color8(0xa0, 0x40, 0xc0), "castle_pc20": Color8(0x30, 0x30, 0x38), "board_corner": Color8(0xff, 0xd0, 0x00), "play_area": Color8(0xff, 0x80, 0x00),
 }
 
 
@@ -125,6 +126,8 @@ static func draw_guide(kind: String, board, field: Node, outer_size: float) -> I
 				color = color.lerp(COLORS.forest, 0.55)
 			if on_board and str(board.terrain(cell)) == "fort":
 				color = color.lerp(COLORS.castle, 0.7)
+			if on_board and str(board.terrain(cell)).begins_with("castle_"):   # queue 49: the pc20 castle (wall / gate / keep)
+				color = color.lerp(COLORS.castle_pc20, 0.8 if str(board.terrain(cell)) != "castle_gate" else 0.35)
 			if wx >= x_west and wx <= x_east:
 				color = COLORS.water
 			# contour: a 0.5 m level between this block and its right / lower neighbour
