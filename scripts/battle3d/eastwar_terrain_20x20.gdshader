@@ -274,7 +274,17 @@ void fragment() {
 	// 플레이 구역 안(play_oob_dist == 0.0)에서는 oob_tone = 0.0, haze_ratio = 0.0으로 기존 화면 100% 유지
 	float oob_tone = smoothstep(0.0, 3.0, play_oob_dist);
 	float haze_ratio = smoothstep(2.5, max(3.0, vista_max_distance), play_oob_dist);
-	float outer_tex_blend = (use_outer_ground_tex ? 1.0 : 0.0) * oob_tone * clamp(outer_ground_strength, 0.0, 1.0);
+	// Queue 50b: with a painted board, the ground outside the painting's range (0..board_paint_world_size) has no painted
+	// colour to blend from - the 3 m ramp would show the shader's own grass there (a green band outside the north / west
+	// border of the 18x10 board). There the outside painting is used at once; inside the range the ramp stays.
+	float outer_ramp = oob_tone;
+	if (use_board_paint_tex && play_oob_dist > 0.0) {
+		vec2 ramp_paint_uv = v_world_pos.xz / max(board_paint_world_size, 1.0);
+		if (ramp_paint_uv.x < 0.0 || ramp_paint_uv.x > 1.0 || ramp_paint_uv.y < 0.0 || ramp_paint_uv.y > 1.0) {
+			outer_ramp = 1.0;
+		}
+	}
+	float outer_tex_blend = (use_outer_ground_tex ? 1.0 : 0.0) * outer_ramp * clamp(outer_ground_strength, 0.0, 1.0);
 
 	if (use_pbr_textures) {
 		vec3 n_ground = mix(texture(tex_01_grass_normal, g_uv).rgb, texture(tex_03_dirt_normal, g_uv).rgb, dirt_patch * 0.65);

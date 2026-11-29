@@ -18,6 +18,8 @@ extends SceneTree
 ##   --units on|off      the four preview units (default on)
 ##   --trees on|off      forest trees (default on)
 ##   --out <folder>      output folder (default <repo>/../EASTWAR_battle3d_captures)
+##   --band-check        queue 50b: measure the ground just outside the play border against the outside painting (see
+##                       _band_check); the result goes to the .json ("band_check"), a failed side = exit code 1
 ##   --guide             queue 44b: instead of a camera shot, write the two top-down guide drawings for the painter
 ##                       (guide_board_60m.png, guide_outer.png, 2048x2048, each with a .json; see battle3d_capture_layers.gd)
 ## Writes <out>/battle3d_cam<A|B>_<WxH>_<options>.png and a .json next to it (camera, size, options, Godot, commit).
@@ -42,7 +44,8 @@ extends SceneTree
 ## Queue 49:
 ##   --board default18x10|pc20   the board profile of this run (default: pc20, the PC 20x20 board, since queue 49b;
 ##                       default18x10 = the regression board, its output name carries "_default18x10")
-##   --camera C --guide  (section 11) one camera C picture with the castle's reference points marked + a .json with the
+##   --camera P          queue 50b: the game's battle camera on pc20 at its start (pitch ~42.9; C is ~33.1)
+##   --camera C|P --guide  (section 11; P: queue 50b section 5) one picture from that camera with the castle's reference points marked + a .json with the
 ##                       screen pixel of those points and of every cell centre (guide_castle_camC_<board>.png / .json)
 ##   --camera C          the whole pc20 board: camera B's angles (yaw 0.32, distance 43, height 28), focus (30, 0, 30), size 48
 ## Game scenes and scripts are not touched: every change is made on this run's own instance.
@@ -69,10 +72,13 @@ const CAMERAS := {
 	"B": {"yaw": 0.32, "distance": 43.0, "height": 28.0, "focus": Vector3(27.0, 0.0, 5.5), "size": 42.0},
 	"A": {"yaw": 0.32, "distance": 43.0, "height": 40.0, "focus": Vector3(30.0, 0.0, 30.0), "size": 60.0},
 	"C": {"yaw": 0.32, "distance": 43.0, "height": 28.0, "focus": Vector3(30.0, 0.0, 30.0), "size": 48.0},
+	# Queue 50b (section 5): P = the game's own battle camera on pc20 at its start (lab_presentation.gd _update_camera:
+	# focus + (sin(yaw) 43, 40, cos(yaw) 43), yaw 0.32, the play area's centre, zoom = the pc20 zoom_max 60) - pitch ~42.9.
+	"P": {"yaw": 0.32, "distance": 43.0, "height": 40.0, "focus": Vector3(30.0, 0.0, 30.0), "size": 60.0},
 }
 const DEFAULTS := {
 	"camera": "C", "size": Vector2i(1920, 1080), "border": true, "paint": "", "outer_size": 220.0,
-	"units": true, "trees": true, "out": "", "guide": false,
+	"units": true, "trees": true, "out": "", "guide": false, "band_check": false,
 	"scene": "preview", "hud": true, "play": [], "focus": NO_FOCUS, "view_size": 0.0, "tag": "",
 	"board": BoardProfile.PC20,
 }
@@ -95,6 +101,10 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 	var i := 0
 	while i < args.size():
 		var key := args[i]
+		if key == "--band-check":   # a flag: no value (queue 50b)
+			options["band_check"] = true
+			i += 1
+			continue
 		if key == "--guide":   # a flag: no value
 			options["guide"] = true
 			i += 1
@@ -105,7 +115,7 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		match key:
 			"--camera":
 				if not CAMERAS.has(value.to_upper()):
-					options["error"] = "--camera must be A, B or C (%s)" % value
+					options["error"] = "--camera must be A, B, C or P (%s)" % value
 				options["camera"] = value.to_upper()
 			"--size":
 				var parts := value.to_lower().split("x")
@@ -284,7 +294,7 @@ func _run() -> void:
 	root.add_child(preview)
 	await process_frame
 	var field: Node = preview.get("field")
-	if bool(options.guide) and str(options.camera) == "C" and (options.given as Array).has("camera"):
+	if bool(options.guide) and str(options.camera) in ["C", "P"] and (options.given as Array).has("camera"):
 		await _write_camera_guide(preview, field, options)
 		return
 	if bool(options.guide):
@@ -302,11 +312,103 @@ func _run() -> void:
 	var camera_values: Dictionary = CAMERAS[options.camera].duplicate()
 	camera_values["focus"] = [pose.focus.x, pose.focus.y, pose.focus.z]
 	camera_values["size"] = pose.size
-	await _shoot(options, applied, {
+	var extra := {}
+	if bool(options.band_check):
+		await RenderingServer.frame_post_draw
+		extra["band_check"] = _band_check(camera, field, options, root.get_texture().get_image())
+		_band_failed = not bool(extra.band_check.ok)
+		print("[BATTLE3D_CAPTURE] band check %s: %s" % ["ok" if extra.band_check.ok else "FAILED", str(extra.band_check.sides)])
+	extra.merge({
 		"camera_values": camera_values,
 		"camera_position": [pose.position.x, pose.position.y, pose.position.z],
 		"pitch_degrees": pose.pitch_degrees,
 	})
+	await _shoot(options, applied, extra)
+
+
+## Queue 50b: is the ground just outside the play border the outside painting, with no other colour mixed in?
+## Per side (north, west, south, east): sample points every 3 m along the border at BAND_NEAR m outside it (where the
+## green band was) and at BAND_FAR m outside (the outside painting for certain). For both rows: the picture's mean
+## colour / the outside painting's mean texel colour at the same points = the light's tint. The band is clean when the
+## two tints have the same green / red balance: band_tint_difference <= BAND_TOLERANCE. Points off the screen or in the
+## water are left out; a side with fewer than 4 points left is reported as not checked. A side whose near row is still
+## inside the board painting's range (0..board_paint_world_size: the south and east of the 18x10 board) is not checked
+## either: there the board painting blends into the outside one over 3 m by design.
+## Run it with --paint <folder with outer_paint.png> --trees off --units off --border off.
+const BAND_NEAR := 1.5
+const BAND_FAR := 5.0
+const BAND_TOLERANCE := 0.03
+var _band_failed := false
+
+
+## How much greener (green / red) the picture is than the outside painting at the near row, against the same at the far
+## row: |(picture g/r) / (painting g/r) near - the same far|. The blue channel is left out (the painting's blue is
+## low, so its ratio is noise). Measured on the 18x10 board with the 116 painting: before the fix north 0.104 / west
+## 0.118, after it 0.019 / 0.004.
+static func band_tint_difference(picture_near: Color, texel_near: Color, picture_far: Color, texel_far: Color) -> float:
+	var near := (picture_near.g / maxf(picture_near.r, 0.001)) / maxf(texel_near.g / maxf(texel_near.r, 0.001), 0.001)
+	var far := (picture_far.g / maxf(picture_far.r, 0.001)) / maxf(texel_far.g / maxf(texel_far.r, 0.001), 0.001)
+	return absf(near - far)
+
+
+func _band_check(camera: Camera3D, field: Node, options: Dictionary, image: Image) -> Dictionary:
+	var outer_path := str(options.paint).path_join("outer_paint.png")
+	var outer := Image.load_from_file(outer_path) if FileAccess.file_exists(outer_path) else null
+	var outer_source := outer_path
+	if outer == null or outer.is_empty():   # no outside painting in the folder: the game's own outside ground texture
+		var texture := field.get("outer_ground_texture") as Texture2D
+		outer = texture.get_image() if texture != null else null
+		outer_source = texture.resource_path if texture != null else ""
+		if outer != null and outer.is_compressed():
+			outer.decompress()
+	if outer == null or outer.is_empty():
+		return {"ok": false, "error": "no outside painting (outer_paint.png in --paint, or the field's outer_ground_texture)", "sides": {}}
+	var rect: Vector4 = field.call("_get_play_rect_world")
+	var centre := Vector2((rect.x + rect.z) * 0.5, (rect.y + rect.w) * 0.5)
+	var outer_size := float(options.outer_size)
+	var water := float(field.get("WATER_SURFACE_Y")) + 0.15
+	var screen := Rect2(Vector2(4, 4), Vector2(image.get_size()) - Vector2(8, 8))
+	var sides := {}
+	var ok := true
+	for side in ["north", "west", "south", "east"]:
+		var sums := [Color(0, 0, 0), Color(0, 0, 0), Color(0, 0, 0), Color(0, 0, 0)]   # picture near, texel near, picture far, texel far
+		var count := 0
+		var length := (rect.z - rect.x) if side in ["north", "south"] else (rect.w - rect.y)
+		var along := 1.5
+		while along < length:
+			var both := []
+			for distance in [BAND_NEAR, BAND_FAR]:
+				var xz: Vector2
+				match side:
+					"north": xz = Vector2(rect.x + along, rect.y - distance)
+					"south": xz = Vector2(rect.x + along, rect.w + distance)
+					"west": xz = Vector2(rect.x - distance, rect.y + along)
+					_: xz = Vector2(rect.z + distance, rect.y + along)
+				var y := float(field.call("sample_smooth_height_at_world", xz.x, xz.y))
+				var pixel: Vector2 = camera.unproject_position(Vector3(xz.x, y, xz.y))
+				var uv := (xz - centre) / outer_size + Vector2(0.5, 0.5)
+				if y < water or not screen.has_point(pixel) or uv.x < 0.0 or uv.x > 1.0 or uv.y < 0.0 or uv.y > 1.0:
+					break
+				both.append([image.get_pixelv(Vector2i(pixel)), outer.get_pixelv(Vector2i(uv * Vector2(outer.get_size() - Vector2i.ONE)))])
+			if both.size() == 2:
+				for k in 2:
+					sums[k * 2] += both[k][0]
+					sums[k * 2 + 1] += both[k][1]
+				count += 1
+			along += 3.0
+		var paint_size := float(field.get("board_paint_world_size"))
+		var near_edge := {"north": rect.y - BAND_NEAR, "west": rect.x - BAND_NEAR, "south": rect.w + BAND_NEAR, "east": rect.z + BAND_NEAR}[side] as float
+		if near_edge >= 0.0 and near_edge <= paint_size:
+			sides[side] = {"points": count, "checked": false, "why": "inside the board painting's range (blends by design)"}
+			continue
+		if count < 4:
+			sides[side] = {"points": count, "checked": false, "why": "fewer than 4 points on screen and out of the water"}
+			continue
+		var difference := band_tint_difference(sums[0] / count, sums[1] / count, sums[2] / count, sums[3] / count)
+		sides[side] = {"points": count, "checked": true, "tint_difference": snappedf(difference, 0.001), "ok": difference <= BAND_TOLERANCE,
+			"picture_near": (sums[0] / count).to_html(false), "outer_near": (sums[1] / count).to_html(false), "picture_far": (sums[2] / count).to_html(false), "outer_far": (sums[3] / count).to_html(false)}
+		ok = ok and difference <= BAND_TOLERANCE
+	return {"ok": ok, "near_m": BAND_NEAR, "far_m": BAND_FAR, "tolerance": BAND_TOLERANCE, "outer_painting": outer_source, "sides": sides}
 
 
 ## Renders one frame, saves <stem>.png and <stem>.json, quits.
@@ -329,7 +431,7 @@ func _shoot(options: Dictionary, applied: Dictionary, shot: Dictionary) -> void:
 		json_file.store_string(JSON.stringify(record, "  "))
 		json_file.close()
 	print("[BATTLE3D_CAPTURE] %s %s %s" % ["saved" if saved == OK else "save failed", png_path, str(record.image_size)])
-	quit(0 if saved == OK else 1)
+	quit(0 if saved == OK and not _band_failed else 1)
 
 
 ## Applies the options to this run's preview only. Returns what was actually applied (for the .json).
@@ -464,6 +566,10 @@ func _battle_state(lab: Node) -> Dictionary:
 		"result": str(lab.get("battle_result")),
 		"rejected_clicks": int(lab.get("rejected")),
 		"units": units,
+		# queue 50b: what the occlusion rule fades at the shot (tree instance indices of the terrain builder, prop node names)
+		"faded_trees": (lab.get("terrain_field").call("occluding_trees") as Array) if lab.get("terrain_field") != null else [],
+		"faded_props": lab.get_tree().get_nodes_in_group("battle3d_scenery_occluder").filter(func(n): return bool(n.get_meta("occluder_faded", false))).map(func(n): return str(n.name)),
+		"occlusion_cells": (lab.call("scenery_touch_cells") as Array).map(func(c): return [c.x, c.y]),
 	}
 
 
@@ -505,7 +611,8 @@ func _write_camera_guide(preview: Node3D, field: Node, options: Dictionary) -> v
 	_apply_options(preview, field, options)
 	var board = preview.get("board")
 	var camera: Camera3D = preview.get("camera")
-	var pose := camera_pose("C", options)
+	var camera_id := str(options.camera)
+	var pose := camera_pose(camera_id, options)
 	camera.size = float(pose.size)
 	camera.position = pose.position
 	camera.look_at(pose.focus)
@@ -520,7 +627,9 @@ func _write_camera_guide(preview: Node3D, field: Node, options: Dictionary) -> v
 		var z1 := float(int(castle.rows[1]) + 1) * 3.0
 		points = [["castle_corner_nw", x0, z0], ["castle_corner_ne", x1, z0], ["castle_corner_sw", x0, z1], ["castle_corner_se", x1, z1],
 			["castle_south_wall_foot", (x0 + x1) * 0.5, z1], ["east_gate_cell_5_4", (float(int(castle.gate[0])) + 0.5) * 3.0, (float(int(castle.gate[1])) + 0.5) * 3.0],
-			["north_arrival_cell_2_3", 7.5, 10.5]]
+			["north_arrival_cell_2_3", 7.5, 10.5],
+			# queue 50b section 5: the gate's threshold on the east wall line and the cell outside it, apart from the gate cell's centre
+			["east_gate_threshold", x1, (float(int(castle.gate[1])) + 0.5) * 3.0], ["east_approach_cell_centre", x1 + 1.5, (float(int(castle.gate[1])) + 0.5) * 3.0]]
 	var layer := CanvasLayer.new()
 	root.add_child(layer)
 	var marked := {}
@@ -538,7 +647,8 @@ func _write_camera_guide(preview: Node3D, field: Node, options: Dictionary) -> v
 		label.add_theme_font_size_override("font_size", 14)
 		label.add_theme_color_override("font_outline_color", Color.BLACK)
 		label.add_theme_constant_override("outline_size", 5)
-		label.position = pixel + Vector2(8, -10)
+		# the three gate points are ~25 px apart from the play camera: their labels go to three sides
+		label.position = pixel + ({"east_gate_cell_5_4": Vector2(-150, -30), "east_gate_threshold": Vector2(-40, -34), "east_approach_cell_centre": Vector2(10, -14)} as Dictionary).get(str(point[0]), Vector2(8, -10))
 		layer.add_child(label)
 	var cells: Array = []
 	for y in board.PLAY_SIZE.y:
@@ -553,11 +663,11 @@ func _write_camera_guide(preview: Node3D, field: Node, options: Dictionary) -> v
 	if out_dir.is_empty():
 		out_dir = ProjectSettings.globalize_path("res://").path_join("../EASTWAR_battle3d_guides").simplify_path()
 	DirAccess.make_dir_recursive_absolute(out_dir)
-	var stem := "guide_castle_camC_%s" % str(options.board)
+	var stem := "guide_castle_cam%s_%s" % [camera_id, str(options.board)]
 	var saved := image.save_png(out_dir.path_join(stem + ".png"))
 	var size: Vector2i = options.size
 	var info := {
-		"board": str(options.board), "camera": "C", "camera_values": {"yaw": 0.32, "distance": 43.0, "height": 28.0, "focus": [pose.focus.x, pose.focus.y, pose.focus.z], "size": pose.size},
+		"board": str(options.board), "camera": camera_id, "camera_values": {"yaw": float(CAMERAS[camera_id].yaw), "distance": float(CAMERAS[camera_id].distance), "height": float(CAMERAS[camera_id].height), "focus": [pose.focus.x, pose.focus.y, pose.focus.z], "size": pose.size, "pitch_degrees": snappedf(float(pose.pitch_degrees), 0.01)},
 		"image_size": [image.get_width(), image.get_height()], "requested_size": [size.x, size.y],
 		"pixel_origin": "top-left, x right, y down; pixel = the point's ground position (terrain height included)",
 		"points": marked, "cells": cells, "godot": Engine.get_version_info().get("string", ""), "commit": _commit_hash(),

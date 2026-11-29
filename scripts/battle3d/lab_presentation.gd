@@ -28,6 +28,7 @@ var yaw := 0.32
 var zoom_max: float = BoardProfile.zoom_max() # queue 49: ZOOM_MAX on the default board, the whole 60 m board on pc20
 var zoom := zoom_max # block 4-4: was 60, now the zoom-out limit
 var selected := ""
+var terrain_field: Node3D = null # queue 50b: the terrain builder of this lab (its trees fade when they hide the selected unit)
 var views: Dictionary = {}
 var soldiers: Dictionary = {}
 var ring: MeshInstance3D
@@ -51,6 +52,7 @@ func _ready() -> void:
 	field.play_cells = board.PLAY_SIZE # block 4-4: the builder's border line and outside fade use the one play area definition
 	field.setup_from_board(board)
 	add_child(field)
+	terrain_field = field
 	_add_ground_collision(field)
 	var env := WorldEnvironment.new()
 	env.environment=Environment.new()
