@@ -995,6 +995,14 @@ EXPECTED_PLACEMENT46_MAIN_DELTA: list[str] = ['+\tWorldMapPlacementA.apply_new_g
  'untouched.']
 
 
+# Queue 54 (START_STOCK): one line of the load path - a saved city stock is closed for wood / iron / horses
+# (WorldMapCityResourceService.close_saved_start_stock), so the new-game start stock is not handed to a save.
+START_STOCK54_CHECKPOINT = "b78ad558ad94d85a50c0cc6bc85e6105db8f2c37"
+EXPECTED_START_STOCK54_MAIN_DELTA: list[str] = ['-			city_state["resource_stock"] = resource_stock',
+ '+			# Queue 54: a saved stock without wood / iron / horses keeps showing 0 (no new-game start stock on a load).',
+ '+			city_state["resource_stock"] = _ensure_city_resource_service().close_saved_start_stock(resource_stock)']
+
+
 def assert_main_is_approved_p1_state(root, current_main: str, warning_cleanup_main: str, main_path: str) -> None:
     p1_main = git_show_text(root, P1_MAIN_CHECKPOINT, main_path)
     assert line_delta(warning_cleanup_main, p1_main) == EXPECTED_P1_MAIN_DELTA, (
@@ -1023,8 +1031,14 @@ def assert_main_is_approved_p1_state(root, current_main: str, warning_cleanup_ma
             "PLACEMENT-46 worldmap_main.gd delta no longer matches the approved exact delta"
         )
         approved_main = placement46_main
+    if START_STOCK54_CHECKPOINT:
+        start_stock54_main = git_show_text(root, START_STOCK54_CHECKPOINT, main_path)
+        assert line_delta(approved_main, start_stock54_main) == EXPECTED_START_STOCK54_MAIN_DELTA, (
+            "START-STOCK-54 worldmap_main.gd delta no longer matches the approved exact delta"
+        )
+        approved_main = start_stock54_main
     assert current_main == approved_main, (
-        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46 checkpoint; review a new exact delta "
+        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54 checkpoint; review a new exact delta "
         "instead of relaxing the guard"
     )
 
