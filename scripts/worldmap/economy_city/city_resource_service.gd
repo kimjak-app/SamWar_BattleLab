@@ -5,6 +5,11 @@ extends RefCounted
 const RESOURCE_DISPLAY_ORDER := ["rice", "barley", "seafood", "wood", "iron", "horses", "silk", "salt", "gold"]
 const FOOD_RESOURCE_IDS := ["rice", "barley", "seafood"]
 const INITIAL_SALT_PER_RESOURCE_RATING := 20
+# Queue 54 (김작 12-01 11:36): a new game starts every city with wood / iron / horses = its seed x 20 (silk is not
+# given a start stock). The same number as the salt rule today, but a separate rule: salt is a supply, these are the
+# strategic materials (siege research needs wood 300).
+const INITIAL_STRATEGIC_PER_RESOURCE_RATING := 20
+const START_STOCK_STRATEGIC_RESOURCE_IDS := ["wood", "iron", "horses"]
 
 var _query: Callable
 var _mutation: Callable
@@ -66,6 +71,8 @@ func build_supply_resource_defaults(city_data: Dictionary) -> Dictionary:
 		"gold": maxi(0, int(city_data.get("gold", 0))),
 		"salt": maxi(0, int(resource_seed.get("salt", 0)) * INITIAL_SALT_PER_RESOURCE_RATING),
 	}
+	for resource_id in START_STOCK_STRATEGIC_RESOURCE_IDS:
+		defaults[resource_id] = maxi(0, int(resource_seed.get(resource_id, 0)) * INITIAL_STRATEGIC_PER_RESOURCE_RATING)
 	var changed := false
 	for resource_id in defaults:
 		if not resource_stock.has(resource_id):
@@ -74,6 +81,17 @@ func build_supply_resource_defaults(city_data: Dictionary) -> Dictionary:
 	if changed:
 		updated["resource_stock"] = resource_stock
 	return {"changed": changed, "city_state": updated, "resource_stock": resource_stock}
+
+
+## Queue 54: the stock of a saved city is final for wood / iron / horses. A save written before those keys had a start
+## value (or before any turn wrote them) has no such key, and the city showed 0; it stays 0 after the load instead of
+## being handed the new-game stock by build_supply_resource_defaults ("only missing keys are filled").
+func close_saved_start_stock(saved_stock: Dictionary) -> Dictionary:
+	var stock := saved_stock.duplicate(true)
+	for resource_id in START_STOCK_STRATEGIC_RESOURCE_IDS:
+		if not stock.has(resource_id):
+			stock[resource_id] = 0
+	return stock
 
 
 func get_city_supply_resource_amount(city_data: Dictionary, resource_id: String) -> int:

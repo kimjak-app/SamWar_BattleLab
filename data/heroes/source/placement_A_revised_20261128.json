@@ -46,7 +46,8 @@
       "faction_id": "player",
       "home_city": "거점",
       "capital": "true",
-      "governor": "미정(이순신 제안, 9절)",
+      "governor": "이순신",
+      "governor_decision": "이순신(김작 12-01 11:36, 큐 54)",
       "stationed": [
         {
           "name": "이순신",

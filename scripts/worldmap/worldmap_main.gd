@@ -13126,7 +13126,8 @@ func _apply_worldmap_city_runtime_state(raw_state: Variant, legacy_stock_ledger:
 			for resource_id in (source.get("resource_stock") as Dictionary).keys():
 				var resource_key := str(resource_id)
 				resource_stock[resource_key] = maxi(0, int((source.get("resource_stock") as Dictionary).get(resource_key, 0)))
-			city_state["resource_stock"] = resource_stock
+			# Queue 54: a saved stock without wood / iron / horses keeps showing 0 (no new-game start stock on a load).
+			city_state["resource_stock"] = _ensure_city_resource_service().close_saved_start_stock(resource_stock)
 		if legacy_stock_ledger and source.get("storage") is Dictionary:
 			# Queue 36 option A: an old save keeps only resource_stock; the separate storage ledger is dropped, not added.
 			print("[STOCK_MIGRATION] city=%s dropped_storage=%s" % [city_id, str(source.get("storage"))])

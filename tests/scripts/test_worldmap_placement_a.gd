@@ -168,7 +168,8 @@ func _check_world(label: String) -> void:
 			var want_ids: Array = want.stationed.duplicate()
 			have_ids.sort()
 			want_ids.sort()
-			# addendum 7-3: an undecided governor (한성 "미정 …") keeps main's value
+			# addendum 7-3: an undecided governor ("미정 …") keeps main's value. Queue 54: 한성 is decided (이순신), no city
+			# uses the path now; test_worldmap_start_stock_54.gd keeps it alive with a test-only runtime file.
 			var want_governor := str(hud[city_id].get("governor_id", "")) if str(want.governor_source).begins_with(Placement.GOVERNOR_UNDECIDED_PREFIX) else str(want.governor_id)
 			if owner != str(want.faction_id) or str(entry.get("governor_id", "")) != want_governor or have_ids != want_ids:
 				bad.append("%s owner %s governor %s heroes %d/%d" % [city_id, owner, entry.get("governor_id"), have_ids.size(), want_ids.size()])
@@ -215,7 +216,7 @@ func _check_world(label: String) -> void:
 	capitals.sort()
 	_expect(capitals == CAPITALS, "%s: capitals are exactly 한성 / 경주 / 오사카 / 낙양 %s" % [label, str(capitals)])
 	var hanseong_governor := str((_main.call("_get_city_hud_entry", "hanseong") as Dictionary).get("governor_id", ""))
-	_expect(hanseong_governor == str(hud.hanseong.get("governor_id", "")), "%s: 한성 governor kept from main (undecided in the JSON) '%s'" % [label, hanseong_governor])
+	_expect(hanseong_governor == "yi_sun_sin", "%s: 한성 governor = 이순신 (queue 54, 김작 12-01 11:36) '%s'" % [label, hanseong_governor])
 	var longxi_governor := str((_main.call("_get_city_hud_entry", "longxi") as Dictionary).get("governor_id", ""))
 	_expect(longxi_governor == "zhao_yun" and HeroDefinitionRegistry.get_hero("zhao_yun").get("stats_approved") == false,
 		"%s: 조운 governs 농서 while his stats stay a draft (%s)" % [label, longxi_governor])
