@@ -82,7 +82,7 @@ func _run() -> void:
 func _check_registry() -> void:
 	var all_ids: Array = HeroDefinitionRegistry.HERO_DATA.keys()
 	var old_ids: Array = _baseline.get("hero_ids", [])
-	_expect(all_ids.size() == 163 and old_ids.size() == 44 and _new_ids.size() == 119, "1. 163 registered = 44 + 119 (%d, %d, %d)" % [all_ids.size(), old_ids.size(), _new_ids.size()])
+	_expect(all_ids.size() == 179 and old_ids.size() == 44 and _new_ids.size() == 119, "1. 179 registered = 44 + 119 + the 16 of queue 55 (%d, %d, %d)" % [all_ids.size(), old_ids.size(), _new_ids.size()])
 	_expect(all_ids.slice(0, 44) == old_ids, "1. the 44 come first, in their old order")
 	var unique := {}
 	for hero_id in _new_ids:
@@ -92,9 +92,9 @@ func _check_registry() -> void:
 	var names := {}
 	for hero_id in all_ids:
 		names[str(HeroDefinitionRegistry.HERO_DATA[hero_id].get("display_name", ""))] = true
-	_expect(names.size() == 163, "1. display names unique (%d)" % names.size())
-	_expect(HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_load_error().is_empty() and HeroDesignDataRegistry.get_all_hero_ids().size() == 163,
-		"1. design data loads with 163 heroes (%s)" % HeroDesignDataRegistry.get_load_error())
+	_expect(names.size() == 179, "1. display names unique (%d)" % names.size())
+	_expect(HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_load_error().is_empty() and HeroDesignDataRegistry.get_all_hero_ids().size() == 179,
+		"1. design data loads with 179 heroes (%s)" % HeroDesignDataRegistry.get_load_error())
 	var errors: Array = []
 	for hero_id in all_ids:
 		if (HeroDefinitionRegistry.HERO_DATA[hero_id] as Dictionary).has("runtime_factory_error"):
@@ -133,8 +133,8 @@ func _check_placement_world(label: String, now: Dictionary, main: Node) -> void:
 	for hero_id in hero_city:
 		if str(where.get(hero_id, "")) != str(hero_city[hero_id]) or str((states.get(hero_id, {}) as Dictionary).get("current_city_id", "")) != str(hero_city[hero_id]):
 			wrong.append(hero_id)
-	_expect(bool(placement.ok) and hero_city.size() == 163 and where.size() == 163 and dup.is_empty() and wrong.is_empty(),
-		"%s: 163 heroes stationed once, each in its placement city with a runtime state there (dup %s, wrong %s)" % [label, str(dup), str(wrong.slice(0, 8))])
+	_expect(bool(placement.ok) and hero_city.size() == 173 and where.size() == 173 and dup.is_empty() and wrong.is_empty(),
+		"%s: 173 heroes (queue 55: 163 + 10) stationed once, each in its placement city with a runtime state there (dup %s, wrong %s)" % [label, str(dup), str(wrong.slice(0, 8))])
 	_expect((now.unclaimed_with_heroes as Dictionary).is_empty(), "%s: no hero in an unclaimed city" % label)
 
 

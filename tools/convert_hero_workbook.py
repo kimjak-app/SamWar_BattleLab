@@ -337,7 +337,7 @@ def placement_city_by_hero() -> dict[str, str]:
     return {row["hero_id"]: city_ids[row["city_name"]] for row in csv.DictReader(PLACEMENT_HERO_IDS.open(encoding="utf-8"))}
 
 
-def roster_records(roster_path: Path, hero_ids: list[str], portrait_paths: dict[str, str]) -> tuple[dict[str, list], list[str]]:
+def roster_records(roster_path: Path, hero_ids: list[str], portrait_paths: dict[str, str], unplaced: frozenset[str] = frozenset()) -> tuple[dict[str, list], list[str]]:
     roster = {hero["hero_id"]: hero for hero in json.loads(roster_path.read_text(encoding="utf-8"))["heroes"]}
     errors: list[str] = []
     records: dict[str, list] = {"base": [], "profile": [], "loyalty": [], "skill": [], "identity": []}
@@ -385,16 +385,23 @@ def roster_records(roster_path: Path, hero_ids: list[str], portrait_paths: dict[
         # worldmap_main (_get_known_non_player_faction_ids, the chancellor fallback) skip these heroes.
         identity.update({field: "" for field in NEW_HERO_FACTION_FIELDS})
         placement_city = placement_cities.get(hero_id, "")
-        require(bool(placement_city), f"{hero_id}: no placement-A city", errors)
+        if hero_id in unplaced:
+            # Queue 55: registered without a garrison (the ids csv says placement = none). The city fields and the
+            # placement id stay empty, so RegisteredHeroCitySeeder skips the hero; a city is never picked for it here.
+            require(not placement_city, f"{hero_id}: marked placement none but the placement tables station it in {placement_city}", errors)
+        else:
+            require(bool(placement_city), f"{hero_id}: no placement-A city", errors)
         identity.update({field: placement_city for field in NEW_HERO_CITY_FIELDS})
-        identity["placement_id"] = PLACEMENT_ID
+        identity["placement_id"] = PLACEMENT_ID if placement_city else ""
         identity.update({
             "unique_skill_id": skill_id, "skill_id": skill_id, "skill_name": hero["skill_name"], "skill_desc": hero["skill_desc"],
             "skill_effect_type": hero["skill_effect_type"], "skill_power": hero["skill_power"], "skill_value": hero["skill_power"],
             "portrait_path": portrait_paths.get(hero_id, ""), "portrait_image": "", "battlefield_portrait_image": "",
             "hanja": hero.get("hanja", ""), "roster_faction": hero.get("faction", ""), "description": hero.get("bio", ""),
             # 김작 11-28 15:06 "Ok": the 118 roster stats are approved; the draft (조운) stays unapproved.
-            "review_status": hero["review_status"], "stats_approved": "초안" not in str(hero["review_status"]),
+            # Queue 55: a roster record may say stats_approved itself (the 16 lords: false until 김작's F6 check).
+            "review_status": hero["review_status"],
+            "stats_approved": hero["stats_approved"] if isinstance(hero.get("stats_approved"), bool) else "초안" not in str(hero["review_status"]),
         })
         records["identity"].append(identity)
     return records, errors
@@ -443,8 +450,8 @@ def _append_registry(text: str, records: list[dict]) -> str:
     return text.replace(REGISTRY_CLOSE, lines + REGISTRY_CLOSE)
 
 
-def append_roster(roster_path: Path, hero_ids: list[str], output_dir: Path, registry_path: Path, portrait_paths: dict[str, str]) -> list[str]:
-    records, errors = roster_records(roster_path, hero_ids, portrait_paths)
+def append_roster(roster_path: Path, hero_ids: list[str], output_dir: Path, registry_path: Path, portrait_paths: dict[str, str], unplaced: frozenset[str] = frozenset()) -> list[str]:
+    records, errors = roster_records(roster_path, hero_ids, portrait_paths, unplaced)
     targets = {
         "hero_base_stats.json": ("heroes", lambda t: _append_indented_base_stats(t, records["base"])),
         "hero_battle_profiles.json": ("profiles", lambda t: _append_minified(t, records["profile"], "hero_battle_profiles.json")),
@@ -475,19 +482,21 @@ def append_roster(roster_path: Path, hero_ids: list[str], output_dir: Path, regi
 def main_roster(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="convert_hero_workbook.py --roster-json")
     parser.add_argument("--roster-json", type=Path, required=True, help="roster JSON (schema eastwar_hero_workbook_v1)")
-    parser.add_argument("--ids-csv", type=Path, required=True, help="csv with a hero_id column: the heroes to add, in order")
+    parser.add_argument("--ids-csv", type=Path, required=True, help="csv with a hero_id column: the heroes to add, in order (optional column placement: none = registered without a garrison)")
     parser.add_argument("--portrait-map", type=Path, help="csv with hero_id and output_path (portraits made by make_hero_portraits.py)")
     parser.add_argument("--output-dir", type=Path, default=Path("data/heroes/generated"))
     parser.add_argument("--registry", type=Path, default=REGISTRY_PATH)
     args = parser.parse_args(argv)
     import csv
     with args.ids_csv.open(encoding="utf-8", newline="") as handle:
-        hero_ids = [row["hero_id"] for row in csv.DictReader(handle)]
+        id_rows = list(csv.DictReader(handle))
+    hero_ids = [row["hero_id"] for row in id_rows]
+    unplaced = frozenset(row["hero_id"] for row in id_rows if str(row.get("placement", "")).strip() == "none")
     portrait_paths: dict[str, str] = {}
     if args.portrait_map and args.portrait_map.is_file():
         with args.portrait_map.open(encoding="utf-8", newline="") as handle:
             portrait_paths = {row["hero_id"]: "res://" + row["output_path"] for row in csv.DictReader(handle)}
-    errors = append_roster(args.roster_json, hero_ids, args.output_dir, args.registry, portrait_paths)
+    errors = append_roster(args.roster_json, hero_ids, args.output_dir, args.registry, portrait_paths, unplaced)
     if errors:
         print("VALIDATION FAILED", file=sys.stderr)
         for error in errors:

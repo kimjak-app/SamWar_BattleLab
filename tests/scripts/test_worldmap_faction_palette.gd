@@ -41,7 +41,7 @@ func _run() -> void:
 		factions[str(city.faction_id)] = true
 	# 1
 	var missing: Array = factions.keys().filter(func(f): return not palette.has(f))
-	_expect(factions.size() == 34 and missing.is_empty(), "1. the %d factions of placement A all have a palette colour (missing %s)" % [factions.size(), str(missing)])
+	_expect(factions.size() == 35 and missing.is_empty(), "1. the %d factions of placement A all have a palette colour (missing %s)" % [factions.size(), str(missing)])
 	# 2
 	var grey: Array = palette.keys().filter(func(f): return Color(str(palette[f])).s < 0.35)
 	_expect(grey.is_empty(), "2. no faction colour is grey or near grey (saturation < 0.35: %s)" % str(grey))

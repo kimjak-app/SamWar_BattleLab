@@ -15,7 +15,7 @@ const SAVES := ["user://worldmap_left_panel_state.json", "user://worldmap_manual
 const SETTINGS_3D := "user://worldmap_capture_3d.cfg"
 const RESOLUTIONS := [Vector2i(1920, 1080), Vector2i(1600, 900), Vector2i(1280, 720)]
 const OWN_CITY := "hanseong"
-const OWN_CITY_WITH_GOVERNOR := "gaeseong"
+const OWN_CITY_WITH_GOVERNOR := "hanseong"   # queue 55: 개성 is 고려's; 한성 (이순신) is the player city with a governor
 const ENEMY_CITY := "pyeongyang"
 const EMPTY_CITY := "sangju"
 ## id, file label, what the state is

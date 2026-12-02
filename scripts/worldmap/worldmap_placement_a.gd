@@ -21,6 +21,8 @@ extends RefCounted
 ##   governor it has in main. capital is a string in the JSON: only "true" is true.
 ## - A hero listed in two cities, an unknown hero / city, or a governor not in its garrison is a data error: nothing
 ##   is applied and the errors are printed as [PLACEMENT_A_ERROR] (no city is picked for the hero).
+## - Queue 55: the garrison cap is data (runtime file garrison_cap {default, exceptions {city_id: cap}}; 5, and 6 for
+##   전주 / 철원 / 개성 / 한성 only - 김작 12-01 12:54). A city over its cap is the same kind of data error.
 
 const PLACEMENT_ID := "placement_A_revised_20261128"
 const RUNTIME_PATH := "res://data/worldmap/placement_a_runtime.json"
@@ -34,13 +36,17 @@ const GOVERNOR_UNDECIDED_PREFIX := "미정"
 static var runtime_path_override := ""
 
 
-## {ok, errors: [String], cities: {city_id: {...}}, city_order: [city_id], faction_ids: [sorted], hero_city}
+## {ok, errors: [String], cities: {city_id: {...}}, city_order: [city_id], faction_ids: [sorted], hero_city, garrison_cap}
 static func load_placement(hero_data: Dictionary, city_data: Dictionary) -> Dictionary:
 	var errors: Array[String] = []
 	var path := runtime_path_override if not runtime_path_override.is_empty() else RUNTIME_PATH
 	var source: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 	if not source is Dictionary or str((source as Dictionary).get("placement_id", "")) != PLACEMENT_ID:
-		return {"ok": false, "errors": ["runtime placement file missing or unreadable: %s" % path], "cities": {}, "city_order": [], "faction_ids": [], "hero_city": {}}
+		return {"ok": false, "errors": ["runtime placement file missing or unreadable: %s" % path], "cities": {}, "city_order": [], "faction_ids": [], "hero_city": {}, "garrison_cap": {}}
+	var garrison_cap: Dictionary = (source as Dictionary).get("garrison_cap", {}) if (source as Dictionary).get("garrison_cap", {}) is Dictionary else {}
+	var cap_exceptions: Dictionary = garrison_cap.get("exceptions", {}) if garrison_cap.get("exceptions", {}) is Dictionary else {}
+	if int(garrison_cap.get("default", 0)) <= 0:
+		errors.append("garrison_cap missing in the runtime placement file")
 	var cities := {}
 	var city_order: Array[String] = []
 	var hero_city := {}
@@ -65,6 +71,9 @@ static func load_placement(hero_data: Dictionary, city_data: Dictionary) -> Dict
 				continue
 			hero_city[hero_id] = city_id
 			stationed.append(hero_id)
+		var city_cap := int(cap_exceptions.get(city_id, garrison_cap.get("default", 0)))
+		if stationed.size() > city_cap:
+			errors.append("%s: %d stationed, the cap is %d" % [city_id, stationed.size(), city_cap])
 		var governor_source := str(entry.get("governor_source", ""))
 		var governor_id := str(entry.get("governor_id", ""))
 		if not governor_source.begins_with(GOVERNOR_UNDECIDED_PREFIX) and not stationed.has(governor_id):
@@ -93,7 +102,8 @@ static func load_placement(hero_data: Dictionary, city_data: Dictionary) -> Dict
 		city_order.append(city_id)
 	var faction_ids: Array = factions.keys()
 	faction_ids.sort()
-	return {"ok": errors.is_empty(), "errors": errors, "cities": cities, "city_order": city_order, "faction_ids": faction_ids, "hero_city": hero_city}
+	return {"ok": errors.is_empty(), "errors": errors, "cities": cities, "city_order": city_order, "faction_ids": faction_ids, "hero_city": hero_city,
+		"garrison_cap": {"default": int(garrison_cap.get("default", 0)), "exceptions": cap_exceptions.duplicate()}}
 
 
 ## New game: owner / governor / garrison of the 39 cities, the 44 legacy heroes' runtime states, the world marker.
@@ -111,7 +121,7 @@ static func apply_new_game(main: Node) -> bool:
 		return false
 	var city_states: Dictionary = main.get("_city_runtime_states")
 	var hero_states: Dictionary = main.get("_hero_runtime_states")
-	# No hero keeps an old garrison: every one of the 163 is placed by this data (44 here, 119 by the seeder).
+	# No hero keeps an old garrison: every stationed hero is placed by this data (the 44 legacy ones here, the others by the seeder).
 	for city_id in city_states.keys():
 		var old_city: Dictionary = city_states[city_id]
 		old_city["stationed_hero_ids"] = []

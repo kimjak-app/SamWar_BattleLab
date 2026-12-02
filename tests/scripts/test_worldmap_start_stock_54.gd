@@ -31,7 +31,7 @@ const WANT := {
 	"jeonju": [40, 20, 20],
 	"ansiseong": [0, 0, 0],   # unclaimed
 }
-const HANSEONG_HEROES := ["yi_sun_sin", "jeong_do_jeon", "kwon_yul", "gwak_jae_u", "kim_deok_ryeong"]
+const HANSEONG_HEROES := ["yi_sun_sin", "jeong_do_jeon", "kwon_yul", "gwak_jae_u", "kim_deok_ryeong", "go_gyeong_myeong"]   # queue 55: 고경명 moved in from 개성
 
 var _checks := 0
 var _failures: Array[String] = []
@@ -152,7 +152,7 @@ func _check_hanseong() -> void:
 	var want: Array = HANSEONG_HEROES.duplicate()
 	heroes.sort()
 	want.sort()
-	_expect(heroes == want, "3. 한성 garrison is the same five heroes %s" % str(heroes))
+	_expect(heroes == want, "3. 한성 garrison is the five heroes as before + 고경명 (queue 55) %s" % str(heroes))
 	var seen := {}
 	var dup: Array = []
 	for city_id in _main.get("CITY_HUD_DATA"):
@@ -160,7 +160,7 @@ func _check_hanseong() -> void:
 			if seen.has(hero_id):
 				dup.append(hero_id)
 			seen[hero_id] = city_id
-	_expect(seen.size() == 163 and dup.is_empty(), "3. 163 stationed heroes, duplicates %s (%d)" % [str(dup), seen.size()])
+	_expect(seen.size() == 173 and dup.is_empty(), "3. 173 stationed heroes (queue 55: 163 + 10), duplicates %s (%d)" % [str(dup), seen.size()])
 
 
 # ---------------------------------------------------------------- 4

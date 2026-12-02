@@ -153,7 +153,8 @@
    "uesugi": "#36D936",
    "wuyue": "#D47F31",
    "yuan_shao": "#4A2ED9",
-   "zhang_jiao": "#A9E334"
+   "zhang_jiao": "#A9E334",
+   "goryeo": "#CF42C3"
   },
   "_palette_note": "v2.2: 세력 색(지도 팔레트). palette_source = \"map\"이면 이 표가 rule data의 faction color보다 우선, \"rules\"면 rule data 색 사용. 게임에서 바꾸려면 이 표를 고치거나 런타임에 WorldMap3DRoot.set_faction_color(id, color). 위(업성) = v3 색 #62A6F2 유지(감독 확인: 바다로 안 읽힘). 낙양 = 초(항우) 독립 세력, 진한 녹색 #2E7D32(위 파랑·촉 노랑·오 진홍·몽골 청록과 구분).",
   "faction_palette_v3_original": {
@@ -211,6 +212,7 @@
    "gaya",
    "gokturk",
    "gongsun_zan",
+   "goryeo",
    "hojo",
    "hubaekje",
    "liu_biao",

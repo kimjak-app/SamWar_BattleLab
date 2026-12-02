@@ -11,6 +11,7 @@
 * Region folder: the existing china / korea / japan / mongol, chosen from the roster's faction for the steppe /
   Tibet / Manchu groups and from its region otherwise (REGION_FOLDERS below).
 * Writes data/heroes/source/portrait_map_119_20261128.csv (name, hero_id, source file, Drive ID, output, source size).
+  (--result names another file: queue 55 wrote portrait_map_lords_16_20261201.csv with --roster roster_lords_16_20261201.json.)
 The 2K originals are never copied into the repository (public repository).
 """
 

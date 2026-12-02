@@ -1,6 +1,7 @@
 extends SceneTree
 
 # Queue 46 [PLACEMENT_A]: 배치 A 수정안 (39 cities, 34 factions, 163 heroes) + gameplay links on the 0.7 roads.
+# Queue 55: 고려 at 개성 and 10 more stationed heroes -> 35 factions, 173 heroes (the 9 cities are checked in test_hero_lords_55.gd).
 # Real WorldMap.tscn, new game as 조선 ("player").
 #  1. new game: owner / governor / garrison of the 39 cities equal the JSON; 163 stationed, no duplicate; the 26
 #     unclaimed cities hold no hero; 34 factions each own >= 1 city; legacy city values unchanged, new city values from
@@ -121,8 +122,8 @@ func _run() -> void:
 		await process_frame
 	_main = current_scene
 	_placement = Placement.load_placement(HeroDefinitionRegistry.HERO_DATA, _main.get("CITY_HUD_DATA"))
-	_expect(bool(_placement.ok) and _placement.city_order.size() == 39 and _placement.faction_ids.size() == 34 and _placement.hero_city.size() == 163,
-		"placement data: 39 cities, 34 factions, 163 heroes, no error %s" % str(_placement.errors))
+	_expect(bool(_placement.ok) and _placement.city_order.size() == 39 and _placement.faction_ids.size() == 35 and _placement.hero_city.size() == 173,
+		"placement data: 39 cities, 35 factions, 173 heroes, no error %s" % str(_placement.errors))
 	_check_world("1. new game")
 	_check_city_values()
 	var snapshot := _snapshot()
@@ -185,12 +186,12 @@ func _check_world(label: String) -> void:
 		elif not owner.is_empty() or not (entry.get("stationed_hero_ids", []) as Array).is_empty():
 			bad.append("unclaimed %s owner %s heroes %s" % [city_id, owner, str(entry.get("stationed_hero_ids"))])
 	_expect(bad.is_empty(), "%s: 39 cities as the JSON, 26 unclaimed empty, markers = runtime owner %s" % [label, str(bad.slice(0, 6))])
-	_expect(seen.size() == 163 and dup.is_empty(), "%s: 163 stationed, duplicates %s" % [label, str(dup)])
+	_expect(seen.size() == 173 and dup.is_empty(), "%s: 173 stationed, duplicates %s" % [label, str(dup)])
 	var missing: Array = []
 	for faction_id in _placement.faction_ids:
 		if int(faction_cities.get(faction_id, 0)) < 1:
 			missing.append(faction_id)
-	_expect(missing.is_empty() and faction_cities.size() == 34, "%s: 34 factions each own >= 1 city %s" % [label, str(missing)])
+	_expect(missing.is_empty() and faction_cities.size() == 35, "%s: 35 factions each own >= 1 city %s" % [label, str(missing)])
 	var hero_states: Dictionary = _main.get("_hero_runtime_states")
 	var wrong: Array = []
 	for hero_id in _placement.hero_city:
@@ -251,14 +252,15 @@ func _check_save_load(snapshot: String) -> void:
 	_check_world("2. A manual / system-menu load")
 	# 47-4 (same round trip as the moved hero below): one turn on the loaded A save changes the stock, and a stock no
 	# turn touches (an AI new city) is changed by hand as well; after save + load the saved stock must stay.
+	# Queue 55: 개성 is 고려's now (조선 = 한성 only), so the player city whose stock the turn changes is 한성.
+	var hanseong_start: Dictionary = _stock_table().hanseong
 	_end_turn()
 	var stock_cities: Dictionary = _main.get("_city_runtime_states")
 	((stock_cities["jeonju"] as Dictionary)["resource_stock"] as Dictionary)["gold"] = 7
 	((stock_cities["jeonju"] as Dictionary)["resource_stock"] as Dictionary)["rice"] = 3
 	var stock_before := _stock_table()
-	var gaeseong_start: Array = CITY_VALUES_104["gaeseong"]
-	_expect(int(stock_before.gaeseong.gold) != int(gaeseong_start[0]) or int(stock_before.gaeseong.seafood) != int(gaeseong_start[4]),
-		"47-4. one turn on the loaded A save changed 개성's stock (player city: gold %d, seafood %d)" % [int(stock_before.gaeseong.gold), int(stock_before.gaeseong.seafood)])
+	_expect(stock_before.hanseong != hanseong_start,
+		"47-4. one turn on the loaded A save changed 한성's stock (player city: gold %d -> %d, rice %d -> %d)" % [int(hanseong_start.gold), int(stock_before.hanseong.gold), int(hanseong_start.rice), int(stock_before.hanseong.rice)])
 	# A hero moved to another city, saved and loaded again, is not brought back to his placement-A city.
 	var from_city := str(_placement.hero_city[MOVED_HERO])
 	var to_city := ""
@@ -555,7 +557,7 @@ func _check_new_factions(errors_before_turns: int) -> void:
 		if bool(_placement.cities[city_id].capital):
 			capitals[_placement.cities[city_id].faction_id] = true
 	var without_capital: Array = _placement.faction_ids.filter(func(f): return not capitals.has(f))
-	_expect(new_factions.size() == 21 and without_capital.size() == 30, "7. 21 new factions, 30 factions without a capital (%d, %d)" % [new_factions.size(), without_capital.size()])
+	_expect(new_factions.size() == 22 and without_capital.size() == 31, "7. 22 new factions, 31 factions without a capital (%d, %d)" % [new_factions.size(), without_capital.size()])
 	var ai_ids: Array = _main.call("_get_enemy_faction_ids_for_turn_mvp")
 	var not_in_ai: Array = new_factions.filter(func(f): return not ai_ids.has(f) and not (_main.call("_get_enemy_owned_city_ids_for_faction", f) as Array).is_empty())
 	_expect(not_in_ai.is_empty(), "7. every new faction that holds a city takes its AI turn %s" % str(not_in_ai))

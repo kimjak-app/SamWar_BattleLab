@@ -13,16 +13,17 @@ from pathlib import Path
 # Queue 45: 163 = the 44 registered heroes + the 119 roster heroes (Drive 68 / 74). This validator still expected the
 # 39-hero values from before the five Imjin War heroes (it failed on main 6b6bc2f); the totals below are the 44's
 # (14/12/11/4/3 units, momentum 1/9/23/11) plus the 119's (58/37/18/0/6 units, momentum 1/32/79/7).
-EXPECTED_HERO_COUNT = 163
+# Queue 55: + the 16 lords (5 infantry, 7 cavalry, 4 archers; momentum 2: 1, 3: 10, 4: 5) = 179.
+EXPECTED_HERO_COUNT = 179
 EXPECTED_UNIT_TYPE_COUNT = 5
 EXPECTED_UNIT_DISTRIBUTION = {
-    "infantry": 72,
-    "cavalry": 49,
-    "archer": 29,
+    "infantry": 77,
+    "cavalry": 56,
+    "archer": 33,
     "gunner": 4,
     "mounted_archer": 9,
 }
-EXPECTED_MOMENTUM_DISTRIBUTION = {1: 2, 2: 41, 3: 102, 4: 18}
+EXPECTED_MOMENTUM_DISTRIBUTION = {1: 2, 2: 42, 3: 112, 4: 23}
 HERO_ENTRY_RE = re.compile(r'^\s*"([a-z0-9_]+)"\s*:\s*\{', re.MULTILINE)
 
 

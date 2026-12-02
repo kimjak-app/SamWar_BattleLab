@@ -164,6 +164,22 @@
     {"hero_id":"trisong_detsen","initial_loyalty":100},
     {"hero_id":"lun_qinling","initial_loyalty":96},
     {"hero_id":"princess_wencheng","initial_loyalty":90},
-    {"hero_id":"langdarma","initial_loyalty":80}
+    {"hero_id":"langdarma","initial_loyalty":80},
+    {"hero_id":"sun_jian","initial_loyalty":100},
+    {"hero_id":"sun_quan","initial_loyalty":100},
+    {"hero_id":"yuan_shao","initial_loyalty":100},
+    {"hero_id":"dong_zhuo","initial_loyalty":100},
+    {"hero_id":"zhang_jiao","initial_loyalty":100},
+    {"hero_id":"sima_yi","initial_loyalty":90},
+    {"hero_id":"ma_teng","initial_loyalty":100},
+    {"hero_id":"ma_chao","initial_loyalty":95},
+    {"hero_id":"liu_bang","initial_loyalty":100},
+    {"hero_id":"han_xin","initial_loyalty":92},
+    {"hero_id":"zhang_liang","initial_loyalty":98},
+    {"hero_id":"xiao_he","initial_loyalty":100},
+    {"hero_id":"gyeon_hwon","initial_loyalty":100},
+    {"hero_id":"gung_ye","initial_loyalty":100},
+    {"hero_id":"wang_geon","initial_loyalty":100},
+    {"hero_id":"seo_hui","initial_loyalty":99}
   ]
 }

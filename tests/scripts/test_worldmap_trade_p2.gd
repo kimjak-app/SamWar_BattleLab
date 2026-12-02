@@ -261,10 +261,14 @@ func _check_duplicates_and_load() -> void:
 # ---------------------------------------------------------------- 5
 func _check_ownership() -> void:
 	# Source city lost: refund to the player's capital (another own city), the occupier gets nothing.
-	# Queue 46: under 배치 A the player already owns 개성, the first own city after 한성 (capital first, then by id).
+	# Queue 55: 조선 starts with 한성 only (개성 is 고려's), so this case first gives the player a second city (개성)
+	# and hands it back to its owner at the end of the case.
 	_reset()
 	var refund_city := "gaeseong"
-	_expect(bool(_main.call("_is_city_owned_by_player_mvp", refund_city)), "5. 개성 is the player's second city")
+	var refund_city_owner := str((_main.call("_get_city_hud_entry", refund_city) as Dictionary).get("owner", ""))
+	_expect(refund_city_owner == "goryeo" and not bool(_main.call("_is_city_owned_by_player_mvp", refund_city)), "5. 개성 starts as 고려's, not the player's (owner '%s')" % refund_city_owner)
+	_set_owner(refund_city, _player)
+	_expect(bool(_main.call("_is_city_owned_by_player_mvp", refund_city)), "5. 개성 is the player's second city (given for this case)")
 	var result := _submit({"salt": {"action": "import", "amount": 4}})
 	var pay: Dictionary = result.get("reserved", {})
 	_set_owner(OWN_CITY, "goguryeo")
@@ -277,6 +281,7 @@ func _check_ownership() -> void:
 	_expect(_stock(OWN_CITY) == occupied_before and _stock(_partner) == partner_before, "5. occupier and partner get nothing")
 	_expect(_diff(capital_before, _stock(refund_city)) == _only_nonzero(pay), "5. the whole reservation goes to the player's capital once")
 	_set_owner(OWN_CITY, _player)
+	_set_owner(refund_city, refund_city_owner)
 	# Partner taken by a third faction / becomes unclaimed.
 	for new_owner in ["wei", ""]:
 		_reset()
