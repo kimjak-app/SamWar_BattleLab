@@ -1003,6 +1003,14 @@ EXPECTED_START_STOCK54_MAIN_DELTA: list[str] = ['-			city_state["resource_stock"
  '+			city_state["resource_stock"] = _ensure_city_resource_service().close_saved_start_stock(resource_stock)']
 
 
+# Queue 56 (FACTION_NAMES): one line - the world map's faction label reads the one name table (WorldMapFactionNames,
+# faction_names of the runtime placement file) instead of the 13-entry FACTION_LABELS (kept: it orders the AI turn).
+FACTION_NAMES56_CHECKPOINT = "57938dc4c36f618c152953d5bec7270551e7ce5b"
+EXPECTED_FACTION_NAMES56_MAIN_DELTA: list[str] = ['-	return UIFormatterHelpers.format_faction_label(owner_faction_id, FACTION_LABELS)',
+ '+	return WorldMapFactionNames.label(owner_faction_id)  # Queue 56: the one name table (runtime placement file), never '
+ 'the id.']
+
+
 def assert_main_is_approved_p1_state(root, current_main: str, warning_cleanup_main: str, main_path: str) -> None:
     p1_main = git_show_text(root, P1_MAIN_CHECKPOINT, main_path)
     assert line_delta(warning_cleanup_main, p1_main) == EXPECTED_P1_MAIN_DELTA, (
@@ -1037,8 +1045,14 @@ def assert_main_is_approved_p1_state(root, current_main: str, warning_cleanup_ma
             "START-STOCK-54 worldmap_main.gd delta no longer matches the approved exact delta"
         )
         approved_main = start_stock54_main
+    if FACTION_NAMES56_CHECKPOINT:
+        faction_names56_main = git_show_text(root, FACTION_NAMES56_CHECKPOINT, main_path)
+        assert line_delta(approved_main, faction_names56_main) == EXPECTED_FACTION_NAMES56_MAIN_DELTA, (
+            "FACTION-NAMES-56 worldmap_main.gd delta no longer matches the approved exact delta"
+        )
+        approved_main = faction_names56_main
     assert current_main == approved_main, (
-        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54 checkpoint; review a new exact delta "
+        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56 checkpoint; review a new exact delta "
         "instead of relaxing the guard"
     )
 
