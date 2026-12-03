@@ -1253,6 +1253,13 @@
       "region": "한반도",
       "stats": {"leadership": 82, "martial": 48, "intelligence": 97, "politics": 96},
       "battle_multipliers": {"land": 0.85, "naval": 0.8}
+    },
+    {
+      "hero_id": "date_masamune",
+      "display_name": "다테 마사무네",
+      "region": "일본",
+      "stats": {"leadership": 90, "martial": 86, "intelligence": 88, "politics": 84},
+      "battle_multipliers": {"land": 1.2, "naval": 0.8}
     }
   ]
 }

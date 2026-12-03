@@ -3,13 +3,13 @@ extends SceneTree
 # Queue 55 [HERO_LORDS_55]: 15 new lords + 서희 registered, portraits linked, 고려 at 개성, 조선 = 한성 only.
 # Real WorldMap.tscn, new game as 조선 ("player") - the F6 path. The numbers below are typed from Drive 220 (= 212
 # sections 3-4), 마초 from Drive 222, 서희 from roster_245 - not read back from the source file the tool used.
-#  1. registry: 179 heroes (163 + 16); the 16 are in HeroDefinitionRegistry, base stats, battle profiles, unique
+#  1. registry: 180 heroes (163 + 16 + queue 57's 다테 마사무네); the 16 are in HeroDefinitionRegistry, base stats, battle profiles, unique
 #     skills and initial loyalty with the table's numbers; every one stats_approved == false; faction fields empty
 #  2. the 16 unique skills use effect types the first 163 skills already use, and the battle resolver maps them
 #  3. portraits: 16 files, 512x512 RGB, <= 1 MB; the hero panel's helper resolves exactly that file; no picture under
 #     assets/heroes/portraits is a 2K original (no side >= 1536)
 #  4. new game: the 9 cities of order section 3 (owner / governor / garrison / count); 조선 owns 한성 only, 고려 owns
-#     개성 only; 173 stationed, no duplicate; exactly 4 cities hold 6 heroes and they are the cap's exception list;
+#     개성 only; 174 stationed (queue 57: + 다테 마사무네), no duplicate; exactly 5 cities hold 6 heroes (queue 57: + 센다이) and they are the cap's exception list;
 #     마등 / 마초 / 유방 / 한신 / 장량 / 소하 are registered but in no city, with no runtime state, owned by nobody
 #  5. garrison cap: default 5, exceptions 전주 / 철원 / 개성 / 한성 = 6 (data); a 6th hero in another city is a data error
 #  6. faction colour: goryeo is in the palette (2D OWNER_COLORS too), not grey, listed as temporary
@@ -24,8 +24,9 @@ const OVER_CAP_RUNTIME := "user://placement_a_over_cap_for_test.json"
 const MAP_CONFIG := "res://worldmap3d/maps/eastasia/map_config.json"
 const MARKER_SCRIPT := "res://scripts/worldmap_city_marker.gd"
 const PORTRAIT_ROOT := "res://assets/heroes/portraits"
-const REGISTERED := 179
-const STATIONED := 173
+const REGISTERED := 180   # queue 57: + 다테 마사무네, appended after the 16
+const STATIONED := 174
+const AFTER_LORDS := 1   # heroes registered after the 16 (queue 57)
 
 ## hero_id -> [name, leadership, martial, intelligence, politics, unit, primary, secondary, land, naval, loyalty,
 ##             skill name, effect_type, target_mode, range, radius, power, momentum, duration, portrait region]
@@ -60,7 +61,7 @@ const CITIES := {
 	"puyang": ["zhang_jiao", "zhang_jiao", ["zhang_jiao", "bo_cai", "zhang_mancheng", "han_zhong_yt"]],
 	"xuchang": ["wei", "cao_ren", ["cao_ren", "xiahou_yuan", "dian_wei", "sima_yi"]],
 }
-const SIX_CITIES := ["cheorwon", "gaeseong", "hanseong", "jeonju"]
+const SIX_CITIES := ["cheorwon", "gaeseong", "hanseong", "jeonju", "sendai"]   # queue 57: + 센다이
 
 var _checks := 0
 var _failures: Array[String] = []
@@ -92,7 +93,7 @@ func _run() -> void:
 # ---------------------------------------------------------------- 1
 func _check_registry() -> void:
 	var all_ids: Array = HeroDefinitionRegistry.HERO_DATA.keys()
-	_expect(all_ids.size() == REGISTERED and all_ids.slice(REGISTERED - 16) == LORDS.keys(), "1. %d registered, the 16 appended last in the order's order (%d)" % [REGISTERED, all_ids.size()])
+	_expect(all_ids.size() == REGISTERED and all_ids.slice(REGISTERED - 16 - AFTER_LORDS, REGISTERED - AFTER_LORDS) == LORDS.keys(), "1. %d registered, the 16 appended in the order's order (%d)" % [REGISTERED, all_ids.size()])
 	_expect(HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_load_error().is_empty() and HeroDesignDataRegistry.get_all_hero_ids().size() == REGISTERED,
 		"1. design data loads with %d heroes (%s)" % [REGISTERED, HeroDesignDataRegistry.get_load_error()])
 	var names := {}
@@ -145,7 +146,7 @@ func _check_registry() -> void:
 func _check_effect_types() -> void:
 	var skills: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://data/heroes/generated/hero_unique_skills.json")) as Dictionary).skills
 	var old_types := {}
-	for i in REGISTERED - 16:
+	for i in REGISTERED - 16 - AFTER_LORDS:
 		old_types[str(skills[i].effect_type)] = true
 	var unknown: Array = []
 	for hero_id in LORDS:
@@ -212,7 +213,7 @@ func _check_world(label: String) -> void:
 		(by_owner[owner_id] as Array).append(city_id)
 	six.sort()
 	_expect(seen.size() == STATIONED and dup.is_empty(), "%s: %d stationed heroes, duplicates %s (%d)" % [label, STATIONED, str(dup), seen.size()])
-	_expect(six == SIX_CITIES.map(func(c): return "%s 6" % c), "%s: exactly 전주 / 철원 / 개성 / 한성 hold 6 heroes, no city more %s" % [label, str(six)])
+	_expect(six == SIX_CITIES.map(func(c): return "%s 6" % c), "%s: exactly 전주 / 철원 / 개성 / 한성 / 센다이 hold 6 heroes, no city more %s" % [label, str(six)])
 	_expect(by_owner.get("player", []) == ["hanseong"], "%s: 조선 (player) owns 한성 only %s" % [label, str(by_owner.get("player", []))])
 	_expect(by_owner.get("goryeo", []) == ["gaeseong"], "%s: 고려 (goryeo) owns 개성 only %s" % [label, str(by_owner.get("goryeo", []))])
 	var hero_states: Dictionary = _main.get("_hero_runtime_states")

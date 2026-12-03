@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GENERATED = ROOT / "data" / "heroes" / "generated"
-EXPECTED_COUNT = 179   # queue 45: 44 + the 119 roster heroes; queue 55: + the 16 lords
+EXPECTED_COUNT = 180   # queue 45: 44 + the 119 roster heroes; queue 55: + the 16 lords; queue 57: + 다테 마사무네
 NEW_HEROES = {
     "gwak_jae_u": ("goryeo_joseon", "hanseong", "res://assets/heroes/portraits/korea/korea_gwak_jae_u.png"),
     "go_gyeong_myeong": ("goryeo_joseon", "hanseong", "res://assets/heroes/portraits/korea/korea_go_gyeong_myeong.png"),

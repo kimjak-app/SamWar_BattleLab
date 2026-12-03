@@ -1,16 +1,17 @@
 {
   "schema": "eastwar_placement_A_revised_v1",
   "source": "Drive 67 (록비서, 김작 확정 11-28 08:52), section 3",
-  "note": "Reference data for queue 46 only. Queue 45 code does not read this file. Queue 55: 고려(개성 6명), 한성 6명(고경명), 군주 9명 배치, garrison_cap.",
+  "note": "Reference data for queue 46 only. Queue 45 code does not read this file. Queue 55: 고려(개성 6명), 한성 6명(고경명), 군주 9명 배치, garrison_cap. Queue 57: 다테 아이즈 → 센다이(6명, 다테 마사무네 태수), 아이즈는 배치에서 뺌(빈 성).",
   "garrison_cap": {
     "default": 5,
     "exceptions": {
       "전주": 6,
       "철원": 6,
       "개성": 6,
-      "한성": 6
+      "한성": 6,
+      "센다이": 6
     },
-    "decision": "67번 규칙 5명, 예외 4성만 6명 (김작 12-01 12:54, Drive 210 2절)"
+    "decision": "67번 규칙 5명, 예외 5성만 6명: 전주·철원·개성·한성(김작 12-01 12:54, Drive 210 2절), 센다이(김작 12-02, Drive 226)"
   },
   "cities": [
     {
@@ -993,13 +994,17 @@
     {
       "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
       "region": "일본",
-      "city": "아이즈",
+      "city": "센다이",
       "faction": "다테 (`date`)",
       "faction_id": "date",
       "home_city": "거점(신규 제안)",
       "capital": "false",
-      "governor": "오니니와 쓰나모토",
+      "governor": "다테 마사무네",
       "stationed": [
+        {
+          "name": "다테 마사무네",
+          "registered": true
+        },
         {
           "name": "오니니와 쓰나모토",
           "registered": false

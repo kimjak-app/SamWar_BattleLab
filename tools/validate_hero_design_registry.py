@@ -14,16 +14,17 @@ from pathlib import Path
 # 39-hero values from before the five Imjin War heroes (it failed on main 6b6bc2f); the totals below are the 44's
 # (14/12/11/4/3 units, momentum 1/9/23/11) plus the 119's (58/37/18/0/6 units, momentum 1/32/79/7).
 # Queue 55: + the 16 lords (5 infantry, 7 cavalry, 4 archers; momentum 2: 1, 3: 10, 4: 5) = 179.
-EXPECTED_HERO_COUNT = 179
+# Queue 57: + 다테 마사무네 (cavalry, momentum 3) = 180.
+EXPECTED_HERO_COUNT = 180
 EXPECTED_UNIT_TYPE_COUNT = 5
 EXPECTED_UNIT_DISTRIBUTION = {
     "infantry": 77,
-    "cavalry": 56,
+    "cavalry": 57,
     "archer": 33,
     "gunner": 4,
     "mounted_archer": 9,
 }
-EXPECTED_MOMENTUM_DISTRIBUTION = {1: 2, 2: 42, 3: 112, 4: 23}
+EXPECTED_MOMENTUM_DISTRIBUTION = {1: 2, 2: 42, 3: 113, 4: 23}
 HERO_ENTRY_RE = re.compile(r'^\s*"([a-z0-9_]+)"\s*:\s*\{', re.MULTILINE)
 
 

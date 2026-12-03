@@ -180,6 +180,7 @@
     {"hero_id":"gyeon_hwon","initial_loyalty":100},
     {"hero_id":"gung_ye","initial_loyalty":100},
     {"hero_id":"wang_geon","initial_loyalty":100},
-    {"hero_id":"seo_hui","initial_loyalty":99}
+    {"hero_id":"seo_hui","initial_loyalty":99},
+    {"hero_id":"date_masamune","initial_loyalty":100}
   ]
 }

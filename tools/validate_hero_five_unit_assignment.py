@@ -17,7 +17,8 @@ EXPECTED_DISTRIBUTION = {"infantry": 14, "cavalry": 12, "archer": 11, "gunner": 
 # archers. The 44 above stay locked on the first 44 profiles; the appended ones are checked on their own.
 REGISTERED_44 = 44
 # Queue 55: + the 16 lords (15 new + 서희): 5 infantry, 7 cavalry, 4 archers -> 63 / 44 / 22 / 0 / 6.
-EXPECTED_APPENDED_DISTRIBUTION = {"infantry": 63, "cavalry": 44, "archer": 22, "mounted_archer": 6}
+# Queue 57: + 다테 마사무네 (cavalry) -> 63 / 45 / 22 / 0 / 6.
+EXPECTED_APPENDED_DISTRIBUTION = {"infantry": 63, "cavalry": 45, "archer": 22, "mounted_archer": 6}
 EXPECTED_FINAL = {
     "kim_chun_chu": "infantry",
     "uija_wang": "infantry",
@@ -49,7 +50,7 @@ def main() -> None:
         actual = by_hero.get(hero_id)
         assert actual == expected_unit, f"{hero_id}: {actual} != {expected_unit}"
 
-    print(f"FIVE UNIT ASSIGNMENT PASS: {len(profiles)} profiles - first 44 14/12/11/4/3, appended {len(profiles) - REGISTERED_44} 63/44/22/0/6; final infantry corrections locked; support role-only")
+    print(f"FIVE UNIT ASSIGNMENT PASS: {len(profiles)} profiles - first 44 14/12/11/4/3, appended {len(profiles) - REGISTERED_44} 63/45/22/0/6; final infantry corrections locked; support role-only")
 
 
 if __name__ == "__main__":

@@ -39,7 +39,7 @@ const NEW_CITY_HORSES := {
 	"gungnaeseong": 1, "longxi": 1,   # 요새형 소성
 	"cheorwon": 2, "kofu": 2, "echigo": 2, "odawara": 2, "xiangyang": 2, "hetuala": 2, "orkhon": 2, "lhasa": 2,   # 요새형 중성
 	"xuchang": 1,   # 생산 도시형 소성
-	"jeonju": 1, "goryeong": 1, "aizu": 1, "jizhou": 1, "puyang": 1,   # 생산 도시형 중성
+	"jeonju": 1, "goryeong": 1, "sendai": 1, "jizhou": 1, "puyang": 1,   # 생산 도시형 중성
 	"gaeseong": 0, "sanggyeong_yongcheonbu": 0, "kaifeng": 0, "dadu": 0, "changan": 0,   # 상업 수도형
 	"jiangdong": 0, "pengcheng": 0, "yangzhou": 0,   # 강 무역형
 	"hiroshima": 0, "bungo": 0,   # 해안 무역형
@@ -48,7 +48,7 @@ const LEGACY_HORSES := {"pyeongyang": 3, "hanseong": 0, "sabi": 1, "gyeongju": 1
 const SIEGE_TECH := "mil_siege_unit"
 const SIEGE_CITY := "chengdu"
 ## The 8 factions blocked by siege research only (order 48 section 2: 촉, 도쿠가와, 다테, 발해, 동탁, 호조, 다케다, 토번), each one's fastest city.
-const SIEGE_BLOCKED_CITIES := ["chengdu", "edo", "aizu", "sanggyeong_yongcheonbu", "changan", "odawara", "kofu", "lhasa"]
+const SIEGE_BLOCKED_CITIES := ["chengdu", "edo", "sendai", "sanggyeong_yongcheonbu", "changan", "odawara", "kofu", "lhasa"]
 
 var _checks := 0
 var _failures: Array[String] = []

@@ -2,6 +2,7 @@ extends SceneTree
 
 # Queue 46 [PLACEMENT_A]: 배치 A 수정안 (39 cities, 34 factions, 163 heroes) + gameplay links on the 0.7 roads.
 # Queue 55: 고려 at 개성 and 10 more stationed heroes -> 35 factions, 173 heroes (the 9 cities are checked in test_hero_lords_55.gd).
+# Queue 57: 다테 moves 아이즈 -> 센다이 with 다테 마사무네 -> 174 heroes; 아이즈 is an unclaimed city again (test_masamune_57.gd).
 # Real WorldMap.tscn, new game as 조선 ("player").
 #  1. new game: owner / governor / garrison of the 39 cities equal the JSON; 163 stationed, no duplicate; the 26
 #     unclaimed cities hold no hero; 34 factions each own >= 1 city; legacy city values unchanged, new city values from
@@ -67,7 +68,7 @@ const CITY_VALUES_104 := {
 	"echigo": [410, 260, 65, 130, 65, 40, 1, 2, 1, 2, 2, 2, 1, 2],   # 에치고 중성 요새형
 	"hiroshima": [430, 190, 38, 38, 114, 40, 1, 1, 3, 2, 2, 2, 1, 1],   # 히로시마 중성 해안 무역형
 	"bungo": [290, 140, 46, 0, 94, 40, 1, 0, 2, 2, 1, 1, 1, 0],   # 분고 후나이 소성 해안 무역형
-	"aizu": [320, 340, 170, 170, 0, 40, 2, 2, 0, 2, 2, 2, 2, 1],   # 아이즈 중성 생산 도시형
+	"sendai": [320, 340, 170, 170, 0, 40, 2, 2, 0, 2, 2, 2, 2, 1],   # 센다이 중성 생산 도시형 (queue 57: 아이즈의 값을 그대로 받음)
 	"odawara": [410, 260, 65, 130, 65, 40, 1, 2, 1, 2, 2, 2, 1, 2],   # 오다와라 중성 요새형
 	"xuchang": [210, 230, 153, 76, 1, 40, 2, 1, 0, 2, 1, 1, 1, 1],   # 허창 소성 생산 도시형
 	"longxi": [270, 180, 90, 90, 0, 40, 1, 1, 0, 2, 1, 1, 1, 2],   # 농서 소성 요새형
@@ -122,8 +123,8 @@ func _run() -> void:
 		await process_frame
 	_main = current_scene
 	_placement = Placement.load_placement(HeroDefinitionRegistry.HERO_DATA, _main.get("CITY_HUD_DATA"))
-	_expect(bool(_placement.ok) and _placement.city_order.size() == 39 and _placement.faction_ids.size() == 35 and _placement.hero_city.size() == 173,
-		"placement data: 39 cities, 35 factions, 173 heroes, no error %s" % str(_placement.errors))
+	_expect(bool(_placement.ok) and _placement.city_order.size() == 39 and _placement.faction_ids.size() == 35 and _placement.hero_city.size() == 174,
+		"placement data: 39 cities, 35 factions, 174 heroes, no error %s" % str(_placement.errors))
 	_check_world("1. new game")
 	_check_city_values()
 	var snapshot := _snapshot()
@@ -186,7 +187,7 @@ func _check_world(label: String) -> void:
 		elif not owner.is_empty() or not (entry.get("stationed_hero_ids", []) as Array).is_empty():
 			bad.append("unclaimed %s owner %s heroes %s" % [city_id, owner, str(entry.get("stationed_hero_ids"))])
 	_expect(bad.is_empty(), "%s: 39 cities as the JSON, 26 unclaimed empty, markers = runtime owner %s" % [label, str(bad.slice(0, 6))])
-	_expect(seen.size() == 173 and dup.is_empty(), "%s: 173 stationed, duplicates %s" % [label, str(dup)])
+	_expect(seen.size() == 174 and dup.is_empty(), "%s: 174 stationed, duplicates %s" % [label, str(dup)])
 	var missing: Array = []
 	for faction_id in _placement.faction_ids:
 		if int(faction_cities.get(faction_id, 0)) < 1:
@@ -416,7 +417,9 @@ func _check_first_sortie() -> void:
 		var stock: Dictionary = (_main.call("_get_city_hud_entry", city_id) as Dictionary).get("resource_stock", {})
 		stock_lines.append("  %s | %s | %d | %d | %d | %d" % [city_id, _placement.cities[city_id].faction_id, int(stock.get("gold", 0)), int(stock.get("rice", 0)), int(stock.get("barley", 0)), int(stock.get("seafood", 0))])
 	print("\n".join(stock_lines))
-	_expect(no_window.is_empty(), "4. every faction has at least one direction to a foreign city (attack window table) %s" % str(no_window))
+	# Queue 57: 다테 moved 아이즈 -> 센다이. 센다이's only road goes to 아이즈, now an unclaimed city (no attack target,
+	# queue 39), so 다테 is the one faction with no direction to a foreign city (Drive 231, a decision for 김작).
+	_expect(no_window == ["date"], "4. every faction but 다테 (센다이 - 아이즈 빈 성) has at least one direction to a foreign city (attack window table) %s" % str(no_window))
 	print("[PLACEMENT_A] 47-3 siege-research blocked directions (rule unchanged, %d): %s" % [siege_blocked.size(), "; ".join(siege_blocked)])
 	_expect(no_supply.is_empty(), "47-3. no first-turn direction fails because gold / food fields 0 troops %s" % str(no_supply))
 	_expect(_snapshot() == before, "4. the tables change nothing in the world (no departure, no payment)")
