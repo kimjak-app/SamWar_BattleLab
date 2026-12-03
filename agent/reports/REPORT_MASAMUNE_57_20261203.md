@@ -4,7 +4,7 @@
 - 가지: `feature/masamune-57-20261203` (시작 `main` `31473725f7b75393ba3b14e0bde1f957798e9480`)
 - 코드 커밋: `a74d23ff97afeec154e74749676de9b1f6dfe376` (tree `9782abeab8b80bcdfe58b6717fcab5df9dbcb44c`)
 - CI: C-track run 47096251918 — 첫 실행은 shard 0에서 `test_battle3d_facing_arrows` 한 개가 실패했다(1~5 shard 초록). 이 시험은 큐 56 보고서에 적은 기존 불안정 시험이다(main `25c3e55`에서도 5번 중 1번 실패, 이번 변경과 무관, 로컬 전체 347개는 통과). 재실행 권한이 없어서 이 보고서 커밋을 `[skip ci]` 없이 올려 다시 돌렸다. 두 번째 실행 결과는 아래 "CI 재실행" 줄에 적는다.
-- CI 재실행: __CI2__
+- CI 재실행: run 47101353029 (커밋 `d297870`, 코드는 `a74d23f`와 같고 이 보고서만 추가) — **6 shard 모두 초록.**
 - `worldmap_main.gd`는 고치지 않았다. p1 체크포인트는 그대로다(`tools/p1_exact_delta.py` 통과).
 - **김작·클코치가 정할 것 1건: 다테가 지도에서 고립된다(3절, Drive 231).**
 
