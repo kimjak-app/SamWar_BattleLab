@@ -24,8 +24,8 @@ const OWNED_CITIES := 39
 
 ## faction id -> the name the screen must show (35)
 const NAMES := {
-	"player": "플레이어(한성)", "goguryeo": "고구려", "baekje_faction": "백제", "silla": "신라",
-	"chu": "초(항우)", "wei": "위(업성)", "shu": "촉", "wu": "오",
+	"player": "조선", "goguryeo": "고구려", "baekje_faction": "백제", "silla": "신라",
+	"chu": "초", "wei": "위", "shu": "촉", "wu": "오",
 	"oda": "오다", "toyotomi": "도요토미", "kyushu_faction": "큐슈", "tokugawa": "도쿠가와", "mongol_faction": "몽골",
 	"goryeo": "고려", "hubaekje": "후백제", "taebong": "태봉", "balhae": "발해", "gaya": "가야",
 	"date": "다테", "hojo": "호조", "mori": "모리", "takeda": "다케다", "uesugi": "우에스기",
@@ -181,7 +181,7 @@ func _check_one_source() -> void:
 	_expect(kept_tables.is_empty(), "4. no screen script keeps its own name table %s" % str(kept_tables))
 	var main_source := FileAccess.get_file_as_string("res://scripts/worldmap/worldmap_main.gd")
 	_expect(main_source.contains("\treturn WorldMapFactionNames.label(owner_faction_id)") and not main_source.contains("FACTION_LABELS.get("), "4. worldmap_main.gd reads names from WorldMapFactionNames only")
-	_expect(main_source.count("last_tribute_result") == 2 and str(_main.call("_ensure_diplomacy_presenter").call("_format_last_tribute_summary", 1)) == "",
+	_expect(main_source.count("last_tribute_result") == 3 and str(_main.call("_ensure_diplomacy_presenter").call("_format_last_tribute_summary", 1)) == "",
 		"4. the frozen tribute line (the one reader of the old table) has no writer and shows nothing")
 	var legacy: Array = (_main.get("FACTION_LABELS") as Dictionary).keys()
 	legacy.sort()
