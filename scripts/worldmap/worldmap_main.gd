@@ -13974,7 +13974,7 @@ func _format_region_label(region_id: String) -> String:
 
 
 func _format_faction_label(owner_faction_id: String) -> String:
-	return UIFormatterHelpers.format_faction_label(owner_faction_id, FACTION_LABELS)
+	return WorldMapFactionNames.label(owner_faction_id)  # Queue 56: the one name table (runtime placement file), never the id.
 
 
 func _format_city_type(city_id: String) -> String:

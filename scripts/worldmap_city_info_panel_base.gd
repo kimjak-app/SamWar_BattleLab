@@ -17,22 +17,6 @@ const REGION_LABELS := {
 	"region.northern_steppe": "북방초원",
 }
 
-const FACTION_LABELS := {
-	"player": "PLAYER",
-	"goguryeo": "GOGURYEO",
-	"baekje_faction": "BAEKJE",
-	"silla": "SILLA",
-	"chu": "CHU",
-	"wei": "WEI",
-	"shu": "SHU",
-	"wu": "WU",
-	"oda": "ODA",
-	"toyotomi": "TOYOTOMI",
-	"kyushu_faction": "KYUSHU",
-	"tokugawa": "TOKUGAWA",
-	"mongol_faction": "MONGOL",
-}
-
 const CITY_TYPE_LABELS := {
 	"hanseong": "상업 수도",
 	"pyeongyang": "북방 요새",
@@ -381,9 +365,7 @@ func _format_region_label(region_id: String) -> String:
 
 
 func _format_faction_label(owner_faction_id: String) -> String:
-	if owner_faction_id.is_empty():
-		return WorldMapUnclaimedCityRules.OWNER_LABEL  # Queue 39: an owner-less city is an unclaimed city (빈 성).
-	return str(FACTION_LABELS.get(owner_faction_id, owner_faction_id))
+	return WorldMapFactionNames.label(owner_faction_id)  # Queue 39: "" = 빈 성. Queue 56: the one name table, never the id.
 
 
 func _format_city_type(city_id: String) -> String:

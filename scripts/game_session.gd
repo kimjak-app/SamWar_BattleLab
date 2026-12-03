@@ -12,14 +12,6 @@ const STARTS := {
 	"baekje_faction": {"city_id": "sabi", "label": "사비", "faction_label": "백제"},
 }
 
-## Canonical Korean display names for player-facing battle context.
-const BATTLE_FACTION_DISPLAY_NAMES := {
-	"player": "조선",
-	"goguryeo": "고구려",
-	"silla": "신라",
-	"baekje_faction": "백제",
-}
-
 var active_scenario_id := ""
 var player_faction_id := ""
 var player_start_city_id := ""
@@ -157,4 +149,5 @@ func _migrate_worldmap_save_before_load() -> bool:
 
 
 static func get_battle_faction_display_name(faction_id: String) -> String:
-	return str(BATTLE_FACTION_DISPLAY_NAMES.get(faction_id, faction_id))
+	# Queue 56: the battle title reads the one name table too ("" stays "" - a battle context without that side).
+	return WorldMapFactionNames.label(faction_id) if not faction_id.is_empty() else ""

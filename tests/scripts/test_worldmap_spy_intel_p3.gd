@@ -306,7 +306,7 @@ func _check_owner_at_observation() -> void:
 	entry = ((_main.get("_player_state") as Dictionary).get("city_intel", {}) as Dictionary).get(_target, {})
 	payload = entry.get("payload", {})
 	hint = _panel_hint(payload, entry.get("fields", []))
-	var observed_label := str(PanelBase.FACTION_LABELS.get(_owner, _owner))
+	var observed_label := WorldMapFactionNames.label(_owner)  # queue 56: the panel reads the one name table
 	_expect(str(payload.get("owner_faction_id", "")) == _owner and _roster_ids(payload) == ids, "15. after the owner change the record keeps owner %s and the roster (%s)" % [_owner, str(payload.get("owner_faction_id"))])
 	_expect(hint.contains("관측 당시 %s 소속" % observed_label), "15. the panel names the owner at observation (%s)" % hint.replace("\n", " | "))
 	for key in ["owner", "nation", "owner_faction_id", "faction"]:

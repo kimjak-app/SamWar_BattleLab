@@ -21,6 +21,8 @@ extends RefCounted
 ##   governor it has in main. capital is a string in the JSON: only "true" is true.
 ## - A hero listed in two cities, an unknown hero / city, or a governor not in its garrison is a data error: nothing
 ##   is applied and the errors are printed as [PLACEMENT_A_ERROR] (no city is picked for the hero).
+## - Queue 56: the file also carries faction_names {faction id: display name}, the one table every screen reads
+##   (WorldMapFactionNames). An owner without a name is the same kind of data error - no screen falls back to the id.
 ## - Queue 55: the garrison cap is data (runtime file garrison_cap {default, exceptions {city_id: cap}}; 5, and 6 for
 ##   전주 / 철원 / 개성 / 한성 only - 김작 12-01 12:54). A city over its cap is the same kind of data error.
 
@@ -47,6 +49,7 @@ static func load_placement(hero_data: Dictionary, city_data: Dictionary) -> Dict
 	var cap_exceptions: Dictionary = garrison_cap.get("exceptions", {}) if garrison_cap.get("exceptions", {}) is Dictionary else {}
 	if int(garrison_cap.get("default", 0)) <= 0:
 		errors.append("garrison_cap missing in the runtime placement file")
+	var faction_names := WorldMapFactionNames.read_names(source)  # Queue 56: every owner needs a display name.
 	var cities := {}
 	var city_order: Array[String] = []
 	var hero_city := {}
@@ -81,6 +84,8 @@ static func load_placement(hero_data: Dictionary, city_data: Dictionary) -> Dict
 		var faction_id := str(entry.get("faction_id", ""))
 		if faction_id.is_empty():
 			errors.append("no faction for %s" % city_id)
+		elif not faction_names.has(faction_id) and not factions.has(faction_id):
+			errors.append("no display name for faction %s (faction_names)" % faction_id)
 		factions[faction_id] = true
 		cities[city_id] = {
 			"city_id": city_id,
