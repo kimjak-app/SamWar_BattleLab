@@ -174,9 +174,9 @@
 | 65 | `agent/ORDER_OFFICER_PICKER_65_20261208.md` | **완료** — `main` `2584b37`(04:37 FF, CI 6/6). 공통 목록·파견 중 상태·tuning 파일 | 클코드 |
 | 66 | `agent/ORDER_RONIN_66_20261208.md` | **완료** — main 경유 `2a3d145`(05:48 FF, CI 6/6). 재야 51명(조소카베 2명은 토사 주둔 유지), 장사 12명 | 클코드 |
 | 67 | `agent/ORDER_CREST_A_67_20261208.md` | **완료** — `main` `59c6212`(05:48 FF, CI 6/6+WM3D). 문양 뼈대 + 4종(조선 실루엣 약함, 채비서 그림으로 교체 예정) | 클코드 |
-| 68 | `agent/ORDER_RECRUIT_68_20261208.md` | **준비됨** — 등용(지력+정치) | 클코드 |
-| 69 | `agent/ORDER_CONSCRIPT_69_20261208.md` | **준비됨** — 모병에 장수(지휘+무력) | 클코드 |
-| 70 | `agent/ORDER_SPY_70_20261208.md` | **준비됨** — 첩보 장수 파견(지력/무력, 30턴) | 클코드 |
+| 68 | `agent/ORDER_RECRUIT_68_20261208.md` | **완료** — main 경유 `5b11690`(06:24 FF; CI 빨강은 facing_arrows만, 위 69 초록) | 클코드 |
+| 69 | `agent/ORDER_CONSCRIPT_69_20261208.md` | **완료** — `main` `853900a`(06:24 FF, CI 6/6) | 클코드 |
+| 70 | `agent/ORDER_SPY_70_20261208.md` | **수정 필요** — CI 실패 DEBUG_CHEATS 4번(첩보 검증이 디버그 공개에서 달라짐). Drive 300. 수정은 줄 끝 가지에 | 클코드 |
 | 71 | `agent/ORDER_DIPLOMACY_71_20261208.md` | **준비됨** — 외교 사신(정치) | 클코드 |
 | 72 | `agent/ORDER_CHANCELLOR_72_20261208.md` | **준비됨** — 재상(지력, 분야 보너스, 상한 1.5) | 클코드 |
 
