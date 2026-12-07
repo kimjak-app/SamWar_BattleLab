@@ -187,7 +187,7 @@
 - 65~72의 숫자는 전부 `data/worldmap/officer_actions_tuning.json` 한 곳. 보고서에 '임시값' 표시.
 - 먼저 63 조사 보고서를 읽고, 이미 있는 기능은 고쳐 쓴다.
 - 64(PERF3)는 지도 쪽이라 막히면 건너뛰어도 된다.
-| 61b | `agent/ORDER_PORTRAIT_FIELDS_61B_20261208.md` | **준비됨** — 지금 하는 65 다음에 끼움. 옛 그림 읽는 9명 필드 고치기(289 ㉮) | 클코드 |
+| 61b | `agent/ORDER_PORTRAIT_FIELDS_61B_20261208.md` | **완료** — `main` `4a9365c`(05:17 FF, CI 6/6). 9명 초상 필드 공식 그림으로 | 클코드 |
 | 73 | `agent/ORDER_EMPTY_CITY_73_20261208.md` | **준비됨** — 72 다음. 빈 성 출전·의병 전투·점령, 남한 풀림 | 클코드 |
 | 74 | `agent/ORDER_AI_OFFICERS_74_20261208.md` | **준비됨** — 73 다음. AI 재상·등용·모병 장수 선택 | 클코드 |
 
