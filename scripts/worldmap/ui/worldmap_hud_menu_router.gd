@@ -5,7 +5,9 @@ extends Control
 ##   diplomacy / intel -> CityDetailPanel on its "외교·첩보" tab (diplomacy / spy sub-tab, the real action cards)
 ##   trade             -> CityDetailPanel "무역 · 타국무역" tab (+ the manual trade order window for an own city)
 ##   system            -> save / load (the existing one-slot save functions) + sound settings
-##   military          -> recruit for the selected own city (the existing recruitment request, 100 per press)
+##   military          -> recruit for the selected own city (the existing recruitment request, 100 per press).
+##                        Queue 65: the officer list (지휘+무력 높은 순) picks who is sent; that officer is then
+##                        dispatched (파견 중) for the turns in officer_actions_tuning.json
 ##   personnel / info  -> "준비 중" (no window exists yet)
 ## The same menu again closes it, another menu switches. A city click shows CityDetailPanel for that city (its storage).
 ## Every window here stops the mouse, so a click on it never reaches the 3D map (which only takes unhandled input).
@@ -33,6 +35,7 @@ const TRADE_SUB_WINDOWS := [
 const SCROLL_NAME := "HudScroll"
 const SUB_WINDOW_WIDTH := 600.0   # main's own width for both trade sub-windows, kept while the centre slot has room
 const RECRUIT_AMOUNT := 100
+const RECRUIT_COMMAND := "conscript"   # Queue 65: the officer command id of 모병 (sort = 지휘+무력)
 # Tab ids are worldmap_main's UNIFIED_PANEL_TAB_* / DIPLOMACY_SPY_TAB_* / CITY_DETAIL_TAB_* values.
 const PLACEHOLDER_TEXT := {&"personnel": "인사 — 준비 중입니다.", &"info": "정보 — 준비 중입니다."}
 
@@ -44,6 +47,7 @@ var _popup: PanelContainer = null
 var _popup_title: Label = null
 var _popup_body: Label = null
 var _popup_buttons: HBoxContainer = null
+var _officer_picker: WorldMapOfficerPicker = null   # Queue 65: shown in the military popup
 var _installed := false
 var _detail_shown := false   # CityDetailPanel was shown by this router (a menu or a city click) and not closed since
 var _detail_replaced := false   # CityDetailPanel is hidden only because a trade sub-window took its place
@@ -326,6 +330,9 @@ func _build_popup() -> void:
 	_popup_body.name = "Body"
 	_popup_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_popup_body)
+	_officer_picker = WorldMapOfficerPicker.new()
+	_officer_picker.visible = false
+	box.add_child(_officer_picker)
 	_popup_buttons = HBoxContainer.new()
 	_popup_buttons.name = "Buttons"
 	_popup_buttons.add_theme_constant_override("separation", 8)
@@ -363,8 +370,13 @@ func _refresh_popup() -> void:
 			var city_id := str(world_map.get("selected_city_id"))
 			var own := not city_id.is_empty() and bool(world_map.call("_is_city_owned_by_player_mvp", city_id))
 			var recruit := _popup_buttons.get_node_or_null("RecruitButton") as Button
+			var officers: Array[Dictionary] = []
+			if own:
+				officers = WorldMapOfficerDispatch.candidates(world_map, city_id, RECRUIT_COMMAND)
+			_officer_picker.visible = own
+			_officer_picker.show_rows(officers, RECRUIT_COMMAND)
 			if recruit != null:
-				recruit.disabled = not own
+				recruit.disabled = not own or officers.is_empty()
 			if not own:
 				_popup_body.text = "내 도시를 선택하면 모병할 수 있습니다."
 			else:
@@ -375,6 +387,8 @@ func _refresh_popup() -> void:
 				_popup_body.text = line + ("\n" + last_message if not last.is_empty() and not last_message.is_empty() else "")
 		_:
 			_popup_body.text = str(PLACEHOLDER_TEXT.get(open_menu, "준비 중입니다."))
+	if open_menu != &"military":
+		_officer_picker.visible = false
 	_place_popup()
 
 
@@ -417,5 +431,13 @@ func _on_sound_pressed() -> void:
 
 func _on_recruit_pressed() -> void:
 	var city_id := str(world_map.get("selected_city_id"))
+	# Queue 65: an officer has to be sent. They are dispatched only when the recruitment went through.
+	var officer_id := _officer_picker.get_selected_hero_id()
+	if officer_id.is_empty() or not WorldMapOfficerDispatch.candidates(world_map, city_id, RECRUIT_COMMAND).any(func(row: Dictionary) -> bool: return str(row.hero_id) == officer_id):
+		_refresh_popup()
+		return
+	var troops_before := int(world_map.call("_get_city_troops_for_battle_context", city_id))
 	world_map.call("_on_city_info_recruitment_requested", city_id, RECRUIT_AMOUNT)
+	if int(world_map.call("_get_city_troops_for_battle_context", city_id)) > troops_before:
+		WorldMapOfficerDispatch.dispatch(world_map, officer_id, RECRUIT_COMMAND)
 	_refresh_popup()

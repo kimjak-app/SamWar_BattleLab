@@ -1,0 +1,14 @@
+{
+	"_note": "임시값 — 아크니멀스 뒤 김작 점검",
+	"version": 1,
+	"picker": {
+		"max_visible_rows": 5
+	},
+	"busy_turns": {
+		"recruit": 2,
+		"conscript": 1,
+		"spy": 2,
+		"diplomacy": 2,
+		"chancellor": 0
+	}
+}
