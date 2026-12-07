@@ -2,6 +2,7 @@ class_name WorldMapSpyIntelSnapshotService
 extends RefCounted
 
 const STOCK_KEYS := ["gold", "rice", "barley", "seafood", "wood", "iron", "horses", "silk", "salt"]
+const OBSERVED_STAT_KEYS: Array[String] = ["leadership", "martial", "intelligence", "politics"]
 
 
 # Only transforms observations supplied by the caller. The caller still owns
@@ -62,12 +63,21 @@ static func _collect_heroes(rows: Variant, owner_faction_id: String) -> Array[Di
 		if status != "normal" and status != "wounded":
 			continue
 		seen_ids[hero_id] = true
-		result.append({
+		var observed := {
 			"hero_id": hero_id,
 			"display_name": str(row.get("display_name", "")),
 			"status": status,
 			"role": str(row.get("role", "none")),
-		})
+		}
+		# Queue 70: the four stats, only when the caller observed them on purpose ("observed_stats"). Anything
+		# else on the row - a raw "stats" block included - stays out of the report, as before.
+		var observed_stats: Variant = row.get("observed_stats")
+		if observed_stats is Dictionary:
+			var stats := {}
+			for key in OBSERVED_STAT_KEYS:
+				stats[key] = int((observed_stats as Dictionary).get(key, 0))
+			observed["stats"] = stats
+		result.append(observed)
 	return result
 
 

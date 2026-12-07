@@ -53,6 +53,7 @@ var _popup_title: Label = null
 var _popup_body: Label = null
 var _popup_buttons: HBoxContainer = null
 var _officer_picker: WorldMapOfficerPicker = null   # Queue 65: shown in the military popup
+var _spy_officer_picker: WorldMapOfficerPicker = null   # Queue 70: inside main's 첩보 card (정탐 sends this officer)
 var _ronin_list: VBoxContainer = null               # Queue 66: the ronin of one city
 var _ronin_scroll: ScrollContainer = null
 var _ronin_city_id := ""
@@ -162,7 +163,29 @@ func _process(_delta: float) -> void:
 		return
 	if open_menu != &"trade" and _trade_sub_window() != null:
 		_adopt_trade_menu()
+	_refresh_spy_officer_picker()
 	_layout_center()
+
+
+## Queue 70: main builds the 첩보 card (SpyActionCard / SpyActionContent); the picker is added to it from here, under
+## the status line, and the chosen officer is what 정탐 sends. Nothing is drawn while the card is hidden.
+func _refresh_spy_officer_picker() -> void:
+	var card: Variant = world_map.get("_spy_action_card")
+	if not (card is Control) or not (card as Control).is_visible_in_tree():
+		return
+	if _spy_officer_picker == null or not is_instance_valid(_spy_officer_picker):
+		var content := (card as Control).get_node_or_null("SpyActionContent")
+		if content == null:
+			return
+		_spy_officer_picker = WorldMapOfficerPicker.new()
+		_spy_officer_picker.name = "SpyOfficerPicker"
+		_spy_officer_picker.officer_selected.connect(func(hero_id: String) -> void:
+			WorldMapSpyMission.requested_officer_id = hero_id
+			world_map.call("_refresh_spy_action_card", world_map.get("selected_city_marker")))
+		content.add_child(_spy_officer_picker)
+		content.move_child(_spy_officer_picker, mini(2, content.get_child_count() - 1))
+	_spy_officer_picker.show_rows(WorldMapSpyMission.candidates(world_map), WorldMapSpyMission.COMMAND)
+	WorldMapSpyMission.requested_officer_id = _spy_officer_picker.get_selected_hero_id()
 
 
 ## main opened a trade sub-window by itself (the city action "교역" sets the trade tab first): that is the trade menu.

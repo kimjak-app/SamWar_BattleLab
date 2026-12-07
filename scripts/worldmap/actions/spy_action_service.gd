@@ -317,12 +317,15 @@ func _can_gather_spy_info(target_city_id: String) -> Dictionary:
 		return {"ok": false, "reason": "invalid_target"}
 	if _adapter.call("_is_city_owned_by_player_mvp", target_city_id):
 		return {"ok": false, "reason": "own_city"}
-	var chancellor_id := str(_player_state.get("chancellor_id", ""))
-	if chancellor_id.is_empty() or _adapter.call("_get_hero_entry", chancellor_id).is_empty():
-		return {"ok": false, "reason": "no_chancellor"}
-	var political_aptitude: int = int(_adapter.call("_get_current_chancellor_political_aptitude"))
-	if political_aptitude <= 0:
-		return {"ok": false, "reason": "no_political_aptitude"}
+	# Queue 70: 정탐 sends an officer (지력) instead of asking for a political chancellor. The report is the same
+	# for every officer - troops, stock, the garrison's officers (the old aptitude 3 tier) - and the chance is the
+	# officer's: clamp(0.15 + 지력/100 x 0.70, 0.15, 0.90), then the tech / enemy modifiers, inside the same bounds.
+	var world_map: Node = _adapter.get("_host")
+	var officer_id := WorldMapSpyMission.officer_id(world_map)
+	if officer_id.is_empty():
+		return {"ok": false, "reason": "no_officer"}
+	var officer: Dictionary = _adapter.call("_get_hero_entry", officer_id)
+	var political_aptitude := SPY_INFO_HEROES_MIN_APTITUDE
 	var spy_cooldown := maxi(0, int(_player_state.get("spy_cooldown", 0)))
 	if spy_cooldown > 0:
 		return {"ok": false, "reason": "cooldown", "cooldown": spy_cooldown}
@@ -331,12 +334,15 @@ func _can_gather_spy_info(target_city_id: String) -> Dictionary:
 	if security >= 100 and loyalty >= 100:
 		return {"ok": false, "reason": "iron_wall", "security": security, "loyalty": loyalty}
 	var visibility := _get_modified_spy_visibility_level_mvp(target_city_id, political_aptitude)
-	var base_success_chance := _get_spy_info_success_chance()
+	var base_success_chance := WorldMapSpyMission.success_percent(officer)
 	var base_detection_chance := _calculate_spy_detection_chance(target_city_id)
 	return {
 		"ok": true,
 		"political_aptitude": political_aptitude,
-		"success_chance": _get_modified_spy_success_chance_mvp(target_city_id, base_success_chance, SPY_ACTION_GATHER_INFO),
+		"officer_id": officer_id,
+		"officer_success_chance": base_success_chance,
+		"escape_chance": WorldMapSpyMission.escape_percent(officer),
+		"success_chance": clampi(_get_modified_spy_success_chance_mvp(target_city_id, base_success_chance, SPY_ACTION_GATHER_INFO), WorldMapSpyMission.success_percent_for(-1000), WorldMapSpyMission.success_percent_for(1000)),
 		"detection_chance": _get_modified_spy_detection_chance_mvp(target_city_id, base_detection_chance),
 		"fields": visibility.get("fields", []),
 		"estimated": bool(visibility.get("estimated", false)),
@@ -369,6 +375,8 @@ func _roll_spy_info_result(target_city_id: String, forced_roll: int = -1, forced
 		"success_chance": success_chance,
 		"detection_chance": detection_chance,
 		"political_aptitude": int(check.get("political_aptitude", 0)),
+		"officer_id": str(check.get("officer_id", "")),
+		"escape_chance": int(check.get("escape_chance", 0)),
 		"fields": check.get("fields", []),
 		"estimated": bool(check.get("estimated", false)),
 	}
@@ -474,10 +482,16 @@ func _get_spy_cooldown_turns() -> int:
 	return maxi(1, SPY_COOLDOWN_TURNS - (2 if _adapter.call("_is_current_chancellor_political_type") else 0))
 
 
-func _gather_spy_info(target_city_id: String, forced_roll: int = -1, forced_detection_roll: int = -1) -> Dictionary:
+func _gather_spy_info(target_city_id: String, forced_roll: int = -1, forced_detection_roll: int = -1, forced_escape_roll: int = -1) -> Dictionary:
 	var roll_result := _roll_spy_info_result(target_city_id, forced_roll, forced_detection_roll)
 	var cooldown := 0
 	var payload := {}
+	var officer_id := str(roll_result.get("officer_id", ""))
+	var officer_name := ""
+	var settled := {}
+	if bool(roll_result.get("ok", false)) and not officer_id.is_empty():   # Queue 70: what becomes of the officer
+		officer_name = str(_adapter.call("_format_hero_name_by_id", officer_id, officer_id))
+		settled = WorldMapSpyMission.settle_officer(_adapter.get("_host"), officer_id, bool(roll_result.get("success", false)), forced_escape_roll)
 	var city_data := _adapter.call("_get_city_hud_entry", target_city_id)
 	var target_faction_id := _adapter.call("_get_city_owner_faction_id", city_data) if not city_data.is_empty() else ""
 	var relation_penalty := 0
@@ -518,7 +532,15 @@ func _gather_spy_info(target_city_id: String, forced_roll: int = -1, forced_dete
 		"cooldown": cooldown,
 		"success_valid": bool(roll_result.get("ok", false)),
 		"message": "정탐에 성공했습니다." if bool(roll_result.get("success", false)) else "정탐에 실패했습니다.",
+		"officer_id": officer_id,
+		"officer_name": officer_name,
+		"officer_outcome": str(settled.get("outcome", "")),
+		"officer_busy_turns": int(settled.get("busy_turns", 0)),
+		"escape_chance": int(settled.get("escape_chance", roll_result.get("escape_chance", 0))),
+		"escape_roll": int(settled.get("escape_roll", -1)),
 	}
+	if not settled.is_empty():
+		result["message"] = "%s %s" % [str(result["message"]), WorldMapSpyMission.outcome_text(officer_name, settled)]
 	if not bool(roll_result.get("ok", false)):
 		result["reason"] = str(roll_result.get("reason", "unknown"))
 	_player_state["last_spy_result"] = result

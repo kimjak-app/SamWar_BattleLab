@@ -7,7 +7,7 @@
 	"busy_turns": {
 		"recruit": 1,
 		"conscript": 1,
-		"spy": 2,
+		"spy": 1,
 		"diplomacy": 2,
 		"chancellor": 0
 	},
@@ -57,5 +57,19 @@
 		"_rule": "임시값(큐 69). 늘어나는 병력 = round(모병 기본량 × (지휘+무력) / score_divisor). 인구 감소 = 늘어난 병력 × population_per_troop, 인구가 모자라면 가능한 만큼만. 금·식량 비용은 기본량 기준 그대로.",
 		"score_divisor": 150,
 		"population_per_troop": 10
+	},
+	"spy": {
+		"_rule": "임시값(큐 70). 정탐 성공 = clamp(success_base + 지력/100 × success_weight, success_min, success_max). 실패하면 탈출 = clamp(escape_base + 무력/100 × escape_weight, escape_min, escape_max): 탈출하면 escape_busy_turns 턴 파견 중, 못 하면 wounded_turns 턴 '부상'(행동 불가). 정보는 intel_fresh_turns 턴 뒤 '오래된 정보'.",
+		"success_base": 0.15,
+		"success_weight": 0.7,
+		"success_min": 0.15,
+		"success_max": 0.9,
+		"escape_base": 0.2,
+		"escape_weight": 0.6,
+		"escape_min": 0.2,
+		"escape_max": 0.9,
+		"escape_busy_turns": 3,
+		"wounded_turns": 5,
+		"intel_fresh_turns": 30
 	}
 }

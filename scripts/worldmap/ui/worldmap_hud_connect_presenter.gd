@@ -42,7 +42,8 @@ static func format_intel_card(main: Node, city_id: String) -> String:
 	if lines.is_empty():
 		return ""
 	var turn := int(intel.get("turn", payload.get("observed_turn", 0)))
-	return "정탐 결과%s\n%s" % [(" · %d턴" % turn) if turn > 0 else "", lines]
+	var stale := WorldMapSpyMission.is_stale(turn, int(main.call("_get_current_world_turn_number_mvp")))   # Queue 70
+	return "정탐 결과%s%s\n%s" % [(" · %d턴" % turn) if turn > 0 else "", " · 오래된 정보" if stale else "", lines]
 
 
 static func format_strategy_requests(main: Node, domain: String) -> String:

@@ -187,6 +187,7 @@ func _get_city_public_support(city_id: String) -> int: return int(_host.call("_g
 func _set_city_loyalty_value(city_id: String, value: int) -> void: _host.call("_set_city_loyalty_value", city_id, value)
 func _set_city_public_support(city_id: String, value: int) -> void: _host.call("_set_city_public_support", city_id, value)
 func _format_city_name_by_id(city_id: String, fallback: String = "") -> String: return str(_host.call("_format_city_name_by_id", city_id, fallback))
+func _format_hero_name_by_id(hero_id: String, fallback: String = "") -> String: return str(_host.call("_format_hero_name_by_id", hero_id, fallback))
 func _can_pay_generic_resource_cost(cost: Dictionary) -> Dictionary: return _host.call("_can_pay_generic_resource_cost", cost)
 func _apply_generic_resource_cost(cost: Dictionary) -> Dictionary: return _host.call("_apply_generic_resource_cost", cost)
 func _get_domestic_tech_diplomacy_spy_bonus_mvp() -> Dictionary: return _host.call("_get_domestic_tech_diplomacy_spy_bonus_mvp")
@@ -225,5 +226,12 @@ func _get_spy_intel_city_hero_rows(city_id: String) -> Array[Dictionary]:
 			"status": str(state.get("status", "")),
 			"faction_id": str(state.get("side", state.get("faction_id", ""))),
 			"role": "governor" if hero_id == governor_id else "none",
+			"observed_stats": _hero_stats(hero_id),   # Queue 70: 지휘 / 무력 / 지력 / 정치 as observed
 		})
 	return rows
+
+
+func _hero_stats(hero_id: String) -> Dictionary:
+	var hero: Dictionary = _host.call("_get_hero_entry", hero_id)
+	return {"leadership": WorldMapOfficerDispatch.stat(hero, "leadership"), "martial": WorldMapOfficerDispatch.stat(hero, "martial"),
+		"intelligence": WorldMapOfficerDispatch.stat(hero, "intelligence"), "politics": WorldMapOfficerDispatch.stat(hero, "politics")}

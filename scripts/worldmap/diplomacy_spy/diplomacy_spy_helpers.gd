@@ -38,6 +38,8 @@ static func format_spy_check_status_for_ui(check: Dictionary) -> String:
 			return "자국 도시"
 		"no_chancellor":
 			return "재상 필요"
+		"no_officer", "no_envoy":   # Queue 70 / 71
+			return "보낼 장수 없음"
 		"no_political_aptitude":
 			return "정치형 재상 필요"
 		"cooldown":
@@ -72,6 +74,8 @@ static func format_spy_validation_message(check: Dictionary) -> String:
 			return WorldMapUnclaimedCityRules.REJECT_MESSAGE
 		"no_chancellor":
 			return "재상이 필요합니다."
+		"no_officer":   # Queue 70
+			return "보낼 장수가 없습니다."
 		"no_political_aptitude":
 			return "정치형 재상이 필요합니다."
 		"cooldown":

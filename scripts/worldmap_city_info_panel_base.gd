@@ -854,6 +854,8 @@ func _format_enemy_intel_hint(city_intel: Dictionary, fields: Array[String], pay
 	var turn_text := ""
 	if int(city_intel.get("turn", 0)) > 0:
 		turn_text = " · %d턴" % int(city_intel.get("turn", 0))
+		if is_enemy_intel_stale(city_intel):   # Queue 70
+			turn_text += " · 오래된 정보(%d턴 전)" % (_current_world_turn() - int(city_intel.get("turn", 0)))
 	var revealed_labels := _get_enemy_intel_revealed_field_labels(revealed_fields)
 	var locked_labels := _get_enemy_intel_locked_field_labels(revealed_fields)
 	var revealed_text := "도시명 / 세력 / 유형"
@@ -889,7 +891,9 @@ func _format_enemy_intel_observation_lines(fields: Array[String], payload: Dicti
 			var names: Array[String] = []
 			for hero in heroes:
 				if hero is Dictionary:
-					names.append("%s(%s)" % [str(hero.get("display_name", hero.get("hero_id", ""))), "부상" if str(hero.get("status", "")) == "wounded" else "정상"])
+					var stats: Variant = hero.get("stats")   # Queue 70
+					var stats_text := " · 지휘 %d 무력 %d 지력 %d 정치 %d" % [int(stats.get("leadership", 0)), int(stats.get("martial", 0)), int(stats.get("intelligence", 0)), int(stats.get("politics", 0))] if stats is Dictionary else ""
+					names.append("%s(%s%s)" % [str(hero.get("display_name", hero.get("hero_id", ""))), "부상" if str(hero.get("status", "")) == "wounded" else "정상", stats_text])
 			lines.append("소속 장수 %d명%s: %s" % [names.size(), owner_note, ", ".join(names)])
 	elif fields.has("heroes") and unknown_fields.has("heroes"):
 		lines.append("소속 장수 ?")
@@ -1291,6 +1295,18 @@ func _ensure_governor_portrait_texture_rect() -> void:
 	_governor_portrait_texture_rect.visible = false
 	portrait_box.add_child(_governor_portrait_texture_rect)
 	_governor_portrait_texture_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## Queue 70: a report older than the tuning file's intel_fresh_turns is old information (its values are still shown).
+func is_enemy_intel_stale(city_intel: Dictionary) -> bool:
+	return WorldMapSpyMission.is_stale(int(city_intel.get("turn", 0)), _current_world_turn())
+
+
+func _current_world_turn() -> int:
+	var world_map: Node = get_parent()
+	while world_map != null and not world_map.has_method("_get_current_world_turn_number_mvp"):
+		world_map = world_map.get_parent()
+	return int(world_map.call("_get_current_world_turn_number_mvp")) if world_map != null else 0
 
 
 ## Queue 66: the ronin waiting in this city (whoever owns it). The world map is the nearest parent that keeps the

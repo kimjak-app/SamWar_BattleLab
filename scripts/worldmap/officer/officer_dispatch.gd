@@ -139,7 +139,15 @@ static func busy_turns_left(worldmap: Node, hero_id: String) -> int:
 
 ## " [파견 2턴]" for a dispatched officer, "" otherwise (the same shape as the wounded badge).
 static func badge_text(worldmap: Node, hero_id: String) -> String:
-	return " [파견 %d턴]" % busy_turns_left(worldmap, hero_id) if is_busy(worldmap, hero_id) else ""
+	if not is_busy(worldmap, hero_id):
+		return ""
+	return (" [부상 %d턴]" if busy_reason(worldmap, hero_id) == "wounded" else " [파견 %d턴]") % busy_turns_left(worldmap, hero_id)
+
+
+## Queue 70: "" for an ordinary dispatch, "wounded" for an officer hurt on a failed 첩보.
+static func busy_reason(worldmap: Node, hero_id: String) -> String:
+	var record: Variant = busy_records(worldmap).get(hero_id, {})
+	return str((record as Dictionary).get("reason", "")) if record is Dictionary and is_busy(worldmap, hero_id) else ""
 
 
 ## The officers of one own city the command can send: stationed there, not dead / captured / wounded / dispatched.
@@ -173,7 +181,7 @@ static func sort_hero_ids(worldmap: Node, hero_ids: Array, command_id: String) -
 
 
 ## Marks the officer dispatched for busy_turns[command] turns (turns < 0) or the given number of turns.
-static func dispatch(worldmap: Node, hero_id: String, command_id: String, turns: int = -1) -> Dictionary:
+static func dispatch(worldmap: Node, hero_id: String, command_id: String, turns: int = -1, reason: String = "") -> Dictionary:
 	if worldmap == null or hero_id.is_empty() or not has_command(command_id):
 		return {"ok": false, "reason": "invalid_request"}
 	if (worldmap.call("_get_hero_entry", hero_id) as Dictionary).is_empty():
@@ -190,6 +198,8 @@ static func dispatch(worldmap: Node, hero_id: String, command_id: String, turns:
 			records.erase(other_id)
 	if length > 0:
 		records[hero_id] = {"busy_until_turn": turn + length, "command": command_id}
+		if not reason.is_empty():   # Queue 70: why the officer cannot act ("wounded" after a failed 첩보)
+			(records[hero_id] as Dictionary)["reason"] = reason
 	(worldmap.get("_player_state") as Dictionary)[STATE_KEY] = records
 	print("[OFFICER_DISPATCH] hero=%s command=%s turn=%d busy_until_turn=%d" % [hero_id, command_id, turn, turn + length if length > 0 else 0])
 	return {"ok": true, "hero_id": hero_id, "command_id": command_id, "busy_until_turn": turn + length if length > 0 else 0, "turns": length}
