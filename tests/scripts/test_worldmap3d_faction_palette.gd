@@ -66,7 +66,7 @@ func _run() -> void:
 				else: wrong.append([city_id, "unclaimed", body.to_html(false)])
 			elif not _same(body, Color(str(palette[owner]))):
 				wrong.append([city_id, owner, body.to_html(false), palette[owner]])
-			elif body.s < 0.35:
+			elif body.s < 0.29:   # queue 62: the confirmed colours go down to 0.30 (it was 0.35)
 				grey_claimed.append(city_id)
 		_expect(banners.size() == 65 and wrong.is_empty() and grey_claimed.is_empty() and unclaimed_grey == 65 - owner_of.size(),
 			"%d banners: the %d owned cities carry their owner's colour, the %d unclaimed ones are grey (wrong %s)" % [banners.size(), owner_of.size(), unclaimed_grey, str(wrong.slice(0, 6))])

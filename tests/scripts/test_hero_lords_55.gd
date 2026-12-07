@@ -275,8 +275,8 @@ func _check_palette() -> void:
 	var palette: Dictionary = territory.faction_palette
 	var color := Color(str(palette.get("goryeo", "#808080")))
 	var owner_colors: Dictionary = load(MARKER_SCRIPT).OWNER_COLORS
-	_expect(palette.has("goryeo") and color.s >= 0.35 and (territory.get("faction_palette_temporary", []) as Array).has("goryeo") and owner_colors.has("goryeo") and (owner_colors["goryeo"] as Color).is_equal_approx(color),
-		"6. goryeo has a palette colour (%s, saturation %.2f), not grey, listed as temporary, the same on the 2D map" % [str(palette.get("goryeo", "missing")), color.s])
+	_expect(palette.has("goryeo") and color.s >= 0.35 and not (territory.get("faction_palette_temporary", []) as Array).has("goryeo") and owner_colors.has("goryeo") and (owner_colors["goryeo"] as Color).is_equal_approx(color),
+		"6. goryeo has a palette colour (%s, saturation %.2f), not grey, confirmed in queue 62 (no longer temporary), the same on the 2D map" % [str(palette.get("goryeo", "missing")), color.s])
 
 
 # ---------------------------------------------------------------- 7

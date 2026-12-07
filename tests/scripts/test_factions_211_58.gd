@@ -10,7 +10,7 @@ extends SceneTree
 #  3. the 62 new officers carry the source numbers; a general officer has no unique skill and no battle role (and is
 #     still a valid runtime hero); a unique officer's skill uses an effect type the resolver already maps
 #  4. 47 factions have a Korean display name, none is id-shaped
-#  5. 47 faction colours, none grey, the 12 new ones listed as temporary, neighbours >= 30 degrees apart in hue
+#  5. 47 faction colours, none grey, none temporary since queue 62, neighbours >= 14 apart (OKLab x100; it was 30 degrees of hue)
 #  6. start values: 함양 450 / 240 / 200, 하서 고장 410 / 260 / 200, 가고시마 290 / 140 / 120, each of the 15 equals the
 #     city of placement A with the same size and type; wood / iron / horses stock = seed x 20
 #  7. a general officer in a battle: the battle context carries no skill, the unit has no skill definition, the
@@ -352,16 +352,16 @@ func _check_colours() -> void:
 	var placement := Placement.load_placement(HeroDefinitionRegistry.HERO_DATA, _main.get("CITY_HUD_DATA"))
 	var bad: Array = []
 	for faction_id in placement.faction_ids:
-		if not palette.has(faction_id) or Color(str(palette[faction_id])).s < 0.35 or not owner_colors.has(faction_id) or not (owner_colors[faction_id] as Color).is_equal_approx(Color(str(palette[faction_id]))):
+		if not palette.has(faction_id) or Color(str(palette[faction_id])).s < 0.29 or not owner_colors.has(faction_id) or not (owner_colors[faction_id] as Color).is_equal_approx(Color(str(palette[faction_id]))):
 			bad.append(faction_id)
 	_expect(palette.size() == FACTIONS and bad.is_empty(), "5. 47 faction colours, each saturated (not grey) and the same on the 2D map (%d) %s" % [palette.size(), str(bad)])
-	_expect(NEW_FACTIONS.all(func(f): return temporary.has(f)) and temporary.size() == 34, "5. the 12 new colours are listed as temporary (34 temporary in all: 22 + 12) (%d)" % temporary.size())
+	_expect(temporary.is_empty(), "5. queue 62: the 34 colours after the first 13 are confirmed, none is listed as temporary (%d)" % temporary.size())
 	var seen := {}
 	for faction_id in palette:
 		seen[str(palette[faction_id]).to_upper()] = true
 	_expect(seen.size() == FACTIONS, "5. no two factions share a colour (%d distinct)" % seen.size())
-	# the queue 53 B rule (tools/make_faction_palette_temp.py): neighbours = the owners of the 4 nearest owned cities of
-	# each city (markers.json km); their hues are at least 30 degrees apart
+	# neighbours = the owners of the 4 nearest owned cities of each city (markers.json km). Queue 62 replaced the
+	# temporary colours' rule (hues 30 degrees apart) with the coaches' rule: OKLab x100 distance at least 14
 	var markers: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://worldmap3d/maps/eastasia/markers.json"))
 	var rows: Variant = (markers as Dictionary).get("markers", []) if markers is Dictionary else markers
 	var at := {}
@@ -376,7 +376,7 @@ func _check_colours() -> void:
 		if at.has(city_id):
 			owner_of[city_id] = str(placement.cities[city_id].faction_id)
 	var close: Array = []
-	var smallest := 360.0
+	var smallest := 1000.0
 	var pairs := 0
 	for city_id in owner_of:
 		var others: Array = owner_of.keys().filter(func(c): return c != city_id)
@@ -384,13 +384,12 @@ func _check_colours() -> void:
 		for other in others.slice(0, 4):
 			if owner_of[other] == owner_of[city_id]:
 				continue
-			var gap := absf(Color(str(palette[owner_of[city_id]])).h - Color(str(palette[owner_of[other]])).h) * 360.0
-			gap = minf(gap, 360.0 - gap)
+			var gap := WorldMapFactionColorDistance.distance(Color(str(palette[owner_of[city_id]])), Color(str(palette[owner_of[other]])))
 			pairs += 1
 			smallest = minf(smallest, gap)
-			if gap < 30.0:
+			if gap < WorldMapFactionColorDistance.MIN_NEIGHBOUR:
 				close.append("%s / %s %.1f" % [owner_of[city_id], owner_of[other], gap])
-	_expect(owner_of.size() == OWNED and pairs > 0 and close.is_empty(), "5. neighbouring factions are at least 30 degrees apart in hue (%d cities, %d pairs, smallest %.1f) %s" % [owner_of.size(), pairs, smallest, str(close)])
+	_expect(owner_of.size() == OWNED and pairs > 0 and close.is_empty(), "5. neighbouring factions are at least 14 apart (OKLab x100) (%d cities, %d pairs, smallest %.2f) %s" % [owner_of.size(), pairs, smallest, str(close)])
 
 
 # ---------------------------------------------------------------- 6
