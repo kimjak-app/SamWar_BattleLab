@@ -463,6 +463,7 @@ jobs:
             tests/scripts/test_ai_officers_74.gd
             tests/scripts/test_faction_colors_62.gd
             tests/scripts/test_main_pending_65b.gd
+            tests/scripts/test_empty_city_73.gd
           )
           index=$(cat "$RUNNER_TEMP/ci_test_index" 2>/dev/null || echo 0)
           for test_script in "${tests[@]}"; do

@@ -90,5 +90,10 @@
 		"_rule": "임시값(큐 74). AI 세력은 턴마다 재상(빈 자리면 지력 1위) → 등용(재야가 있는 자기 성의 금 ≥ 등용 비용 × recruit_gold_factor, 지력+정치 1위) → 모병(기존 AI 증원이 있던 성, 지휘+무력 1위) 순으로, 세력당 max_commands_per_turn개까지 쓴다. 확률·비용·증원 배수는 플레이어 규칙(recruit, conscript)과 같다.",
 		"max_commands_per_turn": 2,
 		"recruit_gold_factor": 3
+	},
+	"empty_city": {
+		"_rule": "임시값(큐 73). 빈 성의 수비는 장수 없는 의병 militia_troops 명. 공격을 막아 내면 남은 병력에서 턴마다 militia_regen씩 militia_troops까지 회복. 출전·전투·점령 연결은 승인 대기(보고서 큐 73).",
+		"militia_troops": 80,
+		"militia_regen": 20
 	}
 }
