@@ -5,7 +5,8 @@ extends Control
 ##   diplomacy / intel -> CityDetailPanel on its "외교·첩보" tab (diplomacy / spy sub-tab, the real action cards)
 ##   trade             -> CityDetailPanel "무역 · 타국무역" tab (+ the manual trade order window for an own city)
 ##   system            -> save / load (the existing one-slot save functions) + sound settings
-##   military          -> recruit for the selected own city (the existing recruitment request, 100 per press).
+##   military          -> recruit for the selected own city (the existing recruitment request, base 100 per press;
+##                        queue 69: the troops raised follow the sent officer's 지휘+무력, the population falls).
 ##                        Queue 65: the officer list (지휘+무력 높은 순) picks who is sent; that officer is then
 ##                        dispatched (파견 중) for the turns in officer_actions_tuning.json
 ##   personnel / info  -> "준비 중" (no window exists yet)
@@ -368,7 +369,10 @@ func _build_popup() -> void:
 	_ronin_scroll.add_child(_ronin_list)
 	_officer_picker = WorldMapOfficerPicker.new()   # under the ronin list, so 등용 reads top to bottom
 	_officer_picker.visible = false
-	_officer_picker.officer_selected.connect(func(_hero_id: String) -> void: _refresh_recruit_line())
+	_officer_picker.officer_selected.connect(func(_hero_id: String) -> void:
+		_refresh_recruit_line()
+		_refresh_military_line()
+		_place_popup())
 	box.add_child(_officer_picker)
 	_popup_buttons = HBoxContainer.new()
 	_popup_buttons.name = "Buttons"
@@ -392,7 +396,7 @@ func _open_popup(menu_id: StringName) -> void:
 			_add_button("RecruitRoninButton", "등용 보내기", _on_recruit_ronin_pressed)
 		&"military":
 			_popup_title.text = "군사 · 모병"
-			_add_button("RecruitButton", "모병 +%d" % RECRUIT_AMOUNT, _on_recruit_pressed)
+			_add_button("RecruitButton", "모병", _on_recruit_pressed)
 		_:
 			_popup_title.text = "준비 중"
 	_refresh_popup()
@@ -417,14 +421,7 @@ func _refresh_popup() -> void:
 			_officer_picker.show_rows(officers, RECRUIT_COMMAND)
 			if recruit != null:
 				recruit.disabled = not own or officers.is_empty()
-			if not own:
-				_popup_body.text = "내 도시를 선택하면 모병할 수 있습니다."
-			else:
-				var troops := int(world_map.call("_get_city_troops_for_battle_context", city_id))
-				var last: Dictionary = (world_map.get("_player_state") as Dictionary).get("last_recruitment_result", {})
-				var line := "%s · 병력 %d" % [str(world_map.call("_format_city_name_by_id", city_id, city_id)), troops]
-				var last_message := str(world_map.get("_save_management_status"))
-				_popup_body.text = line + ("\n" + last_message if not last.is_empty() and not last_message.is_empty() else "")
+			_refresh_military_line()
 		_:
 			_popup_body.text = str(PLACEHOLDER_TEXT.get(open_menu, "준비 중입니다."))
 	if open_menu != &"military" and open_menu != &"ronin":
@@ -484,6 +481,30 @@ func _fill_ronin_list() -> void:
 	if _officer_picker.visible:
 		_officer_picker.show_rows(officers, WorldMapRecruit.COMMAND)
 	_refresh_recruit_line(rows.size())
+
+
+## The military popup's text: the city, and (queue 69) what the chosen officer would raise.
+func _refresh_military_line() -> void:
+	if open_menu != &"military":
+		return
+	var city_id := str(world_map.get("selected_city_id"))
+	if city_id.is_empty() or not bool(world_map.call("_is_city_owned_by_player_mvp", city_id)):
+		_popup_body.text = "내 도시를 선택하면 모병할 수 있습니다."
+		return
+	var troops := int(world_map.call("_get_city_troops_for_battle_context", city_id))
+	var last: Dictionary = (world_map.get("_player_state") as Dictionary).get("last_recruitment_result", {})
+	var line := "%s · 병력 %d · 인구 %d" % [str(world_map.call("_format_city_name_by_id", city_id, city_id)), troops, int((world_map.call("_get_city_hud_entry", city_id) as Dictionary).get("population", 0))]
+	var chosen := _officer_picker.get_selected_hero_id()
+	if not chosen.is_empty():
+		var military: Object = world_map.call("_ensure_military_controller")
+		military.set("requested_officer_id", chosen)
+		var plan: Dictionary = military.call("get_recruit_plan", city_id, RECRUIT_AMOUNT)
+		military.set("requested_officer_id", "")
+		line += "\n예상: 병력 +%d · 인구 -%d (금 %d, 식량 %d)" % [int(plan.get("amount", 0)), int(plan.get("population_cost", 0)), RECRUIT_AMOUNT, int(RECRUIT_AMOUNT / 2.0)]
+	else:
+		line += "\n보낼 장수가 없습니다."
+	var last_message := str(world_map.get("_save_management_status"))
+	_popup_body.text = line + ("\n" + last_message if not last.is_empty() and not last_message.is_empty() else "")
 
 
 ## Queue 68: the text over the ronin list and the "등용 보내기" button, for the chosen ronin and officer.
@@ -575,13 +596,21 @@ func _on_sound_pressed() -> void:
 
 func _on_recruit_pressed() -> void:
 	var city_id := str(world_map.get("selected_city_id"))
-	# Queue 65: an officer has to be sent. They are dispatched only when the recruitment went through.
+	# Queue 65: an officer has to be sent. Queue 69: the military controller raises the troops by that officer's
+	# 지휘+무력, lowers the population and dispatches the officer; this window only tells it who was chosen.
 	var officer_id := _officer_picker.get_selected_hero_id()
 	if officer_id.is_empty() or not WorldMapOfficerDispatch.candidates(world_map, city_id, RECRUIT_COMMAND).any(func(row: Dictionary) -> bool: return str(row.hero_id) == officer_id):
 		_refresh_popup()
 		return
+	var military: Object = world_map.call("_ensure_military_controller")
 	var troops_before := int(world_map.call("_get_city_troops_for_battle_context", city_id))
+	military.set("requested_officer_id", officer_id)
 	world_map.call("_on_city_info_recruitment_requested", city_id, RECRUIT_AMOUNT)
-	if int(world_map.call("_get_city_troops_for_battle_context", city_id)) > troops_before:
-		WorldMapOfficerDispatch.dispatch(world_map, officer_id, RECRUIT_COMMAND)
+	military.set("requested_officer_id", "")
+	var troops_after := int(world_map.call("_get_city_troops_for_battle_context", city_id))
+	if troops_after > troops_before:   # main's line says the base amount; say what was really raised
+		var last: Dictionary = (world_map.get("_player_state") as Dictionary).get("last_recruitment_result", {})
+		var message := "%s 모병 +%d · 병력 %d → %d · 인구 %d → %d" % [str(world_map.call("_format_city_name_by_id", city_id, city_id)), troops_after - troops_before, troops_before, troops_after, int(last.get("population_before", 0)), int(last.get("population_after", 0))]
+		world_map.call("_show_city_info_recruitment_result", message)
+		world_map.call("_set_save_management_status", message)
 	_refresh_popup()

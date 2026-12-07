@@ -47,8 +47,10 @@ func _run() -> void:
 			host.call("_set_city_storage", str(payment_city_ids[index]), {"gold": 1000, "rice": 1000, "barley": 0, "seafood": 0} if index == 0 else {})
 		var before_troops := int(host.call("_get_city_troops_for_battle_context", city_id))
 		_expect(bool(host.call("_can_recruit_troops", city_id, 100).get("ok", false)), "Valid recruitment accepted")
+		# Queue 69: the troops raised follow the officer who goes (the city's best 지휘+무력): round(100 x score / 150)
+		var plan: Dictionary = controller.call("get_recruit_plan", city_id, 100)
 		_expect(bool(host.call("_recruit_troops", city_id, 100)), "Recruitment mutation routed")
-		_expect(int(host.call("_get_city_troops_for_battle_context", city_id)) == before_troops + 100, "Recruitment troop delta preserved")
+		_expect(int(plan.get("amount", 0)) == roundi(100.0 * float(plan.get("score", 0)) / 150.0) and int(host.call("_get_city_troops_for_battle_context", city_id)) == before_troops + int(plan.get("amount", 0)), "Recruitment troop delta = the officer-scaled amount (%s)" % str(plan))
 		var marker: Variant = (host.get("_city_markers_by_id") as Dictionary).get(city_id)
 		var neighbors: Variant = marker.get("neighbors") if marker != null else []
 		if neighbors is Array and not (neighbors as Array).is_empty():

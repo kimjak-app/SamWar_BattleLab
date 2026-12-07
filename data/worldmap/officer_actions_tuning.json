@@ -52,5 +52,10 @@
 		"fail_cooldown_turns": 3,
 		"require_same_region_group": 1,
 		"respect_garrison_cap": 1
+	},
+	"conscript": {
+		"_rule": "임시값(큐 69). 늘어나는 병력 = round(모병 기본량 × (지휘+무력) / score_divisor). 인구 감소 = 늘어난 병력 × population_per_troop, 인구가 모자라면 가능한 만큼만. 금·식량 비용은 기본량 기준 그대로.",
+		"score_divisor": 150,
+		"population_per_troop": 10
 	}
 }

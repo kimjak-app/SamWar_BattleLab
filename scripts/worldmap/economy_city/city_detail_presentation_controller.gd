@@ -188,6 +188,10 @@ func format_recruitment_failure_hint(reason: String) -> String:
 			return "아군 도시에서만 모병 가능"
 		"amount":
 			return "모병 단위 오류"
+		"officer":   # Queue 69
+			return "보낼 장수가 없습니다 · 모병 불가"
+		"population":
+			return "인구 부족 · 모병 불가"
 		_:
 			return "모병 불가"
 

@@ -214,6 +214,46 @@ func calculate_recruitment_cost(amount: int) -> Dictionary:
 	return {"gold": safe_amount, "food": int(floor(float(safe_amount) / 2.0))}
 
 
+## Queue 69: 모병 sends an officer. The troops raised follow the officer:
+##   raised = round(amount x (지휘 + 무력) / score_divisor), at most population / population_per_troop
+## and the city's population falls by raised x population_per_troop. The gold / food cost stays the cost of `amount`.
+## The numbers are 임시 (data/worldmap/officer_actions_tuning.json "conscript"). A window that lets the player choose
+## sets requested_officer_id before the request; without one the best free officer of the city (지휘+무력) goes.
+const CONSCRIPT_COMMAND := "conscript"
+var requested_officer_id := ""
+
+
+func get_recruit_officer_id(city_id: String) -> String:
+	var officers := WorldMapOfficerDispatch.candidates(_host, city_id, CONSCRIPT_COMMAND)
+	if officers.is_empty():
+		return ""
+	if not requested_officer_id.is_empty():
+		return requested_officer_id if officers.any(func(row: Dictionary) -> bool: return str(row.hero_id) == requested_officer_id) else ""
+	return str(officers[0].hero_id)
+
+
+static func get_recruit_amount_for_score(amount: int, score: int) -> int:
+	return maxi(0, roundi(float(amount) * float(score) / maxf(1.0, WorldMapOfficerDispatch.tuning_number("conscript", "score_divisor", 150.0))))
+
+
+static func get_population_per_troop() -> int:
+	return maxi(1, int(WorldMapOfficerDispatch.tuning_number("conscript", "population_per_troop", 10.0)))
+
+
+## What a 모병 of `amount` would do now: {ok, reason, officer_id, score, base_amount, amount, population, population_cost}.
+func get_recruit_plan(city_id: String, amount: int) -> Dictionary:
+	var officer_id := get_recruit_officer_id(city_id)
+	if officer_id.is_empty():
+		return {"ok": false, "reason": "officer", "officer_id": "", "base_amount": amount, "amount": 0}
+	var hero: Dictionary = _host.call("_get_hero_entry", officer_id)
+	var score := WorldMapOfficerDispatch.stat(hero, "leadership") + WorldMapOfficerDispatch.stat(hero, "martial")
+	var population := maxi(0, int(_get_city(city_id).get("population", 0)))
+	var wanted := get_recruit_amount_for_score(amount, score)
+	var raised := mini(wanted, int(floor(float(population) / float(get_population_per_troop()))))
+	return {"ok": raised > 0, "reason": "" if raised > 0 else "population", "officer_id": officer_id, "score": score, "base_amount": amount,
+		"wanted": wanted, "amount": raised, "population": population, "population_cost": raised * get_population_per_troop()}
+
+
 func can_recruit_troops(city_id: String, amount: int) -> Dictionary:
 	if not _is_city_owned_by_player(city_id):
 		return {"ok": false, "reason": "ownership"}
@@ -231,7 +271,10 @@ func can_recruit_troops(city_id: String, amount: int) -> Dictionary:
 	var cost := calculate_recruitment_cost(amount)
 	if not bool(_host.call("_can_pay_recruitment_cost", cost)):
 		return {"ok": false, "reason": "resources", "cost": cost, "limit": limit, "loyalty_limit": limit, "publicSupport": public_support, "loyalty": loyalty}
-	return {"ok": true, "cost": cost, "limit": limit, "loyalty_limit": limit, "publicSupport": public_support, "loyalty": loyalty}
+	var plan := get_recruit_plan(city_id, amount)   # Queue 69: an officer has to go, and the city needs the people
+	if not bool(plan.get("ok", false)):
+		return {"ok": false, "reason": str(plan.get("reason", "")), "cost": cost, "limit": limit, "loyalty_limit": limit, "publicSupport": public_support, "loyalty": loyalty, "plan": plan}
+	return {"ok": true, "cost": cost, "limit": limit, "loyalty_limit": limit, "publicSupport": public_support, "loyalty": loyalty, "plan": plan}
 
 
 func recruit_troops(city_id: String, amount: int) -> bool:
@@ -252,15 +295,25 @@ func recruit_troops(city_id: String, amount: int) -> bool:
 	var before_troops := _get_city_troops(city_id)
 	var cost: Dictionary = validation.get("cost", {})
 	var paid_cost: Dictionary = _host.call("_apply_recruitment_cost", cost)
-	var after_troops := before_troops + amount
+	var plan: Dictionary = validation.get("plan", {})
+	var raised := int(plan.get("amount", 0))
+	var after_troops := before_troops + raised
 	_set_city_troops(city_id, after_troops)
+	var city_state: Dictionary = _host.call("_get_mutable_city_runtime_state", city_id)   # Queue 69: the people who joined
+	var before_population := int(plan.get("population", 0))
+	city_state["population"] = maxi(0, before_population - int(plan.get("population_cost", 0)))
+	(_host.get("_city_runtime_states") as Dictionary)[city_id] = city_state
+	var officer_id := str(plan.get("officer_id", ""))
+	WorldMapOfficerDispatch.dispatch(_host, officer_id, CONSCRIPT_COMMAND)
 	state["last_recruitment_result"] = {
-		"ok": true, "city_id": city_id, "amount": amount, "cost": cost, "paid_cost": paid_cost,
+		"ok": true, "city_id": city_id, "amount": raised, "base_amount": amount, "officer_id": officer_id, "officer_score": int(plan.get("score", 0)),
+		"population_before": before_population, "population_after": int(city_state["population"]), "cost": cost, "paid_cost": paid_cost,
 		"publicSupport": before_support, "loyalty": before_loyalty,
 		"loyalty_limit": int(validation.get("loyalty_limit", validation.get("limit", get_recruitment_limit_by_loyalty(city_id)))),
 		"before_troops": before_troops, "after_troops": after_troops,
 		"turn": maxi(1, int(state.get("turn_number", 1))),
 	}
+	print("[RECRUIT_TROOPS] officer=%s score=%d base=%d raised=%d population=%d->%d" % [officer_id, int(plan.get("score", 0)), amount, raised, before_population, int(city_state["population"])])
 	print("[RECRUIT_TROOPS] city=%s amount=%d publicSupport=%d loyalty=%d troops=%d->%d cost=%s paid=%s" % [city_id, amount, before_support, before_loyalty, before_troops, after_troops, str(cost), str(paid_cost)])
 	_host.call("_refresh_city_hud_data_bindings")
 	return true
