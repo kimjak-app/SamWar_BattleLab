@@ -5,6 +5,11 @@ extends SceneTree
 #  1. 163 registered (44 + 119); new ids unique and not clashing with the 44; display names unique; design data loads
 #     and no hero carries a runtime_factory_error
 #  2. the 44 definitions are exactly the baseline's (get_hero as sorted-key JSON text)
+#     Queue 61b (Drive 289 ㉮, 클코치 12-08 04:00): the baseline's portrait fields of 9 heroes were edited by hand to the
+#     new expected values - portrait_image "" for 이순신 / 정도전 / 광개토대왕 / 도림 / 관우 / 장비 / 노부나가 / 겐신 and
+#     portrait_path korea_kwon_yul.png for 권율 - and the 34 heroes that had no portrait_path got their official file
+#     (assets/heroes/portraits/<folder>/<folder>_<id>.png), so the hero panel reads the official 512 picture whatever
+#     the runtime faction is. Nothing else changed.
 #  3. new game: city garrisons, the player's owned heroes and every hero runtime state equal the baseline; no new hero
 #     is stationed, owned, has a runtime state, or sits in an unclaimed city
 #     Queue 46 (PLACEMENT_A): a new game is now 배치 A, so 3 checks the placement instead of the 6b6bc2f baseline — every

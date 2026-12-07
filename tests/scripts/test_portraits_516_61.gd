@@ -7,16 +7,20 @@ extends SceneTree
 #     is 512x512 RGB and <= 1 MB
 #  2. the file's sha256 equals the official picture's (all rows; the 42 replaced ones are counted)
 #  3. no picture in the 7 region folders of assets/heroes/portraits is wider or taller than 512 (no 2K original)
-#  4. what the hero panel resolves: the canonical file for every hero except the listed ones, which still read an
-#     older file through their own portrait fields (reported to 클코치; this queue changes pictures only)
+#  4. what the hero panel resolves (WorldMapHeroPortraitHelper): the canonical file
+#     assets/heroes/portraits/<folder>/<folder>_<hero_id>.png for every registered hero, no exception.
+#     Queue 61b (Drive 289 ㉮): the 9 heroes whose own portrait fields named an older file (8 x portrait_image ->
+#     assets/web_battle/portraits/*_portrait.png, 권율 portrait_path -> korea_gwon_yul.png) were fixed in the registry.
 
 const TABLE := "res://data/heroes/source/portrait_official_512_61_20261208.csv"
 const ROOT := "res://assets/heroes/portraits"
 const REPLACED := 42
 const ADDED := ["kwon_yul", "tokugawa_ieyasu"]
 const FOLDERS := ["china", "japan", "korea", "manchuria", "mongol", "steppe", "tibet"]
-## heroes whose own portrait fields point at an older picture, so the panel does not show the official file yet
-const OLD_FIELD_HEROES := ["dorim", "guan_yu", "gwanggaeto", "jeong_do_jeon", "kenshin", "kwon_yul", "nobunaga", "yi_sun_sin", "zhang_fei"]
+## heroes whose own portrait fields point at an older picture (none since queue 61b)
+const OLD_FIELD_HEROES: Array = []
+## queue 61b: the 9 heroes that read an older file until then - the panel must now resolve the official file
+const FIXED_61B := ["dorim", "guan_yu", "gwanggaeto", "jeong_do_jeon", "kenshin", "kwon_yul", "nobunaga", "yi_sun_sin", "zhang_fei"]
 
 var _checks := 0
 var _failures: Array[String] = []
@@ -74,7 +78,10 @@ func _initialize() -> void:
 			not_canonical.append(hero_id)
 	not_canonical.sort()
 	_expect(empty.is_empty(), "4. the hero panel resolves a picture for every registered hero %s" % str(empty))
-	_expect(not_canonical == OLD_FIELD_HEROES, "4. the panel shows the official file except for the 9 heroes whose own portrait fields name an older file %s" % str(not_canonical))
+	_expect(not_canonical == OLD_FIELD_HEROES, "4. the panel shows the official file for every registered hero (not canonical: %s)" % str(not_canonical))
+	var still_old := FIXED_61B.filter(func(h): return not str(HeroDefinitionRegistry.get_hero(h).get("portrait_image", "")).is_empty() or str(HeroDefinitionRegistry.get_hero(h).get("portrait_path", "")).contains("gwon_yul"))
+	var wrong_hash := FIXED_61B.filter(func(h): return FileAccess.get_sha256(WorldMapHeroPortraitHelper.get_hero_portrait_path(HeroDefinitionRegistry.get_hero(h))) != str(rows[h].sha256))
+	_expect(still_old.is_empty() and wrong_hash.is_empty(), "5. queue 61b: the 9 heroes have no old portrait field and the panel's file is the official picture (old field %s, wrong picture %s)" % [str(still_old), str(wrong_hash)])
 	print("[PORTRAITS_516_61] heroes=%d replaced=%d added=%s old-field=%s" % [rows.size(), replaced, str(added), str(not_canonical)])
 	print("[PORTRAITS_516_61] checks=%d failures=%s" % [_checks, str(_failures)])
 	quit(0 if _failures.is_empty() else 1)
