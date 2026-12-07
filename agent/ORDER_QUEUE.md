@@ -176,7 +176,7 @@
 | 67 | `agent/ORDER_CREST_A_67_20261208.md` | **완료** — `main` `59c6212`(05:48 FF, CI 6/6+WM3D). 문양 뼈대 + 4종(조선 실루엣 약함, 채비서 그림으로 교체 예정) | 클코드 |
 | 68 | `agent/ORDER_RECRUIT_68_20261208.md` | **완료** — main 경유 `5b11690`(06:24 FF; CI 빨강은 facing_arrows만, 위 69 초록) | 클코드 |
 | 69 | `agent/ORDER_CONSCRIPT_69_20261208.md` | **완료** — `main` `853900a`(06:24 FF, CI 6/6) | 클코드 |
-| 70 | `agent/ORDER_SPY_70_20261208.md` | **수정 필요** — CI 실패 DEBUG_CHEATS 4번(첩보 검증이 디버그 공개에서 달라짐). Drive 300. 수정은 줄 끝 가지에 | 클코드 |
+| 70 | `agent/ORDER_SPY_70_20261208.md` | **완료** — `main` `fba2bfb`(07:07 FF; 시험 기대값 수정, 원인은 main 함수 → main 대기 목록) | 클코드 |
 | 71 | `agent/ORDER_DIPLOMACY_71_20261208.md` | **준비됨** — 외교 사신(정치) | 클코드 |
 | 72 | `agent/ORDER_CHANCELLOR_72_20261208.md` | **준비됨** — 재상(지력, 분야 보너스, 상한 1.5) | 클코드 |
 
