@@ -140,7 +140,7 @@ static func busy_turns_left(worldmap: Node, hero_id: String) -> int:
 ## " [파견 2턴]" for a dispatched officer, "" otherwise (the same shape as the wounded badge).
 static func badge_text(worldmap: Node, hero_id: String) -> String:
 	if not is_busy(worldmap, hero_id):
-		return ""
+		return " [재상]" if WorldMapChancellor.is_chancellor(worldmap, hero_id) else ""
 	return (" [부상 %d턴]" if busy_reason(worldmap, hero_id) == "wounded" else " [파견 %d턴]") % busy_turns_left(worldmap, hero_id)
 
 
@@ -160,6 +160,8 @@ static func candidates(worldmap: Node, city_id: String, command_id: String) -> A
 	for hero_id_variant in worldmap.call("_get_city_stationed_hero_ids_for_battle_context", city_id):
 		var hero_id := str(hero_id_variant)
 		if hero_id.is_empty() or bool(worldmap.call("_is_hero_captured_for_battle", hero_id)) or is_busy(worldmap, hero_id):
+			continue
+		if WorldMapChancellor.is_chancellor(worldmap, hero_id):   # Queue 72: the chancellor stays at court
 			continue
 		var hero: Dictionary = worldmap.call("_get_hero_entry", hero_id)
 		if hero.is_empty():
@@ -188,6 +190,8 @@ static func dispatch(worldmap: Node, hero_id: String, command_id: String, turns:
 		return {"ok": false, "reason": "missing_hero"}
 	if is_busy(worldmap, hero_id):
 		return {"ok": false, "reason": EXCLUSION_REASON}
+	if WorldMapChancellor.is_chancellor(worldmap, hero_id):   # Queue 72
+		return {"ok": false, "reason": "chancellor"}
 	if bool(worldmap.call("_is_hero_captured_for_battle", hero_id)):
 		return {"ok": false, "reason": str(worldmap.call("_get_hero_battle_exclusion_reason", hero_id))}
 	var length := busy_turns(command_id) if turns < 0 else turns

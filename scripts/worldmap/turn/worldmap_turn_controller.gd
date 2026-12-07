@@ -164,6 +164,7 @@ func finish_enemy_turn() -> void:
 	_do("set_player_state", ["turn_resolution_state", turn_resolution_state])
 	var domestic_summary := ""
 	if _domestic_apply_pending:
+		_apply_chancellor_research(source_turn)   # Queue 72: before this turn's own research step
 		domestic_summary = str(_do("apply_domestic_turn"))
 		_domestic_apply_pending = false
 		_do("set_player_state", ["domestic_apply_pending", false])
@@ -247,6 +248,14 @@ func _resolve_officer_actions(source_turn: int) -> Array:
 	if world_map == null or not world_map.has_method("_get_current_world_turn_number_mvp"):
 		return []
 	return WorldMapRecruit.resolve_turn(world_map, source_turn)
+
+
+## Queue 72: the chancellor's research speed. Once per turn (the turn is noted), so re-entering after a load adds nothing.
+func _apply_chancellor_research(source_turn: int) -> Array:
+	var world_map := get_parent()
+	if world_map == null or not world_map.has_method("_get_current_world_turn_number_mvp"):
+		return []
+	return WorldMapChancellor.apply_research_turn(world_map, source_turn)
 
 
 func advance_world_turn() -> void:

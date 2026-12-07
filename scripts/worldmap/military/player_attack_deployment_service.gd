@@ -48,9 +48,10 @@ func build_payload(source_city_id: String, target_city_id: String, mode: String 
 
 
 ## Queue 65: an officer sent on a command (파견 중) cannot march. The host of the query bridge is the world map.
+## Queue 72: neither can the chancellor.
 func _is_hero_dispatched(hero_id: String) -> bool:
 	var host: Object = _query.get_object() if _query.is_valid() else null
-	return host is Node and host.has_method("_get_current_world_turn_number_mvp") and WorldMapOfficerDispatch.is_busy(host as Node, hero_id)
+	return host is Node and host.has_method("_get_current_world_turn_number_mvp") and (WorldMapOfficerDispatch.is_busy(host as Node, hero_id) or WorldMapChancellor.is_chancellor(host as Node, hero_id))
 
 
 func get_deployable_heroes(city_id: String) -> Array[Dictionary]:

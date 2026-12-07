@@ -78,5 +78,12 @@
 		"politics_weight": 0.3,
 		"chance_min": 0.05,
 		"chance_max": 0.95
+	},
+	"chancellor": {
+		"_rule": "임시값(큐 72). 연구 속도 배수 = min(1 + 지력/100 × intelligence_weight + 분야 보너스, max_multiplier). 분야 보너스 field_bonus: 군사 기술(military, nation_military) = 지휘 field_stat_min 이상, 내정·경제 기술(agri, fish, commerce, nation_admin, nation_economy) = 정치 field_stat_min 이상. nation_diplomacy는 분야 없음. 재상을 바꾸면 다음 턴부터 적용.",
+		"intelligence_weight": 0.3,
+		"field_bonus": 0.1,
+		"field_stat_min": 80,
+		"max_multiplier": 1.5
 	}
 }

@@ -55,6 +55,9 @@ var _popup_buttons: HBoxContainer = null
 var _officer_picker: WorldMapOfficerPicker = null   # Queue 65: shown in the military popup
 var _spy_officer_picker: WorldMapOfficerPicker = null   # Queue 70: inside main's 첩보 card (정탐 sends this officer)
 var _envoy_picker: WorldMapOfficerPicker = null   # Queue 71: inside main's 외교 card (the envoy)
+var _chancellor_slot: VBoxContainer = null   # Queue 72: the 재상 seat inside the tech window
+var _chancellor_label: Label = null
+var _chancellor_picker: WorldMapOfficerPicker = null
 var _ronin_list: VBoxContainer = null               # Queue 66: the ronin of one city
 var _ronin_scroll: ScrollContainer = null
 var _ronin_city_id := ""
@@ -166,7 +169,62 @@ func _process(_delta: float) -> void:
 		_adopt_trade_menu()
 	_refresh_spy_officer_picker()
 	_refresh_envoy_picker()
+	_refresh_chancellor_slot()
 	_layout_center()
+
+
+## Queue 72: the 재상 seat of the tech window (main's DomesticTechTreeOverlayContent, under its header row): who sits,
+## the research speed, and a list (지력 high first) to seat somebody else. A change counts from the next turn.
+func _refresh_chancellor_slot() -> void:
+	WorldMapChancellor.sync_office(world_map)   # a change made anywhere (the left panel's dropdown too) is noted on its turn
+	if not world_map.has_method("_is_domestic_tech_tree_overlay_open_mvp") or not bool(world_map.call("_is_domestic_tech_tree_overlay_open_mvp")):
+		return
+	if _chancellor_slot == null or not is_instance_valid(_chancellor_slot):
+		var content := world_map.find_child("DomesticTechTreeOverlayContent", true, false)
+		if content == null:
+			return
+		_chancellor_slot = VBoxContainer.new()
+		_chancellor_slot.name = "ChancellorSlot"
+		_chancellor_slot.add_theme_constant_override("separation", 4)
+		var row := HBoxContainer.new()
+		row.name = "ChancellorSlotRow"
+		row.add_theme_constant_override("separation", 8)
+		_chancellor_slot.add_child(row)
+		_chancellor_label = Label.new()
+		_chancellor_label.name = "ChancellorSlotLabel"
+		_chancellor_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(_chancellor_label)
+		var change := Button.new()
+		change.name = "ChancellorChangeButton"
+		change.text = "재상 고르기"
+		change.pressed.connect(func() -> void: _chancellor_picker.visible = not _chancellor_picker.visible)
+		row.add_child(change)
+		var clear := Button.new()
+		clear.name = "ChancellorClearButton"
+		clear.text = "비우기"
+		clear.pressed.connect(func() -> void: _appoint_chancellor(""))
+		row.add_child(clear)
+		_chancellor_picker = WorldMapOfficerPicker.new()
+		_chancellor_picker.name = "ChancellorPicker"
+		_chancellor_picker.visible = false
+		_chancellor_picker.officer_selected.connect(_appoint_chancellor)
+		_chancellor_slot.add_child(_chancellor_picker)
+		content.add_child(_chancellor_slot)
+		content.move_child(_chancellor_slot, mini(1, content.get_child_count() - 1))
+	var current := WorldMapChancellor.chancellor_id(world_map)
+	if not current.is_empty():
+		_chancellor_picker.selected_hero_id = current   # the list shows who sits; nobody is seated by opening it
+	_chancellor_picker.show_rows(WorldMapChancellor.candidates(world_map), "chancellor")
+	var research := WorldMapChancellor.national_research_text(world_map)
+	_chancellor_label.text = WorldMapChancellor.summary_text(world_map) + ("" if research.is_empty() else "\n" + research)
+
+
+func _appoint_chancellor(hero_id: String) -> void:
+	if not WorldMapChancellor.appoint(world_map, hero_id):
+		return
+	world_map.call("_refresh_left_world_status_panel")
+	if world_map.has_method("_refresh_domestic_tech_tree_overlay_mvp"):
+		world_map.call("_refresh_domestic_tech_tree_overlay_mvp")
 
 
 ## Queue 71: the same for main's 외교 card (DiplomacyActionCard / DiplomacyActionContent): the envoy, 정치 high first.
