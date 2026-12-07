@@ -6,7 +6,7 @@ extends RefCounted
 ##   field bonus (+field_bonus) when the tech's field matches the chancellor:
 ##     military techs (categories military, nation_military)                       지휘 >= field_stat_min
 ##     domestic / economy techs (agri, fish, commerce, nation_admin, nation_economy)  정치 >= field_stat_min
-##     nation_diplomacy: no field (the order names only the two)
+##     diplomacy techs (nation_diplomacy) count with them: 정치 >= field_stat_min (APPROVALS 12-08 07:50, "외교 = 정치")
 ##   A new chancellor counts from the next turn; on the turn of the change research runs at base speed.
 ##   The chancellor cannot march and cannot be sent on a command (WorldMapOfficerDispatch leaves them out).
 ## Numbers: data/worldmap/officer_actions_tuning.json "chancellor" (임시).
@@ -24,9 +24,10 @@ const FIELD_DOMESTIC := "domestic"
 const FIELD_OF_CATEGORY := {
 	"military": FIELD_MILITARY, "nation_military": FIELD_MILITARY,
 	"agri": FIELD_DOMESTIC, "fish": FIELD_DOMESTIC, "commerce": FIELD_DOMESTIC, "nation_admin": FIELD_DOMESTIC, "nation_economy": FIELD_DOMESTIC,
+	"nation_diplomacy": FIELD_DOMESTIC,
 }
 const FIELD_STAT := {FIELD_MILITARY: "leadership", FIELD_DOMESTIC: "politics"}
-const FIELD_LABEL := {FIELD_MILITARY: "군사", FIELD_DOMESTIC: "내정·경제"}
+const FIELD_LABEL := {FIELD_MILITARY: "군사", FIELD_DOMESTIC: "내정·경제·외교"}
 
 static var _catalog: WorldMapDomesticTechCatalog = null
 
@@ -178,6 +179,8 @@ static func candidates(worldmap: Node) -> Array[Dictionary]:
 	if worldmap == null or not worldmap.has_method("_get_player_chancellor_candidate_hero_ids"):
 		return rows
 	for hero_id in worldmap.call("_get_player_chancellor_candidate_hero_ids"):
+		if WorldMapOfficerDispatch.is_busy(worldmap, str(hero_id)):   # APPROVALS 12-08 07:50: an officer who is away cannot be seated
+			continue
 		rows.append(WorldMapOfficerDispatch.build_row(str(hero_id), worldmap.call("_get_hero_entry", str(hero_id)), "chancellor"))
 	return WorldMapOfficerDispatch.sort_rows(rows)
 

@@ -78,8 +78,8 @@ func _check_fields() -> void:
 	var fields := {}
 	for category in catalog.get_categories().keys():
 		fields[category] = WorldMapChancellor.field_of_category(str(category))
-	_expect(fields == {"agri": "domestic", "fish": "domestic", "commerce": "domestic", "military": "military", "nation_admin": "domestic", "nation_economy": "domestic", "nation_military": "military", "nation_diplomacy": ""}, "2. every existing tech category has its field (%s)" % str(fields))
-	_expect(WorldMapChancellor.field_of_tech(TECH_ECONOMY) == "domestic" and WorldMapChancellor.field_of_tech(TECH_MILITARY) == "military" and WorldMapChancellor.field_of_tech(TECH_DIPLOMACY) == "" and WorldMapChancellor.field_of_tech(TECH_CITY) == "domestic" and WorldMapChancellor.field_of_tech("no_such_tech") == "", "2. techs read their field from their category")
+	_expect(fields == {"agri": "domestic", "fish": "domestic", "commerce": "domestic", "military": "military", "nation_admin": "domestic", "nation_economy": "domestic", "nation_military": "military", "nation_diplomacy": "domestic"}, "2. every existing tech category has its field; diplomacy counts with 정치 (APPROVALS 12-08 07:50) (%s)" % str(fields))
+	_expect(WorldMapChancellor.field_of_tech(TECH_ECONOMY) == "domestic" and WorldMapChancellor.field_of_tech(TECH_MILITARY) == "military" and WorldMapChancellor.field_of_tech(TECH_DIPLOMACY) == "domestic" and WorldMapChancellor.field_of_tech(TECH_CITY) == "domestic" and WorldMapChancellor.field_of_tech("no_such_tech") == "", "2. techs read their field from their category")
 	var at := func(leadership: int, politics: int) -> Dictionary: return {"leadership": leadership, "politics": politics, "intelligence": 50}
 	_expect(not WorldMapChancellor.field_matches(at.call(79, 79), "military") and WorldMapChancellor.field_matches(at.call(80, 0), "military") and not WorldMapChancellor.field_matches(at.call(100, 79), "domestic") and WorldMapChancellor.field_matches(at.call(0, 80), "domestic") and not WorldMapChancellor.field_matches(at.call(100, 100), ""), "2. the field needs 지휘 / 정치 80: 79 no, 80 yes; no field, no bonus")
 	_expect(is_equal_approx(WorldMapChancellor.multiplier(at.call(80, 79), "military"), 1.25) and is_equal_approx(WorldMapChancellor.multiplier(at.call(80, 79), "domestic"), 1.15) and is_equal_approx(WorldMapChancellor.multiplier(at.call(80, 80), ""), 1.15), "2. 지력 50: x1.25 in the matching field, x1.15 elsewhere")
@@ -146,7 +146,7 @@ func _check_other_field() -> void:
 	_forget(TECH_DIPLOMACY)
 	_start_national(TECH_DIPLOMACY, 10)
 	_end_turn()
-	_expect(is_equal_approx(_carry("national:%s" % TECH_DIPLOMACY), 0.288) and not (_state().get(WorldMapChancellor.CARRY_KEY, {}) as Dictionary).has("national:%s" % TECH_MILITARY), "5. a diplomacy tech has no field: carry 0.288; the replaced research's carry is gone")
+	_expect(is_equal_approx(_carry("national:%s" % TECH_DIPLOMACY), 0.288) and not (_state().get(WorldMapChancellor.CARRY_KEY, {}) as Dictionary).has("national:%s" % TECH_MILITARY), "5. a diplomacy tech counts with 정치, and 이순신 (정치 78) is under 80: carry 0.288; the replaced research's carry is gone")
 
 
 # ---------------------------------------------------------------- 6
@@ -208,6 +208,11 @@ func _check_excluded() -> void:
 	var service: Object = _main.call("_ensure_player_attack_deployment_service")
 	var marching := (service.call("get_deployable_heroes", CITY) as Array).map(func(row): return str(row.hero_id))
 	_expect(not marching.has(SCHOLAR) and marching.has(ADMIRAL) and marching.size() == 5, "8. the chancellor is not in the sortie list (%s)" % str(marching))
+	# APPROVALS 12-08 07:50: an officer who is away cannot be seated
+	_expect(WorldMapOfficerDispatch.dispatch(_main, "kwon_yul", "conscript").get("ok", false) and not WorldMapChancellor.candidates(_main).any(func(row: Dictionary) -> bool: return str(row.hero_id) == "kwon_yul")
+		and not WorldMapChancellor.appoint(_main, "kwon_yul") and WorldMapChancellor.chancellor_id(_main) == SCHOLAR, "8. a dispatched officer is not in the 재상 list and cannot be seated")
+	WorldMapOfficerDispatch.release(_main, "kwon_yul")
+	_expect(WorldMapChancellor.candidates(_main).any(func(row: Dictionary) -> bool: return str(row.hero_id) == "kwon_yul"), "8. back from the dispatch the officer is in the 재상 list again")
 	_seat("")
 	var back := (service.call("get_deployable_heroes", CITY) as Array).map(func(row): return str(row.hero_id))
 	_expect(back.has(SCHOLAR) and back.size() == 6 and WorldMapOfficerDispatch.candidates(_main, CITY, "conscript").size() == 6 and WorldMapOfficerDispatch.badge_text(_main, SCHOLAR) == "", "8. with the seat emptied the officer is back in both lists")
