@@ -145,8 +145,8 @@ func _run() -> void:
 		await process_frame
 	_main = current_scene
 	_placement = Placement.load_placement(HeroDefinitionRegistry.HERO_DATA, _main.get("CITY_HUD_DATA"))
-	_expect(bool(_placement.ok) and _placement.city_order.size() == 56 and _placement.faction_ids.size() == 47 and _placement.hero_city.size() == 243,
-		"placement data: 56 cities, 47 factions, 243 heroes, no error %s" % str(_placement.errors))
+	_expect(bool(_placement.ok) and _placement.city_order.size() == 56 and _placement.faction_ids.size() == 47 and _placement.hero_city.size() == 245,
+		"placement data: 56 cities, 47 factions, 245 heroes, no error %s" % str(_placement.errors))
 	_check_world("1. new game")
 	_check_city_values()
 	var snapshot := _snapshot()
@@ -209,7 +209,7 @@ func _check_world(label: String) -> void:
 		elif not owner.is_empty() or not (entry.get("stationed_hero_ids", []) as Array).is_empty():
 			bad.append("unclaimed %s owner %s heroes %s" % [city_id, owner, str(entry.get("stationed_hero_ids"))])
 	_expect(bad.is_empty(), "%s: 56 cities as the JSON, 9 unclaimed empty, markers = runtime owner %s" % [label, str(bad.slice(0, 6))])
-	_expect(seen.size() == 243 and dup.is_empty(), "%s: 243 stationed, duplicates %s" % [label, str(dup)])
+	_expect(seen.size() == 245 and dup.is_empty(), "%s: 245 stationed, duplicates %s" % [label, str(dup)])
 	var missing: Array = []
 	for faction_id in _placement.faction_ids:
 		if int(faction_cities.get(faction_id, 0)) < 1:

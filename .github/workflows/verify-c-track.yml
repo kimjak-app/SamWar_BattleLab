@@ -449,6 +449,7 @@ jobs:
             tests/scripts/test_aizu_57b.gd
             tests/scripts/test_factions_211_58.gd
             tests/scripts/test_yangmanchun_59.gd
+            tests/scripts/test_founders_60.gd
           )
           index=$(cat "$RUNNER_TEMP/ci_test_index" 2>/dev/null || echo 0)
           for test_script in "${tests[@]}"; do

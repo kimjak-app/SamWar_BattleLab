@@ -1701,6 +1701,41 @@
       "region": "한반도",
       "stats": {"leadership": 88, "martial": 80, "intelligence": 84, "politics": 76},
       "battle_multipliers": {"land": 1.1, "naval": 0.8}
+    },
+    {
+      "hero_id": "seon_deok",
+      "display_name": "선덕여왕",
+      "region": "한반도",
+      "stats": {"leadership": 86, "martial": 40, "intelligence": 94, "politics": 96},
+      "battle_multipliers": {"land": 0.9, "naval": 0.8}
+    },
+    {
+      "hero_id": "nurhaci",
+      "display_name": "누르하치",
+      "region": "중국",
+      "stats": {"leadership": 95, "martial": 90, "intelligence": 82, "politics": 86},
+      "battle_multipliers": {"land": 1.25, "naval": 0.7}
+    },
+    {
+      "hero_id": "hong_tai_ji",
+      "display_name": "홍타이지",
+      "region": "중국",
+      "stats": {"leadership": 90, "martial": 84, "intelligence": 88, "politics": 90},
+      "battle_multipliers": {"land": 1.15, "naval": 0.7}
+    },
+    {
+      "hero_id": "aguda",
+      "display_name": "아골타",
+      "region": "중국",
+      "stats": {"leadership": 94, "martial": 90, "intelligence": 84, "politics": 80},
+      "battle_multipliers": {"land": 1.25, "naval": 0.65}
+    },
+    {
+      "hero_id": "li_yuan_hao",
+      "display_name": "이원호",
+      "region": "중국",
+      "stats": {"leadership": 90, "martial": 86, "intelligence": 82, "politics": 88},
+      "battle_multipliers": {"land": 1.15, "naval": 0.65}
     }
   ]
 }

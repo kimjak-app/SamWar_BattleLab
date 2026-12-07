@@ -160,7 +160,7 @@ func _check_hanseong() -> void:
 			if seen.has(hero_id):
 				dup.append(hero_id)
 			seen[hero_id] = city_id
-	_expect(seen.size() == 243 and dup.is_empty(), "3. 243 stationed heroes (queue 55: 163 + 10; queue 57: + 1; queue 58: + 68), duplicates %s (%d)" % [str(dup), seen.size()])
+	_expect(seen.size() == 245 and dup.is_empty(), "3. 245 stationed heroes (queue 55: 163 + 10; queue 57: + 1; queue 58: + 68), duplicates %s (%d)" % [str(dup), seen.size()])
 
 
 # ---------------------------------------------------------------- 4

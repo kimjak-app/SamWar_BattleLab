@@ -28,9 +28,9 @@ const CITIES := {
 	"hexi": ["xiliang", "서량", "ma_teng", ["ma_teng", "ma_chao", "ma_xiu", "ma_tie"], "cheorwon"],
 	"jeju": ["tamna", "탐라", "go_mal_ro", ["go_mal_ro", "yang_tang", "go_ja_gyeon", "go_bong_rye", "go_deuk_jong"], "hiroshima"],
 	"tosa": ["chosokabe", "조소카베", "chosokabe_kunichika", ["chosokabe_kunichika", "chosokabe_morichika", "chosokabe_chikatada", "kosokabe_chikayasu", "kira_chikasada"], "hiroshima"],
-	"huining": ["jurchen_jin", "금", "wanyan_zonghan", ["wanyan_zonghan", "wanyan_zongwang", "wanyan_loushi", "g255_170", "g255_200"], "cheorwon"],
+	"huining": ["jurchen_jin", "금", "aguda", ["aguda", "wanyan_zonghan", "wanyan_zongwang", "wanyan_loushi", "g255_170"], "cheorwon"],   # queue 60: 아골타 in, 완안은술가 out
 	"shangjing": ["liao", "요", "shuluping", ["shuluping", "han_yan_hui", "xiao_dilie", "g255_187", "g255_245"], "cheorwon"],
-	"xingqing": ["xixia", "서하", "li_de_ming", ["li_de_ming", "empress_liang_xia", "mozang_epang", "g255_210", "g255_238"], "cheorwon"],
+	"xingqing": ["xixia", "서하", "li_yuan_hao", ["li_yuan_hao", "li_de_ming", "empress_liang_xia", "mozang_epang", "g255_210"], "cheorwon"],   # queue 60: 이원호 in, 임득경 out
 	"ordubaliq": ["uyghur", "위구르", "bogu_khagan", ["bogu_khagan", "baoyi_khagan", "ton_baga", "g255_190"], "cheorwon"],
 	"liaodong": ["gongsun_du", "요동 공손", "g255_064", ["g255_064", "g255_065", "g255_066", "g255_067", "g255_068"], "cheorwon"],
 	"nanzhong": ["nanman", "남만", "g255_042", ["g255_042", "g255_043", "g255_044", "g255_045", "g255_046"], "jeonju"],
@@ -46,8 +46,8 @@ const SIX_CITIES := ["cheorwon 6", "gaeseong 6", "hanseong 6", "jeonju 6", "xian
 const UNCLAIMED := ["byeokjin", "changsha", "hitachi", "hizen", "jinju", "kitaomi", "myeongju", "naju", "sangju"]
 const OWNED := 56
 const FACTIONS := 47
-const REGISTERED := 243
-const STATIONED := 243
+const REGISTERED := 248
+const STATIONED := 245
 const BEFORE := 180   # registered before queue 58; the 62 are appended after them
 ## [troops, gold, food] the order names
 const START_SAMPLES := {"xianyang": [200, 450, 240], "hexi": [200, 410, 260], "kagoshima": [120, 290, 140]}
@@ -198,7 +198,7 @@ func _check_world(label: String) -> void:
 		owned += int(owners[owner_id])
 	_expect(owned == OWNED and unclaimed == UNCLAIMED and owners.size() == FACTIONS,
 		"%s: 56 owned cities, 47 factions, the 9 unclaimed (queue 59: 안시성 is 고구려's) are 장사 / 강주 / 명주 / 나주 / 벽진 / 상주 / 미토 / 사가 / 오다니 (%d / %d / %s)" % [label, owned, owners.size(), str(unclaimed)])
-	_expect(seen.size() == STATIONED and dup.is_empty(), "%s: 243 stationed heroes, no hero in two cities %s (%d)" % [label, str(dup), seen.size()])
+	_expect(seen.size() == STATIONED and dup.is_empty(), "%s: 245 stationed heroes, no hero in two cities %s (%d)" % [label, str(dup), seen.size()])
 	var missing: Array = NEW_FACTIONS.filter(func(f): return not owners.has(f))
 	_expect(missing.is_empty() and int(owners.get("nanman", 0)) == 2 and int(owners.get("kyushu_faction", 0)) == 2 and int(owners.get("oda", 0)) == 2 and int(owners.get("wei", 0)) == 2,
 		"%s: the 12 new factions own a city; 남만 / 큐슈(시마즈) / 오다 / 위 own 2 each %s" % [label, str(missing)])
@@ -228,7 +228,7 @@ func _check_six() -> void:
 func _check_officers() -> void:
 	var all_ids: Array = HeroDefinitionRegistry.HERO_DATA.keys()
 	_expect(all_ids.size() == REGISTERED and HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_load_error().is_empty() and HeroDesignDataRegistry.get_all_hero_ids().size() == REGISTERED,
-		"3. 243 registered heroes, the design data loads (%d, '%s')" % [all_ids.size(), HeroDesignDataRegistry.get_load_error()])
+		"3. 248 registered heroes, the design data loads (%d, '%s')" % [all_ids.size(), HeroDesignDataRegistry.get_load_error()])
 	var appended: Array = all_ids.slice(BEFORE, BEFORE + 62)   # later queues append after the 62
 	appended.sort()
 	var want_ids: Array = GENERALS.keys() + UNIQUES.keys()
@@ -244,7 +244,7 @@ func _check_officers() -> void:
 		for row in (JSON.parse_string(FileAccess.get_file_as_string("res://data/heroes/generated/%s.json" % pair[0])) as Dictionary)[pair[1]]:
 			rows[str(row.hero_id)] = row
 		tables[pair[0]] = rows
-	_expect((tables.hero_unique_skills as Dictionary).size() == REGISTERED - GENERALS.size(), "3. unique skills = 243 - 29 general officers = 214 (%d)" % (tables.hero_unique_skills as Dictionary).size())
+	_expect((tables.hero_unique_skills as Dictionary).size() == REGISTERED - GENERALS.size(), "3. unique skills = 248 - 29 general officers = 219 (%d)" % (tables.hero_unique_skills as Dictionary).size())
 	var bad: Array = []
 	for hero_id in GENERALS:
 		var want: Array = GENERALS[hero_id]

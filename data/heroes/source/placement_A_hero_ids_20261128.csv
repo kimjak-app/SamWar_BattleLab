@@ -14,11 +14,11 @@ hero_name,hero_id,city_name
 흑치상지,heukchi_sangji,사비
 복신,bok_sin,사비
 부여풍,buyeo_pung,사비
+선덕여왕,seon_deok,경주
 김춘추,kim_chun_chu,경주
 김유신,kim_yu_sin,경주
 장보고,jang_bo_go,경주
 문무왕,munmu_wang,경주
-김인문,kim_in_mun,경주
 도쿠가와 이에야스,tokugawa_ieyasu,에도
 혼다 마사노부,honda_masanobu,에도
 혼다 타다카츠,honda_tadakatsu,에도
@@ -151,6 +151,8 @@ hero_name,hero_id,city_name
 서온,xu_wen,양주
 이신복,li_shenfu,양주
 대몽,tai_meng,양주
+누르하치,nurhaci,허투알라
+홍타이지,hong_tai_ji,허투알라
 양고리,yangguri,허투알라
 페이잉동,fiongdon,허투알라
 안페양고,anfiyanggu,허투알라
@@ -193,21 +195,21 @@ hero_name,hero_id,city_name
 조소카베 친충,chosokabe_chikatada,토사
 고소카베 지카야스,kosokabe_chikayasu,토사
 기라 지카사다,kira_chikasada,토사
+아골타,aguda,회령
 완안종한,wanyan_zonghan,회령
 완안종망,wanyan_zongwang,회령
 완안누실열,wanyan_loushi,회령
 완안희윤,g255_170,회령
-완안은술가,g255_200,회령
 술률평,shuluping,상경
 한연휘,han_yan_hui,상경
 소적렬,xiao_dilie,상경
 야율사진,g255_187,상경
 한덕양,g255_245,상경
+이원호,li_yuan_hao,흥경
 이덕명,li_de_ming,흥경
 양태후,empress_liang_xia,흥경
 몰장악방,mozang_epang,흥경
 야리왕영,g255_210,흥경
-임득경,g255_238,흥경
 부구가한,bogu_khagan,오르두발릭
 보의가능,baoyi_khagan,오르두발릭
 돈막하,ton_baga,오르두발릭

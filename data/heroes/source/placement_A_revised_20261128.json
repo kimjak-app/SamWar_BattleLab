@@ -1,7 +1,7 @@
 {
   "schema": "eastwar_placement_A_revised_v1",
   "source": "Drive 67 (록비서, 김작 확정 11-28 08:52), section 3",
-  "note": "Reference data for queue 46 only. Queue 45 code does not read this file. Queue 55: 고려(개성 6명), 한성 6명(고경명), 군주 9명 배치, garrison_cap. Queue 57: 다테 아이즈 → 센다이(6명, 다테 마사무네 태수), 아이즈는 배치에서 뺌(빈 성). Queue 57b: 아이즈 = 다테 둘째 성(소성, 태수 오니니와 쓰나모토 1명), 센다이 5명, 6명 예외에서 센다이 뺌(Drive 242). Queue 58 (211안, 김작 12-03 17:03): 새 세력 12(한·서량·탐라·조소카베·금·요·서하·위구르·요동 공손·남만·오과국·남한), 둘째 성 3(가고시마·나고야·운남), 허창 6명(가충·진태), 6명 예외 6성. 55성, 세력 47. Queue 59: 안시성 = 고구려 둘째 성(소성 요새형, 태수 양만춘 1명, 김작 12-03 17:03). 56성.",
+  "note": "Reference data for queue 46 only. Queue 45 code does not read this file. Queue 55: 고려(개성 6명), 한성 6명(고경명), 군주 9명 배치, garrison_cap. Queue 57: 다테 아이즈 → 센다이(6명, 다테 마사무네 태수), 아이즈는 배치에서 뺌(빈 성). Queue 57b: 아이즈 = 다테 둘째 성(소성, 태수 오니니와 쓰나모토 1명), 센다이 5명, 6명 예외에서 센다이 뺌(Drive 242). Queue 58 (211안, 김작 12-03 17:03): 새 세력 12(한·서량·탐라·조소카베·금·요·서하·위구르·요동 공손·남만·오과국·남한), 둘째 성 3(가고시마·나고야·운남), 허창 6명(가충·진태), 6명 예외 6성. 55성, 세력 47. Queue 59: 안시성 = 고구려 둘째 성(소성 요새형, 태수 양만춘 1명, 김작 12-03 17:03). 56성. Queue 60: 세력을 세운 5명(선덕여왕 경주, 누르하치·홍타이지 허투알라, 아골타 회령, 이원호 흥경). 완안은술가·임득경·김인문은 주둔에서 빠짐(등록 유지, 큐 66 재야).",
   "garrison_cap": {
     "default": 5,
     "exceptions": {
@@ -133,8 +133,12 @@
       "faction_id": "silla",
       "home_city": "거점",
       "capital": "true",
-      "governor": "김춘추",
+      "governor": "선덕여왕",
       "stationed": [
+        {
+          "name": "선덕여왕",
+          "registered": true
+        },
         {
           "name": "김춘추",
           "registered": true
@@ -149,10 +153,6 @@
         },
         {
           "name": "문무왕",
-          "registered": false
-        },
-        {
-          "name": "김인문",
           "registered": false
         }
       ],
@@ -1696,8 +1696,16 @@
       "faction_id": "qing",
       "home_city": "거점(신규 제안)",
       "capital": "false",
-      "governor": "양고리",
+      "governor": "누르하치",
       "stationed": [
+        {
+          "name": "누르하치",
+          "registered": true
+        },
+        {
+          "name": "홍타이지",
+          "registered": true
+        },
         {
           "name": "양고리",
           "registered": false
@@ -2058,8 +2066,12 @@
       "faction_id": "jurchen_jin",
       "home_city": "거점(신규 제안)",
       "capital": "false",
-      "governor": "완안종한",
+      "governor": "아골타",
       "stationed": [
+        {
+          "name": "아골타",
+          "registered": true
+        },
         {
           "name": "완안종한",
           "registered": true
@@ -2074,10 +2086,6 @@
         },
         {
           "name": "완안희윤",
-          "registered": true
-        },
-        {
-          "name": "완안은술가",
           "registered": true
         }
       ],
@@ -2166,8 +2174,12 @@
       "faction_id": "xixia",
       "home_city": "거점(신규 제안)",
       "capital": "false",
-      "governor": "이덕명",
+      "governor": "이원호",
       "stationed": [
+        {
+          "name": "이원호",
+          "registered": true
+        },
         {
           "name": "이덕명",
           "registered": true
@@ -2182,10 +2194,6 @@
         },
         {
           "name": "야리왕영",
-          "registered": true
-        },
-        {
-          "name": "임득경",
           "registered": true
         }
       ],

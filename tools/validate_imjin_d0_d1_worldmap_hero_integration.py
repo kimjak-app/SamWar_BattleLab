@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GENERATED = ROOT / "data" / "heroes" / "generated"
-EXPECTED_COUNT = 243   # queue 45: 44 + the 119 roster heroes; queue 55: + the 16 lords; queue 57: + 다테 마사무네; queue 58: + 62; queue 59: + 1
+EXPECTED_COUNT = 248   # queue 45: 44 + the 119 roster heroes; queue 55: + the 16 lords; queue 57: + 다테 마사무네; queue 58: + 62; queue 59: + 1; queue 60: + 5
 EXPECTED_GENERAL_COUNT = 29   # queue 58: the general officers among them (no unique skill)
 GENERAL_ID = re.compile(r"^g255_[0-9]{3}$")
 NEW_HEROES = {
