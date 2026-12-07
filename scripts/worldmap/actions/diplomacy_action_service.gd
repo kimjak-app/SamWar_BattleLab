@@ -65,10 +65,15 @@ func execute(
 	var cost_variant: Variant = validation.get("cost", {})
 	var cost: Dictionary = cost_variant if cost_variant is Dictionary else {}
 	var payment_result := prepaid_payment if not prepaid_payment.is_empty() else apply_diplomacy_resource_cost(host, cost)
+	# Queue 71: the immediate path sends the envoy here; a request sent it when it was submitted.
+	var envoy := {"envoy_id": str(prepaid_payment.get("envoy_id", "")), "envoy_name": str(prepaid_payment.get("envoy_name", ""))}
+	if prepaid_payment.is_empty():
+		envoy = WorldMapEnvoyMission.send(host.get("_host") as Node, str(validation.get("envoy_id", "")))
 	if action_id == ACTION_ALLIANCE_PROPOSAL:
 		var prepaid_validation := validation.duplicate(true)
 		prepaid_validation["payment"] = payment_result
 		var alliance_result := apply_alliance_action(host, prepaid_validation)
+		alliance_result.merge(envoy)   # the stored last result is this same dictionary
 		_set_status(host, alliance_result)
 		return alliance_result
 	var before_score := int(validation.get("before_score", DEFAULT_RELATION_SCORE))
@@ -112,6 +117,7 @@ func execute(
 	}
 	if not agreement_payload.is_empty():
 		result["agreement"] = agreement_payload
+	result.merge(envoy)
 	host.call("_sync_diplomacy_action_mirror_state_from_relations")
 	_store_last_result(host, result)
 	_set_status(host, result)
@@ -168,6 +174,8 @@ static func validate_action(action_id: String, context: Dictionary) -> Dictionar
 			return {"ok": false, "reason": "already_allied", "message": "이미 동맹 관계입니다.", "status": status, "alliance_turns": active_alliance_turns, "action_id": action_id, "target_city_id": resolved_city_id, "target_faction_id": target_faction_id}
 	var cost_variant: Variant = context.get("cost", {})
 	var cost: Dictionary = cost_variant if cost_variant is Dictionary else {}
+	if bool(context.get("envoy_required", false)) and str(context.get("envoy_id", "")).is_empty():   # Queue 71
+		return {"ok": false, "reason": "no_envoy", "message": "보낼 장수가 없습니다.", "cost": cost, "action_id": action_id, "target_city_id": resolved_city_id, "target_faction_id": target_faction_id}
 	var payment_check_variant: Variant = context.get("payment_check", {})
 	var payment_check: Dictionary = payment_check_variant if payment_check_variant is Dictionary else {}
 	if not bool(payment_check.get("ok", false)):
@@ -185,6 +193,7 @@ static func validate_action(action_id: String, context: Dictionary) -> Dictionar
 		"before_score": score,
 		"before_status": status,
 		"message": str(definition.get("message", "")),
+		"envoy_id": str(context.get("envoy_id", "")),
 	}
 	if action_id == ACTION_ALLIANCE_PROPOSAL:
 		result["alliance_turns"] = maxi(1, int(context.get("alliance_turns", definition.get("alliance_turns", ACTION_ALLIANCE_TURNS))))
@@ -253,7 +262,9 @@ func calculate_alliance_acceptance_chance(host: Object, target_faction_id: Strin
 	var package_bonus := int(floor(float(package.get("gold", 0)) / 20.0)) + int(floor(float(package.get("silk", 0)) / 10.0))
 	var duration_penalty := maxi(0, duration_turns - LEGACY_TRADE_AGREEMENT_TURNS)
 	var base_chance := score + package_bonus - duration_penalty
-	return int(host.call("_get_modified_diplomacy_success_chance_mvp", base_chance, ACTION_ALLIANCE_PROPOSAL, target_faction_id))
+	var chance := int(host.call("_get_modified_diplomacy_success_chance_mvp", base_chance, ACTION_ALLIANCE_PROPOSAL, target_faction_id))
+	# Queue 71: the envoy's 정치 moves the rate: clamp(p + (정치 - 60) / 100 x 0.30, 0.05, 0.95).
+	return WorldMapEnvoyMission.adjusted_percent(host.get("_host") as Node, chance)
 
 
 func propose_alliance(host: Object, target_faction_id: String, resource_package: Dictionary, duration_turns: int, prepaid_payment: Dictionary = {}) -> bool:

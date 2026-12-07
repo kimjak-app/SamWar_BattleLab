@@ -124,6 +124,8 @@ func _check_acceptance_and_wrapper_parity() -> void:
 	var duration := int(definition.get("alliance_turns", 0))
 	var base_chance := 55 + int(floor(float(package.get("gold", 0)) / 20.0)) + int(floor(float(package.get("silk", 0)) / 10.0)) - maxi(0, duration - Service.LEGACY_TRADE_AGREEMENT_TURNS)
 	var expected := int(_worldmap.call("_get_modified_diplomacy_success_chance_mvp", base_chance, "alliance_proposal", faction_id))
+	# Queue 71: the envoy's 정치 moves the rate: clamp(p + (정치 - 60) / 100 x 0.30, 0.05, 0.95).
+	expected = WorldMapEnvoyMission.adjusted_percent(_worldmap, expected)
 	var wrapped_chance := int(_worldmap.call("_ensure_diplomacy_controller").call("_calculate_alliance_acceptance_chance", faction_id, package, duration))
 	var direct_chance := int(_service.call("calculate_alliance_acceptance_chance", _worldmap.call("_ensure_diplomacy_controller"), faction_id, package, duration))
 	_expect(wrapped_chance == direct_chance and direct_chance == expected, "acceptance formula and modifier parity")

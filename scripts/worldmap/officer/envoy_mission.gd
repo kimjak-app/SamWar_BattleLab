@@ -6,9 +6,8 @@ extends RefCounted
 ##   an existing success rate p (0..100) becomes clamp(p + (정치 - politics_pivot) x politics_weight, chance_min, chance_max)
 ##   Today the only rate is the 동맹 제안 acceptance score; 사절 파견 / 조공 / 교역 협정 / 관계 회복 always
 ##   succeed, so for them only the envoy is chosen and sent.
-##   The 동맹 rate itself lives in diplomacy_action_service.gd, which the extraction guards freeze: applying
-##   adjusted_percent there waits for an approved re-pin (approval request of queue 71). Until then the rule and its
-##   bounds are here and tested, and every action already needs and sends its envoy (the request ledger asks).
+##   This branch applies the rule to the 동맹 rate in diplomacy_action_service.gd (calculate_alliance_acceptance_chance)
+##   and puts the envoy into the validation; the extraction guards freeze those files, so it waits for a re-pin.
 ## Numbers: data/worldmap/officer_actions_tuning.json "diplomacy" (임시). The envoy is any free officer of the
 ## player's cities, 정치 high first; a window sets requested_officer_id, without one the best goes.
 ## A request waits for the turn end with its envoy already away: while the ledger settles it, `resolving` is on and
