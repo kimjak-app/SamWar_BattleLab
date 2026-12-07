@@ -284,7 +284,16 @@ func _check_intel(main: Node, ctl: Node) -> void:
 	_expect(((main.get("_player_state") as Dictionary).get("city_intel", {}) as Dictionary) == intel_before, "4. city_intel unchanged (not written)")
 	_expect(presenter.get_city_intel_entry(OWN_CITY) == own_entry_before, "4. own city entry unaffected")
 	var check_on: Dictionary = spy_controller.validate_spy_action("gather_info", enemy)
-	_expect(check_on == check_before, "4. normal spy validation unchanged with the reveal on")
+	# Queue 70: 정탐 is now allowed here (an officer goes; before, it was refused for want of a chancellor, so both
+	# results were the same refusal). With the reveal on, main's enemy baseline reads the revealed entry and applies
+	# the city's spy resistance, so the two chances move; everything else - who goes, the officer's own chance, what
+	# is learned - must not. (The baseline lives in worldmap_main.gd: reported as a main item.)
+	var same_but_chances := true
+	for key in check_before:
+		if key != "success_chance" and key != "detection_chance" and check_on.get(key) != check_before[key]:
+			same_but_chances = false
+	_expect(same_but_chances and check_on.size() == check_before.size() and bool(check_on.get("ok", false)), "4. normal spy validation unchanged with the reveal on (but for the enemy resistance on the two chances)")
+	_expect(int(check_on.get("success_chance", 0)) <= int(check_before.get("success_chance", 0)) and int(check_before.get("success_chance", 0)) - int(check_on.get("success_chance", 0)) <= 12 and int(check_on.get("detection_chance", 0)) >= int(check_before.get("detection_chance", 0)) and int(check_on.get("detection_chance", 0)) - int(check_before.get("detection_chance", 0)) <= 10, "4. the reveal only adds the enemy's resistance: success %d -> %d, detection %d -> %d" % [int(check_before.get("success_chance", 0)), int(check_on.get("success_chance", 0)), int(check_before.get("detection_chance", 0)), int(check_on.get("detection_chance", 0))])
 	_expect(service.get("_adapter") == spy_controller, "4. normal spy call keeps the same _adapter")
 	# An existing _adapter is not overwritten.
 	var sentinel: Variant = spy_controller
