@@ -62,6 +62,11 @@ static func submit_player_diplomacy(host: Object, action_id: String, target_city
 		return _store_submit_failure(host, _failure(turn, action_id, validation, "invalid_action", "외교 행동을 확인할 수 없습니다."))
 	if _pending_count(host, source_faction_id, target_faction_id, DOMAIN_DIPLOMACY) >= MAX_PENDING_PER_PAIR_AND_DOMAIN:
 		return _store_submit_failure(host, _failure(turn, action_id, validation, "pending_request", "이 세력에 대한 외교 요청이 이미 접수되어 있습니다. 다음 턴 결과를 기다리십시오."))
+	# Queue 71: every player diplomacy action sends an envoy (정치). Asked here, before anything is paid.
+	var world_map := host.get("_host") as Node
+	var envoy_id := WorldMapEnvoyMission.officer_id(world_map) if WorldMapEnvoyMission.is_required(world_map) else ""
+	if WorldMapEnvoyMission.is_required(world_map) and envoy_id.is_empty():
+		return _store_submit_failure(host, _failure(turn, action_id, validation, "no_envoy", "보낼 장수가 없습니다."))
 	var cost: Dictionary = validation.get("cost", {}) if validation.get("cost", {}) is Dictionary else {}
 	var before_stocks := _player_payment_city_stocks(host)
 	var payment: Dictionary = service.apply_diplomacy_resource_cost(host, cost) if RESERVE_COST_ON_SUBMIT else {}
@@ -73,6 +78,8 @@ static func submit_player_diplomacy(host: Object, action_id: String, target_city
 	var request := _new_request(host, turn, DOMAIN_DIPLOMACY, action_id, source_faction_id, target_faction_id, str(validation.get("target_city_id", "")))
 	request["reserved_assets"] = reserved
 	request["payment"] = payment.duplicate(true)
+	var envoy := WorldMapEnvoyMission.send(world_map, envoy_id)   # the envoy leaves now; the request keeps who went
+	request.merge(envoy)
 	request["fixed_context"] = {
 		"cost": cost.duplicate(true),
 		"before_score": int(validation.get("before_score", 0)),
@@ -99,6 +106,9 @@ static func submit_player_diplomacy(host: Object, action_id: String, target_city
 		"resolve_turn": int(request.get("resolve_turn", turn)),
 		"message": "%s 요청을 접수했습니다. 결과는 다음 턴에 나옵니다." % str(validation.get("action_label", action_id)),
 	}
+	if not envoy.is_empty():
+		result.merge(envoy)
+		result["message"] = "%s 사신 %s(%d턴 파견)." % [str(result["message"]), str(envoy.envoy_name), int(envoy.envoy_busy_turns)]
 	_set_last_result(host, result)
 	return result
 
@@ -279,7 +289,16 @@ static func _resolve_request(host: Object, request: Dictionary, source_turn: int
 	if prepaid.is_empty():
 		prepaid = {"reserved_assets": (request.get("reserved_assets", {}) as Dictionary).duplicate(true)}
 	prepaid["request_id"] = str(request.get("request_id", ""))
+	prepaid["envoy_id"] = str(request.get("envoy_id", ""))   # Queue 71: the request's own envoy, already away
+	prepaid["envoy_name"] = str(request.get("envoy_name", ""))
+	WorldMapEnvoyMission.resolving = true
+	WorldMapEnvoyMission.resolving_officer_id = str(request.get("envoy_id", ""))
 	var result: Dictionary = service.execute(host, action_id, str(request.get("target_city_id", "")), "", prepaid)
+	WorldMapEnvoyMission.resolving = false
+	WorldMapEnvoyMission.resolving_officer_id = ""
+	if not str(request.get("envoy_id", "")).is_empty():
+		result["envoy_id"] = str(request.get("envoy_id", ""))
+		result["envoy_name"] = str(request.get("envoy_name", ""))
 	var processed := bool(result.get("success", false)) or result.has("accepted")
 	if not processed:
 		return _invalidate(host, request, str(result.get("reason", "validation_failed")), result)

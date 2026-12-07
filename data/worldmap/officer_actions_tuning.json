@@ -8,7 +8,7 @@
 		"recruit": 1,
 		"conscript": 1,
 		"spy": 1,
-		"diplomacy": 2,
+		"diplomacy": 1,
 		"chancellor": 0
 	},
 	"ronin": {
@@ -71,5 +71,12 @@
 		"escape_busy_turns": 3,
 		"wounded_turns": 5,
 		"intel_fresh_turns": 30
+	},
+	"diplomacy": {
+		"_rule": "임시값(큐 71). 외교는 사신 1명 필수, busy_turns.diplomacy 턴 파견. 기존 성공률 p → clamp(p + (정치 − politics_pivot)/100 × politics_weight, chance_min, chance_max). 지금 성공률이 있는 것은 동맹 제안의 수락 점수뿐이다.",
+		"politics_pivot": 60,
+		"politics_weight": 0.3,
+		"chance_min": 0.05,
+		"chance_max": 0.95
 	}
 }

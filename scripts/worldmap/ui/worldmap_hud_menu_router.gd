@@ -54,6 +54,7 @@ var _popup_body: Label = null
 var _popup_buttons: HBoxContainer = null
 var _officer_picker: WorldMapOfficerPicker = null   # Queue 65: shown in the military popup
 var _spy_officer_picker: WorldMapOfficerPicker = null   # Queue 70: inside main's 첩보 card (정탐 sends this officer)
+var _envoy_picker: WorldMapOfficerPicker = null   # Queue 71: inside main's 외교 card (the envoy)
 var _ronin_list: VBoxContainer = null               # Queue 66: the ronin of one city
 var _ronin_scroll: ScrollContainer = null
 var _ronin_city_id := ""
@@ -164,7 +165,28 @@ func _process(_delta: float) -> void:
 	if open_menu != &"trade" and _trade_sub_window() != null:
 		_adopt_trade_menu()
 	_refresh_spy_officer_picker()
+	_refresh_envoy_picker()
 	_layout_center()
+
+
+## Queue 71: the same for main's 외교 card (DiplomacyActionCard / DiplomacyActionContent): the envoy, 정치 high first.
+func _refresh_envoy_picker() -> void:
+	var card: Variant = world_map.get("_diplomacy_action_card")
+	if not (card is Control) or not (card as Control).is_visible_in_tree():
+		return
+	if _envoy_picker == null or not is_instance_valid(_envoy_picker):
+		var content := (card as Control).get_node_or_null("DiplomacyActionContent")
+		if content == null:
+			return
+		_envoy_picker = WorldMapOfficerPicker.new()
+		_envoy_picker.name = "EnvoyPicker"
+		_envoy_picker.officer_selected.connect(func(hero_id: String) -> void:
+			WorldMapEnvoyMission.requested_officer_id = hero_id
+			world_map.call("_refresh_diplomacy_action_card", world_map.get("selected_city_marker")))
+		content.add_child(_envoy_picker)
+		content.move_child(_envoy_picker, mini(2, content.get_child_count() - 1))
+	_envoy_picker.show_rows(WorldMapEnvoyMission.candidates(world_map), WorldMapEnvoyMission.COMMAND)
+	WorldMapEnvoyMission.requested_officer_id = _envoy_picker.get_selected_hero_id()
 
 
 ## Queue 70: main builds the 첩보 card (SpyActionCard / SpyActionContent); the picker is added to it from here, under
