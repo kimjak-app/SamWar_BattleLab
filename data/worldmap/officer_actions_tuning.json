@@ -85,5 +85,10 @@
 		"field_bonus": 0.1,
 		"field_stat_min": 80,
 		"max_multiplier": 1.5
+	},
+	"empty_city": {
+		"_rule": "임시값(큐 73). 빈 성의 수비는 장수 없는 의병 militia_troops 명. 공격을 막아 내면 남은 병력에서 턴마다 militia_regen씩 militia_troops까지 회복. 출전·전투·점령 연결은 승인 대기(보고서 큐 73).",
+		"militia_troops": 80,
+		"militia_regen": 20
 	}
 }
