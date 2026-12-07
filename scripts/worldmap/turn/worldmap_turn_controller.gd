@@ -109,6 +109,7 @@ func run_enemy_turn() -> void:
 	var ai_domestic_result: Dictionary = _as_dictionary(_do("apply_ai_city_production"))
 	var enemy_turn_already_processed := int(_ask("last_enemy_faction_turn_processed_turn")) == turn_number
 	var enemy_turn_result: Dictionary = _as_dictionary(_do("process_enemy_faction_turn"))
+	var ai_officer_result := _run_ai_officer_turn(turn_number, enemy_turn_result)   # Queue 74
 	var invasion_event := {}
 	if not enemy_turn_already_processed:
 		invasion_event = _as_dictionary(_do("roll_enemy_invasion"))
@@ -120,6 +121,7 @@ func run_enemy_turn() -> void:
 	elif not enemy_turn_result.is_empty():
 		_do("set_status", [str(enemy_turn_result.get("summary", "이번 턴 적 행동 처리 완료"))])
 	turn_resolution_state = get_or_restore_resolution_state(turn_number)
+	turn_resolution_state["ai_officer_result"] = ai_officer_result.duplicate(true)
 	turn_resolution_state["stage"] = "enemy_actions_complete"
 	turn_resolution_state["ai_domestic_result"] = ai_domestic_result.duplicate(true)
 	turn_resolution_state["enemy_turn_result"] = enemy_turn_result.duplicate(true)
@@ -192,6 +194,10 @@ func finish_enemy_turn() -> void:
 	if not officer_results.is_empty():
 		turn_result["officer_action_results"] = officer_results.duplicate(true)
 		domestic_summary = ("%s · " % domestic_summary if not domestic_summary.is_empty() else "") + WorldMapRecruit.summary_text(officer_results)
+	var ai_officer_result := WorldMapAiOfficerTurn.last_result(get_parent()) if get_parent() != null else {}   # Queue 74
+	if int(ai_officer_result.get("turn", 0)) == source_turn and not str(ai_officer_result.get("summary", "")).is_empty():
+		turn_result["ai_officer_summary"] = str(ai_officer_result.summary)
+		domestic_summary = ("%s · " % domestic_summary if not domestic_summary.is_empty() else "") + str(ai_officer_result.summary)
 	_do("set_player_state", ["last_turn_resolution_result", turn_result])
 	completed_ids.append(transaction_id)
 	_do("set_player_state", ["completed_turn_resolution_ids", completed_ids])
@@ -248,6 +254,14 @@ func _resolve_officer_actions(source_turn: int) -> Array:
 	if world_map == null or not world_map.has_method("_get_current_world_turn_number_mvp"):
 		return []
 	return WorldMapRecruit.resolve_turn(world_map, source_turn)
+
+
+## Queue 74: the AI factions' officer commands (재상 / 등용 / 모병), once per turn, after the existing AI step.
+func _run_ai_officer_turn(turn_number: int, enemy_turn_result: Dictionary) -> Dictionary:
+	var world_map := get_parent()
+	if world_map == null or not world_map.has_method("_get_enemy_faction_ids_for_turn_mvp"):
+		return {}
+	return WorldMapAiOfficerTurn.run(world_map, turn_number, enemy_turn_result)
 
 
 ## Queue 72: the chancellor's research speed. Once per turn (the turn is noted), so re-entering after a load adds nothing.
