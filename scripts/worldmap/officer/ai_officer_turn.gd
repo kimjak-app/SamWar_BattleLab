@@ -105,6 +105,8 @@ static func free_officers(worldmap: Node, faction_id: String, city_id: String) -
 
 
 ## The AI officer step of `turn`. A second call on the same turn returns the first call's result and changes nothing.
+## Time: 46 factions a turn, so the step asks the existing game for the seats once, reads each faction's officers once,
+## and writes the dispatch records and the city display once at the end (each of those costs 8 - 55 ms a call).
 static func run(worldmap: Node, turn: int, enemy_turn_result: Dictionary) -> Dictionary:
 	if worldmap == null or not worldmap.has_method("_get_enemy_faction_ids_for_turn_mvp"):
 		return {}
@@ -116,25 +118,35 @@ static func run(worldmap: Node, turn: int, enemy_turn_result: Dictionary) -> Dic
 	for action in enemy_turn_result.get("actions", []):
 		if action is Dictionary and str((action as Dictionary).get("action_id", "")) == "reinforce_city":
 			reinforced[str((action as Dictionary).get("faction_id", ""))] = action
+	worldmap.call("_ensure_faction_chancellors_seeded")
+	var seeded: Variant = _state(worldmap).get("faction_chancellors", {})
+	var step := {"sent": {}, "cities_changed": false}
 	var results: Array = []
 	for faction_id_variant in worldmap.call("_get_enemy_faction_ids_for_turn_mvp"):
 		var faction_id := str(faction_id_variant)
 		if faction_id.is_empty() or faction_id == player_faction:
 			continue
+		var rows := officers(worldmap, faction_id)
+		var seat := _seat_of(worldmap, faction_id, rows, seeded if seeded is Dictionary else {})
 		var left := max_commands()
-		for step in [COMMAND_CHANCELLOR, COMMAND_RECRUIT, COMMAND_CONSCRIPT]:
+		for command in [COMMAND_CHANCELLOR, COMMAND_RECRUIT, COMMAND_CONSCRIPT]:
 			if left <= 0:
 				break
 			var row := {}
-			match step:
-				COMMAND_CHANCELLOR: row = _seat_chancellor(worldmap, faction_id)
-				COMMAND_RECRUIT: row = _recruit(worldmap, faction_id, turn)
-				COMMAND_CONSCRIPT: row = _conscript(worldmap, faction_id, reinforced.get(faction_id, {}))
+			match command:
+				COMMAND_CHANCELLOR:
+					row = _seat_chancellor(worldmap, faction_id, rows, seat)
+					seat = str(row.get("officer_id", seat))
+				COMMAND_RECRUIT: row = _recruit(worldmap, faction_id, turn, rows, seat, step)
+				COMMAND_CONSCRIPT: row = _conscript(worldmap, faction_id, reinforced.get(faction_id, {}), rows, seat, step)
 			if not row.is_empty():
 				row["faction_id"] = faction_id
 				row["turn"] = turn
 				results.append(row)
 				left -= 1
+	WorldMapOfficerDispatch.mark_busy(worldmap, step.sent)
+	if bool(step.cities_changed):
+		worldmap.call("_refresh_city_hud_data_bindings")
 	var counts := {COMMAND_CHANCELLOR: 0, COMMAND_RECRUIT: 0, "recruit_joined": 0, COMMAND_CONSCRIPT: 0}
 	for row in results:
 		counts[str(row.command)] = int(counts.get(str(row.command), 0)) + 1
@@ -144,6 +156,25 @@ static func run(worldmap: Node, turn: int, enemy_turn_result: Dictionary) -> Dic
 	_state(worldmap)[STATE_KEY] = result
 	print("[AI_OFFICERS_74] turn=%d commands=%d %s" % [turn, results.size(), str(result.summary)])
 	return result
+
+
+## The seat inside one step: the existing game's seat (validated the existing way), then this queue's note.
+static func _seat_of(worldmap: Node, faction_id: String, rows: Array[Dictionary], seeded: Dictionary) -> String:
+	var hero_id := str(seeded.get(faction_id, ""))
+	if not hero_id.is_empty() and bool(worldmap.call("_is_valid_faction_chancellor_candidate", faction_id, hero_id)):
+		return hero_id
+	hero_id = str(offices(worldmap).get(faction_id, ""))
+	return hero_id if rows.any(func(row: Dictionary) -> bool: return str(row.hero_id) == hero_id) else ""
+
+
+## The officers of one city free to be sent in this step: not dispatched, not sent earlier in this step, not the seat.
+static func _free_in_step(worldmap: Node, rows: Array[Dictionary], city_id: String, seat: String, step: Dictionary) -> Array[Dictionary]:
+	var free: Array[Dictionary] = []
+	for row in rows:
+		var hero_id := str(row.hero_id)
+		if str(row.city_id) == city_id and hero_id != seat and not (step.sent as Dictionary).has(hero_id) and not WorldMapOfficerDispatch.is_busy(worldmap, hero_id):
+			free.append(row)
+	return free
 
 
 ## "AI 세력 장수 명령: 재상 3 · 등용 2(성공 1) · 모병 12"; "" when no faction used a command.
@@ -158,10 +189,10 @@ static func summary_text(counts: Dictionary) -> String:
 	return "" if parts.is_empty() else "AI 세력 장수 명령: %s" % " · ".join(parts)
 
 
-static func _seat_chancellor(worldmap: Node, faction_id: String) -> Dictionary:
-	if not chancellor_id(worldmap, faction_id).is_empty():
+static func _seat_chancellor(worldmap: Node, faction_id: String, rows: Array[Dictionary], seat: String) -> Dictionary:
+	if not seat.is_empty():
 		return {}
-	var top := best(officers(worldmap, faction_id), ["intelligence"])
+	var top := best(rows, ["intelligence"])
 	if top.is_empty():
 		return {}
 	var seats := offices(worldmap).duplicate()
@@ -186,13 +217,13 @@ static func recruit_block_reason(worldmap: Node, city_id: String, ronin_id: Stri
 	return ""
 
 
-static func _recruit(worldmap: Node, faction_id: String, turn: int) -> Dictionary:
+static func _recruit(worldmap: Node, faction_id: String, turn: int, rows: Array[Dictionary], seat: String, step: Dictionary) -> Dictionary:
 	for city_id_variant in worldmap.call("_get_enemy_owned_city_ids_for_faction", faction_id):
 		var city_id := str(city_id_variant)
 		var ronin_ids := WorldMapRonin.ids_in_city(worldmap, city_id)
 		if ronin_ids.is_empty():
 			continue
-		var officer := best(free_officers(worldmap, faction_id, city_id), ["intelligence", "politics"])
+		var officer := best(_free_in_step(worldmap, rows, city_id, seat, step), ["intelligence", "politics"])
 		if officer.is_empty():
 			continue
 		for ronin_id in ronin_ids:
@@ -200,7 +231,8 @@ static func _recruit(worldmap: Node, faction_id: String, turn: int) -> Dictionar
 				continue
 			if not _pay_city_gold(worldmap, city_id, WorldMapRecruit.gold_cost()):
 				continue
-			WorldMapOfficerDispatch.dispatch(worldmap, str(officer.hero_id), COMMAND_RECRUIT)
+			step.sent[str(officer.hero_id)] = COMMAND_RECRUIT
+			step.cities_changed = true
 			var chance := WorldMapRecruit.chance_for(officer.hero)
 			var roll := _roll(worldmap)
 			var hero := HeroDefinitionRegistry.get_hero(ronin_id)
@@ -218,19 +250,23 @@ static func _recruit(worldmap: Node, faction_id: String, turn: int) -> Dictionar
 	return {}
 
 
-static func _conscript(worldmap: Node, faction_id: String, action: Dictionary) -> Dictionary:
+static func _conscript(worldmap: Node, _faction_id: String, action: Dictionary, rows: Array[Dictionary], seat: String, step: Dictionary) -> Dictionary:
 	var city_id := str(action.get("city_id", ""))
 	var base := int(action.get("delta", 0))
 	if city_id.is_empty() or base <= 0:
 		return {}
-	var officer := best(free_officers(worldmap, faction_id, city_id), ["leadership", "martial"])
+	var officer := best(_free_in_step(worldmap, rows, city_id, seat, step), ["leadership", "martial"])
 	if officer.is_empty():
 		return {}
 	var raised := WorldMapMilitaryController.get_recruit_amount_for_score(base, int(officer.score))
 	var before := int(action.get("before_troops", 0))
-	worldmap.call("_set_city_runtime_troops", city_id, int(worldmap.call("_clamp_invasion_troops", before + raised)))
-	WorldMapOfficerDispatch.dispatch(worldmap, str(officer.hero_id), COMMAND_CONSCRIPT)
-	var after := int(worldmap.call("_get_city_troops_for_battle_context", city_id))
+	var city: Dictionary = worldmap.call("_get_mutable_city_runtime_state", city_id)
+	if city.is_empty():
+		return {}
+	city["troops"] = maxi(0, int(worldmap.call("_clamp_invasion_troops", before + raised)))
+	step.sent[str(officer.hero_id)] = COMMAND_CONSCRIPT
+	step.cities_changed = true
+	var after := int(city["troops"])
 	return {"command": COMMAND_CONSCRIPT, "officer_id": str(officer.hero_id), "city_id": city_id, "score": int(officer.score), "base_amount": base, "amount": after - before, "before_troops": before, "after_troops": after}
 
 
@@ -242,7 +278,6 @@ static func _pay_city_gold(worldmap: Node, city_id: String, amount: int) -> bool
 	if not stock is Dictionary:
 		return false
 	(stock as Dictionary)["gold"] = int((stock as Dictionary).get("gold", 0)) - amount
-	worldmap.call("_refresh_city_hud_data_bindings")
 	return true
 
 

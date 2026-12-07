@@ -209,6 +209,23 @@ static func dispatch(worldmap: Node, hero_id: String, command_id: String, turns:
 	return {"ok": true, "hero_id": hero_id, "command_id": command_id, "busy_until_turn": turn + length if length > 0 else 0, "turns": length}
 
 
+## Queue 74: marks many officers dispatched at once ({hero_id: command_id}), each for the command's busy turns. For a
+## caller that has already chosen free officers (the AI step sends about 46 a turn); the records are written once.
+static func mark_busy(worldmap: Node, commands_by_hero: Dictionary) -> void:
+	if worldmap == null or commands_by_hero.is_empty():
+		return
+	var turn := current_turn(worldmap)
+	var records := busy_records(worldmap).duplicate(true)
+	for other_id in records.keys():
+		if int((records[other_id] as Dictionary).get("busy_until_turn", 0)) <= turn:
+			records.erase(other_id)
+	for hero_id in commands_by_hero:
+		var command_id := str(commands_by_hero[hero_id])
+		if has_command(command_id) and busy_turns(command_id) > 0:
+			records[str(hero_id)] = {"busy_until_turn": turn + busy_turns(command_id), "command": command_id}
+	(worldmap.get("_player_state") as Dictionary)[STATE_KEY] = records
+
+
 static func release(worldmap: Node, hero_id: String) -> void:
 	var records := busy_records(worldmap).duplicate(true)
 	records.erase(hero_id)
