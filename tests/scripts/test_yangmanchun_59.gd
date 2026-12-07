@@ -26,8 +26,8 @@ const OWNED := 56
 const UNCLAIMED_COUNT := 9
 const FACTIONS := 47
 const STATIONED := 245
-const REGISTERED := 248
-const SKILLS := 219
+const REGISTERED := 296
+const SKILLS := 267
 
 var _checks := 0
 var _failures: Array[String] = []
@@ -85,9 +85,9 @@ func _check_totals() -> void:
 	_expect([totals.owned, totals.unclaimed, totals.factions] == [OWNED, UNCLAIMED_COUNT, FACTIONS], "4. 56 owned cities, 9 unclaimed, 47 factions (%d / %d / %d)" % [totals.owned, totals.unclaimed, totals.factions])
 	_expect(totals.stationed == STATIONED and (totals.duplicates as Array).is_empty(), "4. 245 stationed heroes, no hero in two cities %s (%d)" % [str(totals.duplicates), totals.stationed])
 	_expect(HeroDefinitionRegistry.HERO_DATA.size() == REGISTERED and HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_all_hero_ids().size() == REGISTERED,
-		"4. 248 registered heroes (%d)" % HeroDefinitionRegistry.HERO_DATA.size())
+		"4. 296 registered heroes (%d)" % HeroDefinitionRegistry.HERO_DATA.size())
 	var skills: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://data/heroes/generated/hero_unique_skills.json")) as Dictionary).skills
-	_expect(skills.size() == SKILLS, "4. 219 unique skills (%d)" % skills.size())
+	_expect(skills.size() == SKILLS, "4. 267 unique skills (%d)" % skills.size())
 	_expect(totals.six == SIX_CITIES, "4. the 6-hero cities are unchanged %s" % str(totals.six))
 	var placement := Placement.load_placement(HeroDefinitionRegistry.HERO_DATA, _main.get("CITY_HUD_DATA"))
 	_expect(bool(placement.ok) and placement.city_order.has(CITY_ID) and str(placement.cities[CITY_ID].faction_id) == "goguryeo", "4. the placement data lists 안시성 as 고구려's")

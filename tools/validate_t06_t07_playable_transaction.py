@@ -73,12 +73,13 @@ def main() -> int:
     # Queue 45: the first 44 skills keep their locked distribution; the 119 appended roster skills (Drive 68) add
     # {1: 1, 2: 32, 3: 79, 4: 7}. Queue 55: the 16 lords add {2: 1, 3: 10, 4: 5}. Queue 57: 다테 마사무네 adds {3: 1}.
     # Queue 58: the 33 unique officers add {2: 14, 3: 18, 4: 1} (the 29 general officers have no skill). Queue 59: + 양만춘 (momentum 3). Queue 60: + 5 (momentum 3: 4, 4: 1).
+    # Queue 66: + 48 ronin (momentum 2: 22, 3: 25, 4: 1).
     first_44 = Counter(int(skill.get("momentum_cost", 0)) for skill in skills[:44])
     appended = Counter(int(skill.get("momentum_cost", 0)) for skill in skills[44:])
     require(errors, first_44 == Counter({1: 1, 2: 9, 3: 23, 4: 11}),
             f"momentum distribution mismatch (first 44): {dict(first_44)}")
-    require(errors, appended == Counter({1: 1, 2: 47, 3: 113, 4: 14}),
-            f"momentum distribution mismatch (appended 175): {dict(appended)}")
+    require(errors, appended == Counter({1: 1, 2: 69, 3: 138, 4: 15}),
+            f"momentum distribution mismatch (appended 223): {dict(appended)}")
     require(errors, effect_types <= mapping_keys,
             f"resolver mapping missing effect types: {sorted(effect_types - mapping_keys)}")
     require(errors, '"damage_single"' in resolver, "damage_single archetype missing")

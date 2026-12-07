@@ -20,7 +20,8 @@ REGISTERED_44 = 44
 # Queue 57: + 다테 마사무네 (cavalry) -> 63 / 45 / 22 / 0 / 6.
 # Queue 58: + 62 (33 unique: 10 infantry, 10 cavalry, 8 archers, 5 mounted archers; 29 general: 14 infantry,
 # 5 cavalry, 3 archers, 1 gunner, 6 mounted archers) -> 87 / 60 / 33 / 1 / 17. Queue 59: + 양만춘 (infantry) -> 88. Queue 60: + 3 cavalry, 1 archer, 1 gunner.
-EXPECTED_APPENDED_DISTRIBUTION = {"infantry": 88, "cavalry": 63, "archer": 34, "gunner": 2, "mounted_archer": 17}
+# Queue 66: + 48 ronin (16 infantry, 12 cavalry, 17 archers, 1 gunner, 2 mounted archers) -> 104 / 75 / 51 / 3 / 19.
+EXPECTED_APPENDED_DISTRIBUTION = {"infantry": 104, "cavalry": 75, "archer": 51, "gunner": 3, "mounted_archer": 19}
 EXPECTED_FINAL = {
     "kim_chun_chu": "infantry",
     "uija_wang": "infantry",
@@ -52,7 +53,7 @@ def main() -> None:
         actual = by_hero.get(hero_id)
         assert actual == expected_unit, f"{hero_id}: {actual} != {expected_unit}"
 
-    print(f"FIVE UNIT ASSIGNMENT PASS: {len(profiles)} profiles - first 44 14/12/11/4/3, appended {len(profiles) - REGISTERED_44} 88/63/34/2/17; final infantry corrections locked; support role-only")
+    print(f"FIVE UNIT ASSIGNMENT PASS: {len(profiles)} profiles - first 44 14/12/11/4/3, appended {len(profiles) - REGISTERED_44} 104/75/51/3/19; final infantry corrections locked; support role-only")
 
 
 if __name__ == "__main__":

@@ -25,10 +25,10 @@ const OVER_CAP_RUNTIME := "user://placement_a_over_cap_for_test.json"
 const MAP_CONFIG := "res://worldmap3d/maps/eastasia/map_config.json"
 const MARKER_SCRIPT := "res://scripts/worldmap_city_marker.gd"
 const PORTRAIT_ROOT := "res://assets/heroes/portraits"
-const REGISTERED := 248   # queue 57: + 다테 마사무네; queue 58: + 62 (33 with a unique skill, 29 일반무장), appended after the 16
+const REGISTERED := 296   # queue 57: + 다테 마사무네; queue 58: + 62 (33 with a unique skill, 29 일반무장), appended after the 16
 const STATIONED := 245   # queue 58: every registered hero is stationed (the 6 unplaced lords went to 함양 / 하서)
-const AFTER_LORDS := 69   # heroes registered after the 16 (queue 57: 1, queue 58: 62, queue 59: 1, queue 60: 5)
-const SKILLS := 219   # unique skills: the 일반무장 of queue 58 have none (Drive 241 answer)
+const AFTER_LORDS := 117   # heroes registered after the 16 (queue 57: 1, queue 58: 62, queue 59: 1, queue 60: 5, queue 66: 48 ronin)
+const SKILLS := 267   # unique skills: the 일반무장 of queue 58 have none (Drive 241 answer)
 
 ## hero_id -> [name, leadership, martial, intelligence, politics, unit, primary, secondary, land, naval, loyalty,
 ##             skill name, effect_type, target_mode, range, radius, power, momentum, duration, portrait region]

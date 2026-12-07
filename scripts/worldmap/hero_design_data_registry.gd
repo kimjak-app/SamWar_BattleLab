@@ -8,7 +8,7 @@ const UNIQUE_SKILLS_PATH := "res://data/heroes/generated/hero_unique_skills.json
 const UNIQUE_SKILL_EXTENSIONS_PATH := "res://data/heroes/hero_unique_skill_runtime_extensions.json"
 const UNIT_TYPE_RULES_PATH := "res://data/heroes/generated/unit_type_rules.json"
 const BATTLE_ROLE_RULES_PATH := "res://data/heroes/generated/battle_role_rules.json"
-const EXPECTED_HERO_COUNT := 248   # queue 45: 44 + 119; queue 55: + 16 (15 lords + 서희); queue 57: + 다테 마사무네; queue 58: + 62 (33 unique + 29 general); queue 59: + 양만춘; queue 60: + 5 founders
+const EXPECTED_HERO_COUNT := 296   # queue 66: + 48 ronin; queue 45: 44 + 119; queue 55: + 16 (15 lords + 서희); queue 57: + 다테 마사무네; queue 58: + 62 (33 unique + 29 general); queue 59: + 양만춘; queue 60: + 5 founders
 ## Queue 58 (김작 11-11 "스탯과 컷인 등급만"; 클코치 241 답 12-07): a GENERAL officer (id g255_NNN, the 516 workbook) has
 ## no unique skill and no battle role - its profile carries an empty unique_skill_id / primary_role / secondary_role
 ## and hero_unique_skills.json has no record for it. Every other hero must still have its skill: an empty skill id on

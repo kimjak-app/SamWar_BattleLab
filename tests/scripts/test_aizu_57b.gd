@@ -124,8 +124,8 @@ func _check_totals() -> void:
 	six.sort()
 	_expect([owned, unclaimed, owners.size()] == [56, 9, 47], "3. 56 owned cities, 9 unclaimed, 47 factions (queue 58: + 15 cities, + 12 factions) (%d / %d / %d)" % [owned, unclaimed, owners.size()])
 	_expect(seen.size() == 245 and dup.is_empty(), "3. 245 stationed heroes, no hero in two cities %s (%d)" % [str(dup), seen.size()])
-	_expect(HeroDefinitionRegistry.HERO_DATA.size() == 248 and HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_all_hero_ids().size() == 248,
-		"3. 248 registered heroes (%d)" % HeroDefinitionRegistry.HERO_DATA.size())
+	_expect(HeroDefinitionRegistry.HERO_DATA.size() == 296 and HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_all_hero_ids().size() == 296,
+		"3. 296 registered heroes (%d)" % HeroDefinitionRegistry.HERO_DATA.size())
 	_expect(six == SIX_CITIES, "3. exactly 6 cities hold 6 heroes (전주 / 철원 / 개성 / 한성 / 함양 / 허창) %s" % str(six))
 	var placement := Placement.load_placement(HeroDefinitionRegistry.HERO_DATA, _main.get("CITY_HUD_DATA"))
 	_expect(placement.city_order.size() == 56 and placement.city_order.has("aizu") and placement.city_order.has("sendai") and placement.faction_ids.size() == 47 and WorldMapFactionNames.names().size() == 47,

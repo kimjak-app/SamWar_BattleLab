@@ -46,7 +46,7 @@ const SIX_CITIES := ["cheorwon 6", "gaeseong 6", "hanseong 6", "jeonju 6", "xian
 const UNCLAIMED := ["byeokjin", "changsha", "hitachi", "hizen", "jinju", "kitaomi", "myeongju", "naju", "sangju"]
 const OWNED := 56
 const FACTIONS := 47
-const REGISTERED := 248
+const REGISTERED := 296
 const STATIONED := 245
 const BEFORE := 180   # registered before queue 58; the 62 are appended after them
 ## [troops, gold, food] the order names
@@ -228,7 +228,7 @@ func _check_six() -> void:
 func _check_officers() -> void:
 	var all_ids: Array = HeroDefinitionRegistry.HERO_DATA.keys()
 	_expect(all_ids.size() == REGISTERED and HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_load_error().is_empty() and HeroDesignDataRegistry.get_all_hero_ids().size() == REGISTERED,
-		"3. 248 registered heroes, the design data loads (%d, '%s')" % [all_ids.size(), HeroDesignDataRegistry.get_load_error()])
+		"3. 296 registered heroes, the design data loads (%d, '%s')" % [all_ids.size(), HeroDesignDataRegistry.get_load_error()])
 	var appended: Array = all_ids.slice(BEFORE, BEFORE + 62)   # later queues append after the 62
 	appended.sort()
 	var want_ids: Array = GENERALS.keys() + UNIQUES.keys()
@@ -244,7 +244,7 @@ func _check_officers() -> void:
 		for row in (JSON.parse_string(FileAccess.get_file_as_string("res://data/heroes/generated/%s.json" % pair[0])) as Dictionary)[pair[1]]:
 			rows[str(row.hero_id)] = row
 		tables[pair[0]] = rows
-	_expect((tables.hero_unique_skills as Dictionary).size() == REGISTERED - GENERALS.size(), "3. unique skills = 248 - 29 general officers = 219 (%d)" % (tables.hero_unique_skills as Dictionary).size())
+	_expect((tables.hero_unique_skills as Dictionary).size() == REGISTERED - GENERALS.size(), "3. unique skills = 296 - 29 general officers = 267 (%d)" % (tables.hero_unique_skills as Dictionary).size())
 	var bad: Array = []
 	for hero_id in GENERALS:
 		var want: Array = GENERALS[hero_id]

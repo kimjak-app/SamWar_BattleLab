@@ -1,0 +1,466 @@
+{
+	"_note": "임시 규칙 — 아크니멀스 뒤 김작 점검. tools/make_ronin_placement.py 가 만든 파일이다(손으로 고치지 않는다).",
+	"schema": "eastwar_ronin_placement_v1",
+	"count": 51,
+	"ronin": [
+		{
+			"hero_id": "kim_jong_seo",
+			"name": "김종서",
+			"roster_faction": "조선",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "hanseong",
+			"city_name": "한성"
+		},
+		{
+			"hero_id": "ryu_seong_ryong",
+			"name": "류성룡",
+			"roster_faction": "조선",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "hanseong",
+			"city_name": "한성"
+		},
+		{
+			"hero_id": "sejong",
+			"name": "세종",
+			"roster_faction": "조선",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "hanseong",
+			"city_name": "한성"
+		},
+		{
+			"hero_id": "yi_bang_won",
+			"name": "이방원",
+			"roster_faction": "조선",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "hanseong",
+			"city_name": "한성"
+		},
+		{
+			"hero_id": "choe_mu_seon",
+			"name": "최무선",
+			"roster_faction": "조선",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "hanseong",
+			"city_name": "한성"
+		},
+		{
+			"hero_id": "yang_gyu",
+			"name": "양규",
+			"roster_faction": "고려",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "gaeseong",
+			"city_name": "개성"
+		},
+		{
+			"hero_id": "gang_min_cheom",
+			"name": "강민첨",
+			"roster_faction": "고려",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "gaeseong",
+			"city_name": "개성"
+		},
+		{
+			"hero_id": "gwan_chang",
+			"name": "관창",
+			"roster_faction": "신라",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "gyeongju",
+			"city_name": "경주"
+		},
+		{
+			"hero_id": "choe_chi_won",
+			"name": "최치원",
+			"roster_faction": "신라",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "gyeongju",
+			"city_name": "경주"
+		},
+		{
+			"hero_id": "al_cheon",
+			"name": "알천",
+			"roster_faction": "신라",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "gyeongju",
+			"city_name": "경주"
+		},
+		{
+			"hero_id": "do_chim",
+			"name": "도침",
+			"roster_faction": "백제",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "sabi",
+			"city_name": "사비"
+		},
+		{
+			"hero_id": "geom_mo_jam",
+			"name": "검모잠",
+			"roster_faction": "백제",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "sabi",
+			"city_name": "사비"
+		},
+		{
+			"hero_id": "sa_taek_ji_jeok",
+			"name": "사택지적",
+			"roster_faction": "백제",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "sabi",
+			"city_name": "사비"
+		},
+		{
+			"hero_id": "chu_heo_jo",
+			"name": "추허조",
+			"roster_faction": "후백제",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "jeonju",
+			"city_name": "전주"
+		},
+		{
+			"hero_id": "eun_bu",
+			"name": "은부",
+			"roster_faction": "태봉",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "cheorwon",
+			"city_name": "철원"
+		},
+		{
+			"hero_id": "ha_ji_wang",
+			"name": "하지왕",
+			"roster_faction": "가야",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "goryeong",
+			"city_name": "고령"
+		},
+		{
+			"hero_id": "gu_hyeong_wang",
+			"name": "구형왕",
+			"roster_faction": "가야",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "goryeong",
+			"city_name": "고령"
+		},
+		{
+			"hero_id": "kim_seo_hyeon",
+			"name": "김서현",
+			"roster_faction": "가야",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "goryeong",
+			"city_name": "고령"
+		},
+		{
+			"hero_id": "go_sin_geol",
+			"name": "고신걸",
+			"roster_faction": "탐라",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "jeju",
+			"city_name": "제주"
+		},
+		{
+			"hero_id": "bu_eon_gyeong",
+			"name": "부언경",
+			"roster_faction": "탐라",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "jeju",
+			"city_name": "제주"
+		},
+		{
+			"hero_id": "dae_gwang_hyeon",
+			"name": "대광현",
+			"roster_faction": "발해",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "sanggyeong_yongcheonbu",
+			"city_name": "상경 용천부"
+		},
+		{
+			"hero_id": "jeong_hyo_gongju",
+			"name": "정효공주",
+			"roster_faction": "발해",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "sanggyeong_yongcheonbu",
+			"city_name": "상경 용천부"
+		},
+		{
+			"hero_id": "matsuda_norihide",
+			"name": "마쓰다 노리히데",
+			"roster_faction": "호조",
+			"group": "일본 열도",
+			"rule": 1,
+			"city_id": "odawara",
+			"city_name": "오다와라"
+		},
+		{
+			"hero_id": "obaiin",
+			"name": "오바이인",
+			"roster_faction": "호조",
+			"group": "일본 열도",
+			"rule": 1,
+			"city_id": "odawara",
+			"city_name": "오다와라"
+		},
+		{
+			"hero_id": "hojo_ujikuni",
+			"name": "호조 우지쿠니",
+			"roster_faction": "호조",
+			"group": "일본 열도",
+			"rule": 1,
+			"city_id": "odawara",
+			"city_name": "오다와라"
+		},
+		{
+			"hero_id": "yoshida_shigetoshi",
+			"name": "요시다 시게토시",
+			"roster_faction": "조소카베",
+			"group": "일본 열도",
+			"rule": 1,
+			"city_id": "tosa",
+			"city_name": "토사"
+		},
+		{
+			"hero_id": "hisatake_chikanao",
+			"name": "히사타케 지카나오",
+			"roster_faction": "조소카베",
+			"group": "일본 열도",
+			"rule": 1,
+			"city_id": "tosa",
+			"city_name": "토사"
+		},
+		{
+			"hero_id": "amakasu_kagemochi",
+			"name": "아마카스 가게모치",
+			"roster_faction": "우에스기",
+			"group": "일본 열도",
+			"rule": 1,
+			"city_id": "echigo",
+			"city_name": "에치고"
+		},
+		{
+			"hero_id": "nagao_masakage",
+			"name": "나가오 마사카게",
+			"roster_faction": "우에스기",
+			"group": "일본 열도",
+			"rule": 1,
+			"city_id": "echigo",
+			"city_name": "에치고"
+		},
+		{
+			"hero_id": "mori_motokiyo",
+			"name": "모리 모토키요",
+			"roster_faction": "모리",
+			"group": "일본 열도",
+			"rule": 1,
+			"city_id": "hiroshima",
+			"city_name": "히로시마"
+		},
+		{
+			"hero_id": "sanjo_no_kata",
+			"name": "산조부인",
+			"roster_faction": "다케다",
+			"group": "일본 열도",
+			"rule": 1,
+			"city_id": "kofu",
+			"city_name": "고후"
+		},
+		{
+			"hero_id": "wakisaka_yasuharu",
+			"name": "와키자카 야스하루",
+			"roster_faction": "도요토미",
+			"group": "일본 열도",
+			"rule": 1,
+			"city_id": "osaka",
+			"city_name": "오사카"
+		},
+		{
+			"hero_id": "kato_yoshiaki",
+			"name": "가토 요시아키",
+			"roster_faction": "도요토미",
+			"group": "일본 열도",
+			"rule": 1,
+			"city_id": "osaka",
+			"city_name": "오사카"
+		},
+		{
+			"hero_id": "wang_ben",
+			"name": "왕분",
+			"roster_faction": "진",
+			"group": "대륙",
+			"rule": 2,
+			"city_id": "changsha",
+			"city_name": "장사"
+		},
+		{
+			"hero_id": "yu_liao",
+			"name": "울료",
+			"roster_faction": "진",
+			"group": "대륙",
+			"rule": 2,
+			"city_id": "changsha",
+			"city_name": "장사"
+		},
+		{
+			"hero_id": "ding_feng",
+			"name": "정봉",
+			"roster_faction": "오",
+			"group": "대륙",
+			"rule": 1,
+			"city_id": "jianye",
+			"city_name": "건업"
+		},
+		{
+			"hero_id": "han_qin_hu",
+			"name": "한금호",
+			"roster_faction": "수",
+			"group": "대륙",
+			"rule": 2,
+			"city_id": "changsha",
+			"city_name": "장사"
+		},
+		{
+			"hero_id": "lai_hu_er",
+			"name": "내호아",
+			"roster_faction": "수",
+			"group": "대륙",
+			"rule": 2,
+			"city_id": "changsha",
+			"city_name": "장사"
+		},
+		{
+			"hero_id": "wei_zheng",
+			"name": "위징",
+			"roster_faction": "당",
+			"group": "대륙",
+			"rule": 2,
+			"city_id": "changsha",
+			"city_name": "장사"
+		},
+		{
+			"hero_id": "qin_shubao",
+			"name": "진숙보",
+			"roster_faction": "당",
+			"group": "대륙",
+			"rule": 2,
+			"city_id": "changsha",
+			"city_name": "장사"
+		},
+		{
+			"hero_id": "wei_xu",
+			"name": "위속",
+			"roster_faction": "여포",
+			"group": "대륙",
+			"rule": 2,
+			"city_id": "changsha",
+			"city_name": "장사"
+		},
+		{
+			"hero_id": "song_xian",
+			"name": "송헌",
+			"roster_faction": "여포",
+			"group": "대륙",
+			"rule": 2,
+			"city_id": "changsha",
+			"city_name": "장사"
+		},
+		{
+			"hero_id": "chen_gui",
+			"name": "진규",
+			"roster_faction": "여포",
+			"group": "대륙",
+			"rule": 2,
+			"city_id": "changsha",
+			"city_name": "장사"
+		},
+		{
+			"hero_id": "liu_bing_zhong",
+			"name": "유병충",
+			"roster_faction": "몽골",
+			"group": "대륙",
+			"rule": 1,
+			"city_id": "karakorum",
+			"city_name": "상도"
+		},
+		{
+			"hero_id": "chabi",
+			"name": "차브이",
+			"roster_faction": "몽골",
+			"group": "대륙",
+			"rule": 1,
+			"city_id": "karakorum",
+			"city_name": "상도"
+		},
+		{
+			"hero_id": "li_guang",
+			"name": "이광",
+			"roster_faction": "농서",
+			"group": "대륙",
+			"rule": 2,
+			"city_id": "changsha",
+			"city_name": "장사"
+		},
+		{
+			"hero_id": "li_ling",
+			"name": "이능",
+			"roster_faction": "농서",
+			"group": "대륙",
+			"rule": 2,
+			"city_id": "changsha",
+			"city_name": "장사"
+		},
+		{
+			"hero_id": "li_guangli",
+			"name": "이광리",
+			"roster_faction": "농서",
+			"group": "대륙",
+			"rule": 2,
+			"city_id": "changsha",
+			"city_name": "장사"
+		},
+		{
+			"hero_id": "g255_200",
+			"name": "완안은술가",
+			"roster_faction": "금",
+			"group": "대륙",
+			"rule": 1,
+			"city_id": "huining",
+			"city_name": "회령"
+		},
+		{
+			"hero_id": "g255_238",
+			"name": "임득경",
+			"roster_faction": "서하",
+			"group": "대륙",
+			"rule": 1,
+			"city_id": "xingqing",
+			"city_name": "흥경"
+		},
+		{
+			"hero_id": "kim_in_mun",
+			"name": "김인문",
+			"roster_faction": "신라",
+			"group": "한반도",
+			"rule": 1,
+			"city_id": "gyeongju",
+			"city_name": "경주"
+		}
+	]
+}

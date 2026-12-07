@@ -9,6 +9,7 @@ signal governor_assignment_requested(city_id: String, governor_id: String)
 signal hero_transfer_confirmed(source_city_id: String, hero_id: String, target_city_id: String)
 signal recruitment_requested(city_id: String, amount: int)
 signal help_requested(topic_id: String)
+signal ronin_list_requested(city_id: String)   # Queue 66: the "재야 장수 N명" line was pressed
 
 const REGION_LABELS := {
 	"region.china_mainland": "중국대륙",
@@ -80,6 +81,7 @@ var _current_city_id := ""
 var _governor_portrait_texture_rect: TextureRect = null
 var _garrison_card: PanelContainer = null
 var _garrison_list_container: VBoxContainer = null
+var _ronin_button: Button = null   # Queue 66: "재야 장수 N명" under the garrison list (any city that has ronin)
 var _hero_transfer_panel: PanelContainer = null
 var _hero_transfer_hero_option: OptionButton = null
 var _hero_transfer_target_option: OptionButton = null
@@ -228,6 +230,7 @@ func show_city(city_marker: WorldMapCityMarker) -> void:
 		return
 
 	_current_city_id = city_marker.city_id
+	_refresh_ronin_button()
 	var city_data := _get_city_hud_entry(city_marker.city_id)
 	if _is_foreign_city_for_info_panel(city_marker, city_data):
 		_show_enemy_city_with_intel_filter(city_marker, city_data)
@@ -276,6 +279,7 @@ func show_city(city_marker: WorldMapCityMarker) -> void:
 
 func _show_empty() -> void:
 	_current_city_id = ""
+	_refresh_ronin_button()
 	_apply_selected_city_summary_slim_visibility()
 	eyebrow_label.text = ""
 	city_name_label.text = "선택 도시 없음"
@@ -1197,6 +1201,12 @@ func _ensure_garrison_list_container() -> void:
 	_garrison_list_container.name = "GarrisonList"
 	_garrison_list_container.add_theme_constant_override("separation", 4)
 	card_content.add_child(_garrison_list_container)
+	_ronin_button = Button.new()
+	_ronin_button.name = "RoninButton"
+	_ronin_button.visible = false
+	_ronin_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_ronin_button.pressed.connect(func() -> void: ronin_list_requested.emit(_current_city_id))
+	card_content.add_child(_ronin_button)
 	card_margin.add_child(card_content)
 	_garrison_card.add_child(card_margin)
 	var insert_index := content.get_child_count()
@@ -1281,6 +1291,20 @@ func _ensure_governor_portrait_texture_rect() -> void:
 	_governor_portrait_texture_rect.visible = false
 	portrait_box.add_child(_governor_portrait_texture_rect)
 	_governor_portrait_texture_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## Queue 66: the ronin waiting in this city (whoever owns it). The world map is the nearest parent that keeps the
+## player state; without one (a panel on its own in a test) the starting list is used.
+func _refresh_ronin_button() -> void:
+	_ensure_garrison_list_container()
+	if _ronin_button == null:
+		return
+	var world_map: Node = get_parent()
+	while world_map != null and not world_map.has_method("_get_current_world_turn_number_mvp"):
+		world_map = world_map.get_parent()
+	var count := 0 if _current_city_id.is_empty() else WorldMapRonin.ids_in_city(world_map, _current_city_id).size()
+	_ronin_button.visible = count > 0
+	_ronin_button.text = "재야 장수 %d명" % count
 
 
 func _refresh_garrison_list(hero_ids: Array) -> void:

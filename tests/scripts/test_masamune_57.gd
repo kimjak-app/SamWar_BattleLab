@@ -74,8 +74,8 @@ func _check_registry() -> void:
 		"1. gunner_volley is an effect type the resolver already maps (no new type)")
 	var hero := HeroDefinitionRegistry.get_hero(HERO_ID)
 	var all_ids: Array = HeroDefinitionRegistry.HERO_DATA.keys()
-	_expect(all_ids.size() == 248 and all_ids[179] == HERO_ID and HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_all_hero_ids().size() == 248,
-		"1. 248 heroes registered, 다테 마사무네 the 180th, before the 62 of queue 58 (%d)" % all_ids.size())
+	_expect(all_ids.size() == 296 and all_ids[179] == HERO_ID and HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_all_hero_ids().size() == 296,
+		"1. 296 heroes registered, 다테 마사무네 the 180th, before the 62 of queue 58 (%d)" % all_ids.size())
 	_expect([int(hero.get("leadership", -1)), int(hero.get("martial", -1)), int(hero.get("intelligence", -1)), int(hero.get("politics", -1))] == [90, 86, 88, 84] and str(hero.get("unit_type", "")) == "cavalry"
 			and int(hero.get("initial_loyalty", -1)) == 100 and str(hero.get("skill_effect_type", "")) == "gunner_volley" and int(hero.get("skill_power", -1)) == 90 and not hero.has("runtime_factory_error"),
 		"1. the runtime definition the game reads holds the same numbers (%s)" % str(hero.get("runtime_factory_error", "")))

@@ -1736,6 +1736,342 @@
       "region": "중국",
       "stats": {"leadership": 90, "martial": 86, "intelligence": 82, "politics": 88},
       "battle_multipliers": {"land": 1.15, "naval": 0.65}
+    },
+    {
+      "hero_id": "kim_jong_seo",
+      "display_name": "김종서",
+      "region": "한반도",
+      "stats": {"leadership": 94, "martial": 82, "intelligence": 88, "politics": 90},
+      "battle_multipliers": {"land": 1.2, "naval": 0.7}
+    },
+    {
+      "hero_id": "ryu_seong_ryong",
+      "display_name": "류성룡",
+      "region": "한반도",
+      "stats": {"leadership": 90, "martial": 58, "intelligence": 96, "politics": 97},
+      "battle_multipliers": {"land": 0.95, "naval": 0.9}
+    },
+    {
+      "hero_id": "sejong",
+      "display_name": "세종",
+      "region": "한반도",
+      "stats": {"leadership": 88, "martial": 45, "intelligence": 98, "politics": 100},
+      "battle_multipliers": {"land": 0.85, "naval": 0.85}
+    },
+    {
+      "hero_id": "yi_bang_won",
+      "display_name": "이방원",
+      "region": "한반도",
+      "stats": {"leadership": 92, "martial": 86, "intelligence": 90, "politics": 94},
+      "battle_multipliers": {"land": 1.15, "naval": 0.75}
+    },
+    {
+      "hero_id": "choe_mu_seon",
+      "display_name": "최무선",
+      "region": "한반도",
+      "stats": {"leadership": 78, "martial": 62, "intelligence": 92, "politics": 80},
+      "battle_multipliers": {"land": 1.05, "naval": 1.2}
+    },
+    {
+      "hero_id": "yang_gyu",
+      "display_name": "양규",
+      "region": "한반도",
+      "stats": {"leadership": 86, "martial": 88, "intelligence": 80, "politics": 64},
+      "battle_multipliers": {"land": 1.25, "naval": 0.65}
+    },
+    {
+      "hero_id": "gang_min_cheom",
+      "display_name": "강민첨",
+      "region": "한반도",
+      "stats": {"leadership": 84, "martial": 83, "intelligence": 82, "politics": 68},
+      "battle_multipliers": {"land": 1.15, "naval": 0.7}
+    },
+    {
+      "hero_id": "gwan_chang",
+      "display_name": "관창",
+      "region": "한반도",
+      "stats": {"leadership": 68, "martial": 86, "intelligence": 58, "politics": 42},
+      "battle_multipliers": {"land": 1.15, "naval": 0.7}
+    },
+    {
+      "hero_id": "choe_chi_won",
+      "display_name": "최치원",
+      "region": "한반도",
+      "stats": {"leadership": 64, "martial": 30, "intelligence": 97, "politics": 95},
+      "battle_multipliers": {"land": 0.75, "naval": 0.8}
+    },
+    {
+      "hero_id": "al_cheon",
+      "display_name": "알천",
+      "region": "한반도",
+      "stats": {"leadership": 83, "martial": 80, "intelligence": 76, "politics": 78},
+      "battle_multipliers": {"land": 1.1, "naval": 0.75}
+    },
+    {
+      "hero_id": "do_chim",
+      "display_name": "도침",
+      "region": "한반도",
+      "stats": {"leadership": 72, "martial": 55, "intelligence": 86, "politics": 74},
+      "battle_multipliers": {"land": 0.9, "naval": 0.8}
+    },
+    {
+      "hero_id": "geom_mo_jam",
+      "display_name": "검모잠",
+      "region": "한반도",
+      "stats": {"leadership": 82, "martial": 88, "intelligence": 70, "politics": 52},
+      "battle_multipliers": {"land": 1.2, "naval": 0.75}
+    },
+    {
+      "hero_id": "sa_taek_ji_jeok",
+      "display_name": "사택지적",
+      "region": "한반도",
+      "stats": {"leadership": 70, "martial": 42, "intelligence": 88, "politics": 90},
+      "battle_multipliers": {"land": 0.8, "naval": 0.85}
+    },
+    {
+      "hero_id": "chu_heo_jo",
+      "display_name": "추허조",
+      "region": "한반도",
+      "stats": {"leadership": 75, "martial": 79, "intelligence": 62, "politics": 50},
+      "battle_multipliers": {"land": 1.15, "naval": 0.7}
+    },
+    {
+      "hero_id": "eun_bu",
+      "display_name": "은부",
+      "region": "한반도",
+      "stats": {"leadership": 72, "martial": 70, "intelligence": 68, "politics": 60},
+      "battle_multipliers": {"land": 1.0, "naval": 0.7}
+    },
+    {
+      "hero_id": "ha_ji_wang",
+      "display_name": "하지왕",
+      "region": "한반도",
+      "stats": {"leadership": 79, "martial": 74, "intelligence": 72, "politics": 78},
+      "battle_multipliers": {"land": 1.0, "naval": 0.85}
+    },
+    {
+      "hero_id": "gu_hyeong_wang",
+      "display_name": "구형왕",
+      "region": "한반도",
+      "stats": {"leadership": 77, "martial": 72, "intelligence": 74, "politics": 80},
+      "battle_multipliers": {"land": 0.95, "naval": 0.85}
+    },
+    {
+      "hero_id": "kim_seo_hyeon",
+      "display_name": "김서현",
+      "region": "한반도",
+      "stats": {"leadership": 80, "martial": 82, "intelligence": 74, "politics": 70},
+      "battle_multipliers": {"land": 1.1, "naval": 0.75}
+    },
+    {
+      "hero_id": "go_sin_geol",
+      "display_name": "고신걸",
+      "region": "한반도",
+      "stats": {"leadership": 78, "martial": 76, "intelligence": 70, "politics": 68},
+      "battle_multipliers": {"land": 1.0, "naval": 1.05}
+    },
+    {
+      "hero_id": "bu_eon_gyeong",
+      "display_name": "부언경",
+      "region": "한반도",
+      "stats": {"leadership": 73, "martial": 72, "intelligence": 68, "politics": 70},
+      "battle_multipliers": {"land": 0.95, "naval": 1.05}
+    },
+    {
+      "hero_id": "dae_gwang_hyeon",
+      "display_name": "대광현",
+      "region": "한반도",
+      "stats": {"leadership": 78, "martial": 76, "intelligence": 74, "politics": 72},
+      "battle_multipliers": {"land": 1.1, "naval": 0.75}
+    },
+    {
+      "hero_id": "jeong_hyo_gongju",
+      "display_name": "정효공주",
+      "region": "한반도",
+      "stats": {"leadership": 68, "martial": 40, "intelligence": 86, "politics": 88},
+      "battle_multipliers": {"land": 0.8, "naval": 0.8}
+    },
+    {
+      "hero_id": "matsuda_norihide",
+      "display_name": "마쓰다 노리히데",
+      "region": "일본",
+      "stats": {"leadership": 76, "martial": 58, "intelligence": 84, "politics": 86},
+      "battle_multipliers": {"land": 0.85, "naval": 0.75}
+    },
+    {
+      "hero_id": "obaiin",
+      "display_name": "오바이인",
+      "region": "일본",
+      "stats": {"leadership": 64, "martial": 36, "intelligence": 80, "politics": 84},
+      "battle_multipliers": {"land": 0.8, "naval": 0.75}
+    },
+    {
+      "hero_id": "hojo_ujikuni",
+      "display_name": "호조 우지쿠니",
+      "region": "일본",
+      "stats": {"leadership": 82, "martial": 80, "intelligence": 72, "politics": 66},
+      "battle_multipliers": {"land": 1.15, "naval": 0.7}
+    },
+    {
+      "hero_id": "yoshida_shigetoshi",
+      "display_name": "요시다 시게토시",
+      "region": "일본",
+      "stats": {"leadership": 77, "martial": 74, "intelligence": 76, "politics": 74},
+      "battle_multipliers": {"land": 1.05, "naval": 0.8}
+    },
+    {
+      "hero_id": "hisatake_chikanao",
+      "display_name": "히사타케 지카나오",
+      "region": "일본",
+      "stats": {"leadership": 75, "martial": 76, "intelligence": 72, "politics": 68},
+      "battle_multipliers": {"land": 1.1, "naval": 0.75}
+    },
+    {
+      "hero_id": "amakasu_kagemochi",
+      "display_name": "아마카스 가게모치",
+      "region": "일본",
+      "stats": {"leadership": 80, "martial": 78, "intelligence": 74, "politics": 70},
+      "battle_multipliers": {"land": 1.1, "naval": 0.75}
+    },
+    {
+      "hero_id": "nagao_masakage",
+      "display_name": "나가오 마사카게",
+      "region": "일본",
+      "stats": {"leadership": 82, "martial": 80, "intelligence": 74, "politics": 72},
+      "battle_multipliers": {"land": 1.1, "naval": 0.75}
+    },
+    {
+      "hero_id": "mori_motokiyo",
+      "display_name": "모리 모토키요",
+      "region": "일본",
+      "stats": {"leadership": 78, "martial": 80, "intelligence": 70, "politics": 64},
+      "battle_multipliers": {"land": 1.15, "naval": 0.75}
+    },
+    {
+      "hero_id": "sanjo_no_kata",
+      "display_name": "산조부인",
+      "region": "일본",
+      "stats": {"leadership": 62, "martial": 38, "intelligence": 82, "politics": 86},
+      "battle_multipliers": {"land": 0.8, "naval": 0.75}
+    },
+    {
+      "hero_id": "wakisaka_yasuharu",
+      "display_name": "와키자카 야스하루",
+      "region": "일본",
+      "stats": {"leadership": 82, "martial": 84, "intelligence": 76, "politics": 70},
+      "battle_multipliers": {"land": 1.1, "naval": 1.25}
+    },
+    {
+      "hero_id": "kato_yoshiaki",
+      "display_name": "가토 요시아키",
+      "region": "일본",
+      "stats": {"leadership": 84, "martial": 86, "intelligence": 74, "politics": 68},
+      "battle_multipliers": {"land": 1.1, "naval": 1.2}
+    },
+    {
+      "hero_id": "wang_ben",
+      "display_name": "왕분",
+      "region": "중국",
+      "stats": {"leadership": 86, "martial": 84, "intelligence": 74, "politics": 62},
+      "battle_multipliers": {"land": 1.2, "naval": 0.7}
+    },
+    {
+      "hero_id": "yu_liao",
+      "display_name": "울료",
+      "region": "중국",
+      "stats": {"leadership": 70, "martial": 36, "intelligence": 92, "politics": 80},
+      "battle_multipliers": {"land": 0.8, "naval": 0.7}
+    },
+    {
+      "hero_id": "ding_feng",
+      "display_name": "정봉",
+      "region": "중국",
+      "stats": {"leadership": 84, "martial": 85, "intelligence": 74, "politics": 62},
+      "battle_multipliers": {"land": 1.15, "naval": 1.05}
+    },
+    {
+      "hero_id": "han_qin_hu",
+      "display_name": "한금호",
+      "region": "중국",
+      "stats": {"leadership": 88, "martial": 90, "intelligence": 72, "politics": 58},
+      "battle_multipliers": {"land": 1.2, "naval": 0.9}
+    },
+    {
+      "hero_id": "lai_hu_er",
+      "display_name": "내호아",
+      "region": "중국",
+      "stats": {"leadership": 82, "martial": 80, "intelligence": 74, "politics": 60},
+      "battle_multipliers": {"land": 1.05, "naval": 1.15}
+    },
+    {
+      "hero_id": "wei_zheng",
+      "display_name": "위징",
+      "region": "중국",
+      "stats": {"leadership": 68, "martial": 28, "intelligence": 94, "politics": 98},
+      "battle_multipliers": {"land": 0.75, "naval": 0.75}
+    },
+    {
+      "hero_id": "qin_shubao",
+      "display_name": "진숙보",
+      "region": "중국",
+      "stats": {"leadership": 84, "martial": 92, "intelligence": 64, "politics": 50},
+      "battle_multipliers": {"land": 1.2, "naval": 0.75}
+    },
+    {
+      "hero_id": "wei_xu",
+      "display_name": "위속",
+      "region": "중국",
+      "stats": {"leadership": 74, "martial": 78, "intelligence": 58, "politics": 45},
+      "battle_multipliers": {"land": 1.1, "naval": 0.7}
+    },
+    {
+      "hero_id": "song_xian",
+      "display_name": "송헌",
+      "region": "중국",
+      "stats": {"leadership": 73, "martial": 76, "intelligence": 56, "politics": 42},
+      "battle_multipliers": {"land": 1.1, "naval": 0.7}
+    },
+    {
+      "hero_id": "chen_gui",
+      "display_name": "진규",
+      "region": "중국",
+      "stats": {"leadership": 70, "martial": 28, "intelligence": 88, "politics": 90},
+      "battle_multipliers": {"land": 0.8, "naval": 0.75}
+    },
+    {
+      "hero_id": "liu_bing_zhong",
+      "display_name": "유병충",
+      "region": "중국",
+      "stats": {"leadership": 78, "martial": 30, "intelligence": 94, "politics": 96},
+      "battle_multipliers": {"land": 0.8, "naval": 0.75}
+    },
+    {
+      "hero_id": "chabi",
+      "display_name": "차브이",
+      "region": "중국",
+      "stats": {"leadership": 80, "martial": 34, "intelligence": 90, "politics": 95},
+      "battle_multipliers": {"land": 0.8, "naval": 0.7}
+    },
+    {
+      "hero_id": "li_guang",
+      "display_name": "이광",
+      "region": "중국",
+      "stats": {"leadership": 86, "martial": 92, "intelligence": 70, "politics": 48},
+      "battle_multipliers": {"land": 1.25, "naval": 0.6}
+    },
+    {
+      "hero_id": "li_ling",
+      "display_name": "이능",
+      "region": "중국",
+      "stats": {"leadership": 80, "martial": 86, "intelligence": 74, "politics": 50},
+      "battle_multipliers": {"land": 1.2, "naval": 0.6}
+    },
+    {
+      "hero_id": "li_guangli",
+      "display_name": "이광리",
+      "region": "중국",
+      "stats": {"leadership": 82, "martial": 80, "intelligence": 66, "politics": 54},
+      "battle_multipliers": {"land": 1.15, "naval": 0.6}
     }
   ]
 }

@@ -19,9 +19,11 @@ extends Control
 ## opens on its own (the city action "교역") switches to the trade menu, so it never shows without it. The layout is
 ## re-applied every frame while a centre window is shown (content and the left / right panels move).
 ## get_center_windows() is what the city interior picture checks to fold itself away.
+## Queue 66: the city panel's "재야 장수 N명" line opens the popup with that city's ronin (name, portrait, the four
+## stats). It only shows them; 등용 is queue 68.
 
 const CITY_DETAIL_MENUS := [&"diplomacy", &"intel", &"trade"]
-const POPUP_MENUS := [&"system", &"military", &"personnel", &"info"]
+const POPUP_MENUS := [&"system", &"military", &"personnel", &"info", &"ronin"]
 const PANEL_GAP := 12.0
 const DETAIL_PANEL_PATH := "WorldMapUI/CityDetailPanel"
 const LEFT_PANEL_PATH := "WorldMapUI/LeftWorldStatusPanel"
@@ -35,6 +37,7 @@ const TRADE_SUB_WINDOWS := [
 const SCROLL_NAME := "HudScroll"
 const SUB_WINDOW_WIDTH := 600.0   # main's own width for both trade sub-windows, kept while the centre slot has room
 const RECRUIT_AMOUNT := 100
+const RONIN_VISIBLE_ROWS := 6   # Queue 66: more rows scroll
 const RECRUIT_COMMAND := "conscript"   # Queue 65: the officer command id of 모병 (sort = 지휘+무력)
 # Tab ids are worldmap_main's UNIFIED_PANEL_TAB_* / DIPLOMACY_SPY_TAB_* / CITY_DETAIL_TAB_* values.
 const PLACEHOLDER_TEXT := {&"personnel": "인사 — 준비 중입니다.", &"info": "정보 — 준비 중입니다."}
@@ -48,6 +51,9 @@ var _popup_title: Label = null
 var _popup_body: Label = null
 var _popup_buttons: HBoxContainer = null
 var _officer_picker: WorldMapOfficerPicker = null   # Queue 65: shown in the military popup
+var _ronin_list: VBoxContainer = null               # Queue 66: the ronin of one city
+var _ronin_scroll: ScrollContainer = null
+var _ronin_city_id := ""
 var _installed := false
 var _detail_shown := false   # CityDetailPanel was shown by this router (a menu or a city click) and not closed since
 var _detail_replaced := false   # CityDetailPanel is hidden only because a trade sub-window took its place
@@ -60,7 +66,22 @@ func install(nav: Control, map: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_popup()
 	call_deferred("_connect_city_markers")
+	var city_panel := world_map.get_node_or_null(RIGHT_PANEL_PATH)
+	if city_panel != null and city_panel.has_signal("ronin_list_requested"):
+		city_panel.connect("ronin_list_requested", open_ronin_list)
 	_installed = true
+
+
+## Queue 66: the city panel asked for a city's ronin. The same city again closes the list.
+func open_ronin_list(city_id: String) -> void:
+	if not _installed or city_id.is_empty():
+		return
+	var same := open_menu == &"ronin" and _ronin_city_id == city_id
+	close_all()
+	if same:
+		return
+	_ronin_city_id = city_id
+	_open_popup(&"ronin")
 
 
 ## Returns the menu that is open after the press ("" = closed).
@@ -292,6 +313,8 @@ func _connect_city_markers() -> void:
 ## A city click shows that city in CityDetailPanel (storage etc.); an open diplomacy / intel / trade tab keeps its tab
 ## and follows the new target. A system / military popup refreshes for the new city.
 func _on_city_selected(_marker: Node) -> void:
+	if open_menu == &"ronin":   # Queue 66: the list belongs to the city it was opened for
+		close_all()
 	if POPUP_MENUS.has(open_menu):
 		_refresh_popup()
 		return
@@ -333,6 +356,16 @@ func _build_popup() -> void:
 	_officer_picker = WorldMapOfficerPicker.new()
 	_officer_picker.visible = false
 	box.add_child(_officer_picker)
+	_ronin_scroll = ScrollContainer.new()
+	_ronin_scroll.name = "RoninScroll"
+	_ronin_scroll.visible = false
+	_ronin_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(_ronin_scroll)
+	_ronin_list = VBoxContainer.new()
+	_ronin_list.name = "RoninList"
+	_ronin_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ronin_list.add_theme_constant_override("separation", 4)
+	_ronin_scroll.add_child(_ronin_list)
 	_popup_buttons = HBoxContainer.new()
 	_popup_buttons.name = "Buttons"
 	_popup_buttons.add_theme_constant_override("separation", 8)
@@ -350,6 +383,8 @@ func _open_popup(menu_id: StringName) -> void:
 			_add_button("SaveButton", "저장", _on_save_pressed)
 			_add_button("LoadButton", "불러오기", _on_load_pressed)
 			_add_button("SoundButton", "소리 설정", _on_sound_pressed)
+		&"ronin":
+			_popup_title.text = "재야 장수 · %s" % str(world_map.call("_format_city_name_by_id", _ronin_city_id, _ronin_city_id))
 		&"military":
 			_popup_title.text = "군사 · 모병"
 			_add_button("RecruitButton", "모병 +%d" % RECRUIT_AMOUNT, _on_recruit_pressed)
@@ -389,7 +424,40 @@ func _refresh_popup() -> void:
 			_popup_body.text = str(PLACEHOLDER_TEXT.get(open_menu, "준비 중입니다."))
 	if open_menu != &"military":
 		_officer_picker.visible = false
+	_ronin_scroll.visible = open_menu == &"ronin"
+	if open_menu == &"ronin":
+		_fill_ronin_list()
 	_place_popup()
+
+
+func _fill_ronin_list() -> void:
+	for child in _ronin_list.get_children():
+		_ronin_list.remove_child(child)
+		child.queue_free()
+	var rows := WorldMapRonin.city_rows(world_map, _ronin_city_id)
+	_popup_body.text = "어느 세력에도 속하지 않은 장수 %d명. 등용은 준비 중입니다." % rows.size()
+	for row in rows:
+		var line := HBoxContainer.new()
+		line.name = "Ronin_%s" % str(row.hero_id)
+		line.add_theme_constant_override("separation", 8)
+		var portrait := TextureRect.new()
+		portrait.name = "Portrait"
+		portrait.custom_minimum_size = Vector2(40.0, 40.0)
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		portrait.texture = WorldMapHeroPortraitHelper.load_hero_portrait_texture(row.hero)
+		line.add_child(portrait)
+		var name_label := Label.new()
+		name_label.name = "Name"
+		name_label.custom_minimum_size = Vector2(120.0, 0.0)
+		name_label.text = str(row.name)
+		line.add_child(name_label)
+		var stats_label := Label.new()
+		stats_label.name = "Stats"
+		stats_label.text = str(row.stats_text)
+		line.add_child(stats_label)
+		_ronin_list.add_child(line)
+	_ronin_scroll.custom_minimum_size = Vector2(460.0, mini(rows.size(), RONIN_VISIBLE_ROWS) * 44.0)
 
 
 func _place_popup() -> void:
