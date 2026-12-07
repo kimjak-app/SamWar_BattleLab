@@ -127,6 +127,11 @@ func _get_name_text() -> Node:
 	return node
 
 
+## Queue 67: the crest of this city's owner (the same table the 3D banner reads).
+func get_crest_id() -> String:
+	return WorldMapCrestCatalog.crest_id_for(owner_faction_id)
+
+
 func _refresh_marker_visuals() -> void:
 	if selection_ring != null:
 		selection_ring.visible = false

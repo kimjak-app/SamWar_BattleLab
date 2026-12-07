@@ -545,6 +545,7 @@ func set_city_owner(city_id: String, faction_id: String) -> bool:
 	var col: Color = faction_color.get(faction_id, Color.GRAY)
 	if banners.has(city_id):
 		banners[city_id].set_faction_color(col)
+		banners[city_id].set_faction_crest(faction_id)   # Queue 67
 	if markers.has(city_id) and markers[city_id].has_method("set_faction_color"):
 		markers[city_id].set_faction_color(col)
 	if glows.has(city_id):

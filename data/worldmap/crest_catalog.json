@@ -1,0 +1,46 @@
+{
+	"_note": "세력 문양 목록(큐 67, Drive 157·158 구조). 문양 id -> 게임용 그림. 그림은 흰 실루엣 + 투명 배경이고 깃발에서 세력색으로 물든다. 배정은 faction_crest_assignment.json.",
+	"schema": "eastwar_crest_catalog_v1",
+	"default": "neutral_default",
+	"crests": {
+		"neutral_default": {
+			"name": "중립 기본형",
+			"image": "res://assets/worldmap/crests/crest_neutral_default.png",
+			"image_small": "res://assets/worldmap/crests/crest_neutral_default.png",
+			"source": "worldmap3d/textures/ui/crest_emblem.png 과 같은 파일(128×128). 3D 폴더를 읽지 않는 곳에서도 쓰도록 사본을 둔다.",
+			"sha256": "380314883af8d6d2f582f9c00c3e61c0ffb1591fad07579d3539a5ae6513e018"
+		},
+		"joseon_pine_moon": {
+			"name": "조선 · 굽은 솔과 달",
+			"image": "res://assets/worldmap/crests/crest_joseon_pine_moon.png",
+			"image_small": "res://assets/worldmap/crests/crest_joseon_pine_moon_64.png",
+			"source": "Drive EASTWAR_세력문양/161_채비서_세력문양_4종정교화.png 에서 잘라 냄(창작 시안, 큐 67)",
+			"sha256": "dd607be8d8e19dddc54b7bf58bbcf737da8a369ead678f266111197cb193b649",
+			"sha256_small": "6bebd0f2e3f299d265e665089e2482b81b9cf2b9a74be7528cb34438f217ff27"
+		},
+		"goguryeo_samjogo": {
+			"name": "고구려 · 세 발의 새",
+			"image": "res://assets/worldmap/crests/crest_goguryeo_samjogo.png",
+			"image_small": "res://assets/worldmap/crests/crest_goguryeo_samjogo_64.png",
+			"source": "Drive EASTWAR_세력문양/161_채비서_세력문양_4종정교화.png 에서 잘라 냄(창작 시안, 큐 67)",
+			"sha256": "a1f064c1ddad911f07b5a0882b8a8bdd5a7612276bb1d430e062c14a45a0e770",
+			"sha256_small": "b1f6513538d983c6c0f1e37a2c01c364bb9c882afc857035bbf062cafc32db2c"
+		},
+		"silla_crown": {
+			"name": "신라 · 세 갈래 금관",
+			"image": "res://assets/worldmap/crests/crest_silla_crown.png",
+			"image_small": "res://assets/worldmap/crests/crest_silla_crown_64.png",
+			"source": "Drive EASTWAR_세력문양/161_채비서_세력문양_4종정교화.png 에서 잘라 냄(창작 시안, 큐 67)",
+			"sha256": "f97af744098482324ef14cc43701250d05bd3c87d8f8c0d85891622a9b4e3b6d",
+			"sha256_small": "87b58fcb99452c9da147b78cd107cfd691afb05adf2f592e7a2872f5dc9df113"
+		},
+		"baekje_lotus": {
+			"name": "백제 · 세 잎 연꽃",
+			"image": "res://assets/worldmap/crests/crest_baekje_lotus.png",
+			"image_small": "res://assets/worldmap/crests/crest_baekje_lotus_64.png",
+			"source": "Drive EASTWAR_세력문양/161_채비서_세력문양_4종정교화.png 에서 잘라 냄(창작 시안, 큐 67)",
+			"sha256": "b2a1303cf2a67fba62b7a5312b603c5dbefd7c1049ccd69d88c9ce4b331635be",
+			"sha256_small": "75150dc6c55e87f146b21c8cd0598877655ad7c27e6eeee77ed20082b2ad89ec"
+		}
+	}
+}

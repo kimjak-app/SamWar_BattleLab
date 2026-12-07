@@ -1,0 +1,10 @@
+{
+	"_note": "세력 id -> 문양 id(큐 67). 한 세력의 문양은 모든 시나리오에서 같다. 여기 없는 세력은 crest_catalog.json의 default(중립 기본형). 저장에는 들어가지 않는다.",
+	"schema": "eastwar_faction_crest_assignment_v1",
+	"assignments": {
+		"player": "joseon_pine_moon",
+		"goguryeo": "goguryeo_samjogo",
+		"silla": "silla_crown",
+		"baekje_faction": "baekje_lotus"
+	}
+}
