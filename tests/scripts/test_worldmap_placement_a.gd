@@ -89,6 +89,7 @@ const CITY_VALUES_104 := {
 	"hetuala": [410, 260, 65, 130, 65, 40, 1, 2, 1, 2, 2, 2, 1, 2],   # 허투알라 중성 요새형
 	"orkhon": [410, 260, 65, 130, 65, 40, 1, 2, 1, 2, 2, 2, 1, 2],   # 오르혼 중성 요새형
 	"lhasa": [410, 260, 65, 130, 65, 40, 1, 2, 1, 2, 2, 2, 1, 2],   # 라싸 중성 요새형
+	"ansiseong": [270, 180, 90, 90, 0, 40, 1, 1, 0, 2, 1, 1, 1, 2],   # 안시성 소성 요새형 (queue 59: 국내성과 같은 줄)
 	# queue 58 (211안): the 15 new owned cities take the row of their city type (Drive 104 section 5-2)
 	"xianyang": [450, 240, 120, 60, 60, 40, 2, 1, 1, 2, 2, 3, 1, 1],   # 함양 중성 상업 수도형 (queue 58)
 	"hexi": [410, 260, 65, 130, 65, 40, 1, 2, 1, 2, 2, 2, 1, 2],   # 하서 고장 중성 요새형 (queue 58)
@@ -144,8 +145,8 @@ func _run() -> void:
 		await process_frame
 	_main = current_scene
 	_placement = Placement.load_placement(HeroDefinitionRegistry.HERO_DATA, _main.get("CITY_HUD_DATA"))
-	_expect(bool(_placement.ok) and _placement.city_order.size() == 55 and _placement.faction_ids.size() == 47 and _placement.hero_city.size() == 242,
-		"placement data: 55 cities, 47 factions, 242 heroes, no error %s" % str(_placement.errors))
+	_expect(bool(_placement.ok) and _placement.city_order.size() == 56 and _placement.faction_ids.size() == 47 and _placement.hero_city.size() == 243,
+		"placement data: 56 cities, 47 factions, 243 heroes, no error %s" % str(_placement.errors))
 	_check_world("1. new game")
 	_check_city_values()
 	var snapshot := _snapshot()
@@ -207,8 +208,8 @@ func _check_world(label: String) -> void:
 				bad.append("capital %s" % city_id)
 		elif not owner.is_empty() or not (entry.get("stationed_hero_ids", []) as Array).is_empty():
 			bad.append("unclaimed %s owner %s heroes %s" % [city_id, owner, str(entry.get("stationed_hero_ids"))])
-	_expect(bad.is_empty(), "%s: 55 cities as the JSON, 10 unclaimed empty, markers = runtime owner %s" % [label, str(bad.slice(0, 6))])
-	_expect(seen.size() == 242 and dup.is_empty(), "%s: 242 stationed, duplicates %s" % [label, str(dup)])
+	_expect(bad.is_empty(), "%s: 56 cities as the JSON, 9 unclaimed empty, markers = runtime owner %s" % [label, str(bad.slice(0, 6))])
+	_expect(seen.size() == 243 and dup.is_empty(), "%s: 243 stationed, duplicates %s" % [label, str(dup)])
 	var missing: Array = []
 	for faction_id in _placement.faction_ids:
 		if int(faction_cities.get(faction_id, 0)) < 1:
@@ -663,7 +664,7 @@ func _check_city_values() -> void:
 	var table_ids: Array = CITY_VALUES_104.keys()
 	new_ids.sort()
 	table_ids.sort()
-	_expect(new_ids == table_ids, "47-1. the 104 table covers exactly the 42 new cities (26 + queue 57b's 아이즈 + queue 58's 15) (%d / %d)" % [table_ids.size(), new_ids.size()])
+	_expect(new_ids == table_ids, "47-1. the 104 table covers exactly the 43 new cities (26 + queue 57b's 아이즈 + queue 58's 15 + queue 59's 안시성) (%d / %d)" % [table_ids.size(), new_ids.size()])
 	var bad: Array = []
 	var lines: Array[String] = ["[PLACEMENT_A] 47-1 new-game values: city | gold | food | stock rice / barley / seafood / salt / gold | seed rice / barley / seafood / wood / iron / salt / gold | population / commerce rating"]
 	var compared := 0
@@ -681,7 +682,7 @@ func _check_city_values() -> void:
 		lines.append("  %s | %d | %d | %d / %d / %d / %d / %d | %d / %d / %d / %d / %d / %d / %d | %d / %d" % [city_id, have[0], have[1], have[2], have[3], have[4], have[5], int(stock.get("gold", 0)),
 			have[6], have[7], have[8], have[13 - 1], have[13], have[9], int(seed.get("gold", 0)), have[10], have[11]])
 	print("\n".join(lines))
-	_expect(bad.is_empty() and compared == 42 * 16, "47-1. 42 cities x 16 values (gold, food, 5 stocks, 7 seeds, 2 ratings) = 104 / order 47 (%d compared) %s" % [compared, str(bad.slice(0, 4))])
+	_expect(bad.is_empty() and compared == 43 * 16, "47-1. 43 cities x 16 values (gold, food, 5 stocks, 7 seeds, 2 ratings) = 104 / order 47 (%d compared) %s" % [compared, str(bad.slice(0, 4))])
 	var resources := WorldMapCityResourceService.new()
 	var legacy_bad: Array = []
 	for city_id in _placement.city_order:
@@ -706,9 +707,9 @@ func _check_city_values() -> void:
 func _check_stock_reloaded(before: Dictionary) -> void:
 	var after := _stock_table()
 	var diff: Array = before.keys().filter(func(c): return JSON.stringify(before[c], "", true) != JSON.stringify(after.get(c), "", true))
-	_expect(diff.is_empty() and int(after.jeonju.gold) == 7 and int(after.jeonju.rice) == 3, "47-4. reloaded: the saved stock of the 55 cities stays, not the start values (전주 gold %d rice %d) %s" % [int(after.jeonju.gold), int(after.jeonju.rice), str(diff.slice(0, 4))])
+	_expect(diff.is_empty() and int(after.jeonju.gold) == 7 and int(after.jeonju.rice) == 3, "47-4. reloaded: the saved stock of the 56 cities stays, not the start values (전주 gold %d rice %d) %s" % [int(after.jeonju.gold), int(after.jeonju.rice), str(diff.slice(0, 4))])
 	var rating_bad: Array = CITY_VALUES_104.keys().filter(func(c): return int((_main.call("_get_city_hud_entry", c) as Dictionary).get("commerce_rating", -1)) != int(CITY_VALUES_104[c][11]) or int(((_main.call("_get_city_hud_entry", c) as Dictionary).get("resource_seed", {}) as Dictionary).get("iron", -1)) != int(CITY_VALUES_104[c][13]))
-	_expect(rating_bad.is_empty(), "47-4. reloaded: ratings and seeds of the 42 cities put back %s" % str(rating_bad))
+	_expect(rating_bad.is_empty(), "47-4. reloaded: ratings and seeds of the 43 cities put back %s" % str(rating_bad))
 
 
 func _stock_table() -> Dictionary:

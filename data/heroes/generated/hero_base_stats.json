@@ -1694,6 +1694,13 @@
       "region": "중국",
       "stats": {"leadership": 86, "martial": 76, "intelligence": 88, "politics": 80},
       "battle_multipliers": {"land": 1.1, "naval": 0.75}
+    },
+    {
+      "hero_id": "yang_man_chun",
+      "display_name": "양만춘",
+      "region": "한반도",
+      "stats": {"leadership": 88, "martial": 80, "intelligence": 84, "politics": 76},
+      "battle_multipliers": {"land": 1.1, "naval": 0.8}
     }
   ]
 }

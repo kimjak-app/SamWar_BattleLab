@@ -19,18 +19,18 @@ from pathlib import Path
 # 3: 18, 4: 1) and 29 GENERAL officers (g255_NNN: 14 infantry, 5 cavalry, 3 archers, 1 gunner, 6 mounted archers).
 # A general officer has no unique skill and no battle role (김작 11-11; 클코치 241 답 12-07): empty unique_skill_id /
 # primary_role / secondary_role in its profile and no skill record. Every other hero must still have both.
-EXPECTED_HERO_COUNT = 242
+EXPECTED_HERO_COUNT = 243   # queue 59: + 양만춘 (infantry, momentum 3)
 EXPECTED_GENERAL_COUNT = 29
 GENERAL_ID_RE = re.compile(r"^g255_\d{3}$")
 EXPECTED_UNIT_TYPE_COUNT = 5
 EXPECTED_UNIT_DISTRIBUTION = {
-    "infantry": 101,
+    "infantry": 102,
     "cavalry": 72,
     "archer": 44,
     "gunner": 5,
     "mounted_archer": 20,
 }
-EXPECTED_MOMENTUM_DISTRIBUTION = {1: 2, 2: 56, 3: 131, 4: 24}
+EXPECTED_MOMENTUM_DISTRIBUTION = {1: 2, 2: 56, 3: 132, 4: 24}
 HERO_ENTRY_RE = re.compile(r'^\s*"([a-z0-9_]+)"\s*:\s*\{', re.MULTILINE)
 
 

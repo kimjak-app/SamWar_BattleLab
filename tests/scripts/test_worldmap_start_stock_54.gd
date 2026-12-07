@@ -29,7 +29,7 @@ const WANT := {
 	"pyeongyang": [60, 40, 60],
 	"karakorum": [40, 80, 100],
 	"jeonju": [40, 20, 20],
-	"ansiseong": [0, 0, 0],   # unclaimed
+	"changsha": [0, 0, 0],   # unclaimed (queue 59: 안시성 is 고구려's now, so the unclaimed sample is 장사)
 }
 const HANSEONG_HEROES := ["yi_sun_sin", "jeong_do_jeon", "kwon_yul", "gwak_jae_u", "kim_deok_ryeong", "go_gyeong_myeong"]   # queue 55: 고경명 moved in from 개성
 
@@ -99,7 +99,7 @@ func _check_new_game_stock() -> void:
 		for key in STRATEGIC:
 			if not raw.has(key):
 				raw_bad.append("%s %s" % [city_id, key])
-	_expect(placement.city_order.size() == 55 and raw_bad.is_empty(), "2. the 55 owned cities (queue 58) hold the three keys in the runtime stock right after the new game (before any warehouse is opened) %s" % str(raw_bad.slice(0, 6)))
+	_expect(placement.city_order.size() == 56 and raw_bad.is_empty(), "2. the 56 owned cities (queue 58) hold the three keys in the runtime stock right after the new game (before any warehouse is opened) %s" % str(raw_bad.slice(0, 6)))
 	var bad: Array = []
 	var nonzero := 0
 	var unclaimed_nonzero: Array = []
@@ -121,7 +121,7 @@ func _check_new_game_stock() -> void:
 		if int(storage.get("gold", -1)) != int(entry.get("gold", 0)) or food != int(entry.get("food", 0)) or int(storage.get("salt", -1)) != int(seed.get("salt", 0)) * service.INITIAL_SALT_PER_RESOURCE_RATING:
 			bad.append("%s gold / food / salt %s / %d / %s" % [city_id, storage.get("gold"), food, storage.get("salt")])
 	_expect(hud.size() == 65 and bad.is_empty(), "2. 65 cities: wood / iron / horses = seed x %d, silk 0, gold / food / salt as before %s" % [RATE, str(bad.slice(0, 6))])
-	_expect(nonzero > 0 and unclaimed_nonzero.is_empty(), "2. the 10 unclaimed cities start with 0 / 0 / 0 (their seeds are 0) %s" % str(unclaimed_nonzero.slice(0, 6)))
+	_expect(nonzero > 0 and unclaimed_nonzero.is_empty(), "2. the 9 unclaimed cities start with 0 / 0 / 0 (their seeds are 0) %s" % str(unclaimed_nonzero.slice(0, 6)))
 	_print_report_table(placement)
 
 
@@ -160,7 +160,7 @@ func _check_hanseong() -> void:
 			if seen.has(hero_id):
 				dup.append(hero_id)
 			seen[hero_id] = city_id
-	_expect(seen.size() == 242 and dup.is_empty(), "3. 242 stationed heroes (queue 55: 163 + 10; queue 57: + 1; queue 58: + 68), duplicates %s (%d)" % [str(dup), seen.size()])
+	_expect(seen.size() == 243 and dup.is_empty(), "3. 243 stationed heroes (queue 55: 163 + 10; queue 57: + 1; queue 58: + 68), duplicates %s (%d)" % [str(dup), seen.size()])
 
 
 # ---------------------------------------------------------------- 4

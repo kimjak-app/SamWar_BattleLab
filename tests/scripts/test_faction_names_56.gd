@@ -20,7 +20,7 @@ const MANUAL_SAVE := "user://worldmap_manual_save.json"
 const CHECKPOINT_SAVE := "user://worldmap_left_panel_state.json"
 const BROKEN_RUNTIME := "user://placement_a_missing_faction_name_for_test.json"
 const REMOVED_FACTION := "goryeo"
-const OWNED_CITIES := 55   # queue 57b: + 아이즈 (다테); queue 58: + 15
+const OWNED_CITIES := 56   # queue 57b: + 아이즈 (다테); queue 58: + 15
 
 ## faction id -> the name the screen must show (47: 35 + the 12 of queue 58)
 const NAMES := {

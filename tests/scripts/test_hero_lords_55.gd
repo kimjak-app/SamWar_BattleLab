@@ -25,10 +25,10 @@ const OVER_CAP_RUNTIME := "user://placement_a_over_cap_for_test.json"
 const MAP_CONFIG := "res://worldmap3d/maps/eastasia/map_config.json"
 const MARKER_SCRIPT := "res://scripts/worldmap_city_marker.gd"
 const PORTRAIT_ROOT := "res://assets/heroes/portraits"
-const REGISTERED := 242   # queue 57: + 다테 마사무네; queue 58: + 62 (33 with a unique skill, 29 일반무장), appended after the 16
-const STATIONED := 242   # queue 58: every registered hero is stationed (the 6 unplaced lords went to 함양 / 하서)
-const AFTER_LORDS := 63   # heroes registered after the 16 (queue 57: 1, queue 58: 62)
-const SKILLS := 213   # unique skills: the 일반무장 of queue 58 have none (Drive 241 answer)
+const REGISTERED := 243   # queue 57: + 다테 마사무네; queue 58: + 62 (33 with a unique skill, 29 일반무장), appended after the 16
+const STATIONED := 243   # queue 58: every registered hero is stationed (the 6 unplaced lords went to 함양 / 하서)
+const AFTER_LORDS := 64   # heroes registered after the 16 (queue 57: 1, queue 58: 62, queue 59: 1)
+const SKILLS := 214   # unique skills: the 일반무장 of queue 58 have none (Drive 241 answer)
 
 ## hero_id -> [name, leadership, martial, intelligence, politics, unit, primary, secondary, land, naval, loyalty,
 ##             skill name, effect_type, target_mode, range, radius, power, momentum, duration, portrait region]
@@ -253,7 +253,7 @@ func _check_cap() -> void:
 	_expect(bool(placement.ok) and int(cap.get("default", 0)) == 5 and exception_ids == SIX_CITIES and exceptions.values().all(func(v): return int(v) == 6),
 		"5. garrison cap data: default 5, exceptions 전주 / 철원 / 개성 / 한성 / 함양 / 허창 = 6 (%s)" % str(cap))
 	var over: Array = placement.city_order.filter(func(c): return (placement.cities[c].stationed as Array).size() > int(exceptions.get(c, cap.get("default", 0))))
-	_expect(placement.city_order.size() == 55 and placement.faction_ids.size() == 47 and placement.hero_city.size() == STATIONED and over.is_empty(), "5. 55 cities, 47 factions, %d heroes, no city over its cap %s" % [STATIONED, str(over)])
+	_expect(placement.city_order.size() == 56 and placement.faction_ids.size() == 47 and placement.hero_city.size() == STATIONED and over.is_empty(), "5. 56 cities, 47 factions, %d heroes, no city over its cap %s" % [STATIONED, str(over)])
 	# a 6th hero in a city that is not an exception (강동 5 + 마초) is a loud data error, not a quiet 6
 	var runtime: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Placement.RUNTIME_PATH))
 	for entry in runtime.cities:

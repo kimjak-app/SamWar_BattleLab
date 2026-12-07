@@ -122,14 +122,14 @@ func _check_totals() -> void:
 			owned += 1
 			owners[owner_id] = true
 	six.sort()
-	_expect([owned, unclaimed, owners.size()] == [55, 10, 47], "3. 55 owned cities, 10 unclaimed, 47 factions (queue 58: + 15 cities, + 12 factions) (%d / %d / %d)" % [owned, unclaimed, owners.size()])
-	_expect(seen.size() == 242 and dup.is_empty(), "3. 242 stationed heroes, no hero in two cities %s (%d)" % [str(dup), seen.size()])
-	_expect(HeroDefinitionRegistry.HERO_DATA.size() == 242 and HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_all_hero_ids().size() == 242,
-		"3. 242 registered heroes (%d)" % HeroDefinitionRegistry.HERO_DATA.size())
+	_expect([owned, unclaimed, owners.size()] == [56, 9, 47], "3. 56 owned cities, 9 unclaimed, 47 factions (queue 58: + 15 cities, + 12 factions) (%d / %d / %d)" % [owned, unclaimed, owners.size()])
+	_expect(seen.size() == 243 and dup.is_empty(), "3. 243 stationed heroes, no hero in two cities %s (%d)" % [str(dup), seen.size()])
+	_expect(HeroDefinitionRegistry.HERO_DATA.size() == 243 and HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_all_hero_ids().size() == 243,
+		"3. 243 registered heroes (%d)" % HeroDefinitionRegistry.HERO_DATA.size())
 	_expect(six == SIX_CITIES, "3. exactly 6 cities hold 6 heroes (전주 / 철원 / 개성 / 한성 / 함양 / 허창) %s" % str(six))
 	var placement := Placement.load_placement(HeroDefinitionRegistry.HERO_DATA, _main.get("CITY_HUD_DATA"))
-	_expect(placement.city_order.size() == 55 and placement.city_order.has("aizu") and placement.city_order.has("sendai") and placement.faction_ids.size() == 47 and WorldMapFactionNames.names().size() == 47,
-		"3. the placement data lists 55 cities with 아이즈 and 센다이, 47 factions (%d / %d)" % [placement.city_order.size(), placement.faction_ids.size()])
+	_expect(placement.city_order.size() == 56 and placement.city_order.has("aizu") and placement.city_order.has("sendai") and placement.faction_ids.size() == 47 and WorldMapFactionNames.names().size() == 47,
+		"3. the placement data lists 56 cities with 아이즈 and 센다이, 47 factions (%d / %d)" % [placement.city_order.size(), placement.faction_ids.size()])
 
 
 # ---------------------------------------------------------------- 4

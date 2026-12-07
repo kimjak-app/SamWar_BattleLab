@@ -1,7 +1,7 @@
 {
   "schema": "eastwar_placement_A_revised_v1",
   "source": "Drive 67 (록비서, 김작 확정 11-28 08:52), section 3",
-  "note": "Reference data for queue 46 only. Queue 45 code does not read this file. Queue 55: 고려(개성 6명), 한성 6명(고경명), 군주 9명 배치, garrison_cap. Queue 57: 다테 아이즈 → 센다이(6명, 다테 마사무네 태수), 아이즈는 배치에서 뺌(빈 성). Queue 57b: 아이즈 = 다테 둘째 성(소성, 태수 오니니와 쓰나모토 1명), 센다이 5명, 6명 예외에서 센다이 뺌(Drive 242). Queue 58 (211안, 김작 12-03 17:03): 새 세력 12(한·서량·탐라·조소카베·금·요·서하·위구르·요동 공손·남만·오과국·남한), 둘째 성 3(가고시마·나고야·운남), 허창 6명(가충·진태), 6명 예외 6성. 55성, 세력 47.",
+  "note": "Reference data for queue 46 only. Queue 45 code does not read this file. Queue 55: 고려(개성 6명), 한성 6명(고경명), 군주 9명 배치, garrison_cap. Queue 57: 다테 아이즈 → 센다이(6명, 다테 마사무네 태수), 아이즈는 배치에서 뺌(빈 성). Queue 57b: 아이즈 = 다테 둘째 성(소성, 태수 오니니와 쓰나모토 1명), 센다이 5명, 6명 예외에서 센다이 뺌(Drive 242). Queue 58 (211안, 김작 12-03 17:03): 새 세력 12(한·서량·탐라·조소카베·금·요·서하·위구르·요동 공손·남만·오과국·남한), 둘째 성 3(가고시마·나고야·운남), 허창 6명(가충·진태), 6명 예외 6성. 55성, 세력 47. Queue 59: 안시성 = 고구려 둘째 성(소성 요새형, 태수 양만춘 1명, 김작 12-03 17:03). 56성.",
   "garrison_cap": {
     "default": 5,
     "exceptions": {
@@ -2605,6 +2605,44 @@
           "horses": 1,
           "salt": 2,
           "gold": 210
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "한반도",
+      "city": "안시성",
+      "faction": "고구려 (`goguryeo`)",
+      "faction_id": "goguryeo",
+      "home_city": "",
+      "capital": "false",
+      "governor": "양만춘",
+      "stationed": [
+        {
+          "name": "양만춘",
+          "registered": true
+        }
+      ],
+      "troops": "120",
+      "population": "20000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "소성",
+        "type_label": "요새형",
+        "gold": 270,
+        "food": 180,
+        "population_rating": 1,
+        "commerce_rating": 1,
+        "resource_seed": {
+          "rice": 1,
+          "barley": 1,
+          "seafood": 0,
+          "wood": 1,
+          "iron": 2,
+          "horses": 1,
+          "salt": 2,
+          "gold": 270
         }
       }
     }

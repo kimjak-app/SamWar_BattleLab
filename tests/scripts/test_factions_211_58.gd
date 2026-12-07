@@ -5,7 +5,7 @@ extends SceneTree
 # from roster_245_20261128.json (unique officers) and from the 516 workbook (general officers, g255_*), not read back
 # from the files the game loads.
 #  1. the 15 cities (12 new bases + 3 second cities) and 허창: owner, governor, garrison as the order's table; no hero
-#     in two cities; totals 55 owned / 10 unclaimed / 47 factions / 242 stationed / 242 registered
+#     in two cities; totals (after queue 59) 56 owned / 9 unclaimed / 47 factions / 243 stationed / 243 registered
 #  2. 6-hero cities are 전주 / 철원 / 개성 / 한성 / 허창 / 함양 only (the data's exception list and the real garrisons)
 #  3. the 62 new officers carry the source numbers; a general officer has no unique skill and no battle role (and is
 #     still a valid runtime hero); a unique officer's skill uses an effect type the resolver already maps
@@ -43,11 +43,11 @@ const CITIES := {
 }
 const NEW_FACTIONS := ["chosokabe", "gongsun_du", "han", "jurchen_jin", "liao", "nanman", "southern_han", "tamna", "uyghur", "wuge", "xiliang", "xixia"]
 const SIX_CITIES := ["cheorwon 6", "gaeseong 6", "hanseong 6", "jeonju 6", "xianyang 6", "xuchang 6"]
-const UNCLAIMED := ["ansiseong", "byeokjin", "changsha", "hitachi", "hizen", "jinju", "kitaomi", "myeongju", "naju", "sangju"]
-const OWNED := 55
+const UNCLAIMED := ["byeokjin", "changsha", "hitachi", "hizen", "jinju", "kitaomi", "myeongju", "naju", "sangju"]
+const OWNED := 56
 const FACTIONS := 47
-const REGISTERED := 242
-const STATIONED := 242
+const REGISTERED := 243
+const STATIONED := 243
 const BEFORE := 180   # registered before queue 58; the 62 are appended after them
 ## [troops, gold, food] the order names
 const START_SAMPLES := {"xianyang": [200, 450, 240], "hexi": [200, 410, 260], "kagoshima": [120, 290, 140]}
@@ -197,8 +197,8 @@ func _check_world(label: String) -> void:
 	for owner_id in owners:
 		owned += int(owners[owner_id])
 	_expect(owned == OWNED and unclaimed == UNCLAIMED and owners.size() == FACTIONS,
-		"%s: 55 owned cities, 47 factions, the 10 unclaimed are 안시성 / 장사 / 강주 / 명주 / 나주 / 벽진 / 상주 / 미토 / 사가 / 오다니 (%d / %d / %s)" % [label, owned, owners.size(), str(unclaimed)])
-	_expect(seen.size() == STATIONED and dup.is_empty(), "%s: 242 stationed heroes, no hero in two cities %s (%d)" % [label, str(dup), seen.size()])
+		"%s: 56 owned cities, 47 factions, the 9 unclaimed (queue 59: 안시성 is 고구려's) are 장사 / 강주 / 명주 / 나주 / 벽진 / 상주 / 미토 / 사가 / 오다니 (%d / %d / %s)" % [label, owned, owners.size(), str(unclaimed)])
+	_expect(seen.size() == STATIONED and dup.is_empty(), "%s: 243 stationed heroes, no hero in two cities %s (%d)" % [label, str(dup), seen.size()])
 	var missing: Array = NEW_FACTIONS.filter(func(f): return not owners.has(f))
 	_expect(missing.is_empty() and int(owners.get("nanman", 0)) == 2 and int(owners.get("kyushu_faction", 0)) == 2 and int(owners.get("oda", 0)) == 2 and int(owners.get("wei", 0)) == 2,
 		"%s: the 12 new factions own a city; 남만 / 큐슈(시마즈) / 오다 / 위 own 2 each %s" % [label, str(missing)])
@@ -228,8 +228,8 @@ func _check_six() -> void:
 func _check_officers() -> void:
 	var all_ids: Array = HeroDefinitionRegistry.HERO_DATA.keys()
 	_expect(all_ids.size() == REGISTERED and HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_load_error().is_empty() and HeroDesignDataRegistry.get_all_hero_ids().size() == REGISTERED,
-		"3. 242 registered heroes, the design data loads (%d, '%s')" % [all_ids.size(), HeroDesignDataRegistry.get_load_error()])
-	var appended: Array = all_ids.slice(BEFORE)
+		"3. 243 registered heroes, the design data loads (%d, '%s')" % [all_ids.size(), HeroDesignDataRegistry.get_load_error()])
+	var appended: Array = all_ids.slice(BEFORE, BEFORE + 62)   # later queues append after the 62
 	appended.sort()
 	var want_ids: Array = GENERALS.keys() + UNIQUES.keys()
 	want_ids.sort()
@@ -244,7 +244,7 @@ func _check_officers() -> void:
 		for row in (JSON.parse_string(FileAccess.get_file_as_string("res://data/heroes/generated/%s.json" % pair[0])) as Dictionary)[pair[1]]:
 			rows[str(row.hero_id)] = row
 		tables[pair[0]] = rows
-	_expect((tables.hero_unique_skills as Dictionary).size() == REGISTERED - GENERALS.size(), "3. unique skills = 242 - 29 general officers = 213 (%d)" % (tables.hero_unique_skills as Dictionary).size())
+	_expect((tables.hero_unique_skills as Dictionary).size() == REGISTERED - GENERALS.size(), "3. unique skills = 243 - 29 general officers = 214 (%d)" % (tables.hero_unique_skills as Dictionary).size())
 	var bad: Array = []
 	for hero_id in GENERALS:
 		var want: Array = GENERALS[hero_id]

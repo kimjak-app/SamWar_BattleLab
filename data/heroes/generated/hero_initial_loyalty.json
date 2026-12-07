@@ -243,6 +243,7 @@
     {"hero_id":"gao_ding","initial_loyalty":84},
     {"hero_id":"zhu_bao","initial_loyalty":82},
     {"hero_id":"jia_chong","initial_loyalty":94},
-    {"hero_id":"chen_tai","initial_loyalty":97}
+    {"hero_id":"chen_tai","initial_loyalty":97},
+    {"hero_id":"yang_man_chun","initial_loyalty":100}
   ]
 }

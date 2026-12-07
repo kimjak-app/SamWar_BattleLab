@@ -74,8 +74,8 @@ func _check_registry() -> void:
 		"1. gunner_volley is an effect type the resolver already maps (no new type)")
 	var hero := HeroDefinitionRegistry.get_hero(HERO_ID)
 	var all_ids: Array = HeroDefinitionRegistry.HERO_DATA.keys()
-	_expect(all_ids.size() == 242 and all_ids[179] == HERO_ID and HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_all_hero_ids().size() == 242,
-		"1. 242 heroes registered, 다테 마사무네 the 180th, before the 62 of queue 58 (%d)" % all_ids.size())
+	_expect(all_ids.size() == 243 and all_ids[179] == HERO_ID and HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_all_hero_ids().size() == 243,
+		"1. 243 heroes registered, 다테 마사무네 the 180th, before the 62 of queue 58 (%d)" % all_ids.size())
 	_expect([int(hero.get("leadership", -1)), int(hero.get("martial", -1)), int(hero.get("intelligence", -1)), int(hero.get("politics", -1))] == [90, 86, 88, 84] and str(hero.get("unit_type", "")) == "cavalry"
 			and int(hero.get("initial_loyalty", -1)) == 100 and str(hero.get("skill_effect_type", "")) == "gunner_volley" and int(hero.get("skill_power", -1)) == 90 and not hero.has("runtime_factory_error"),
 		"1. the runtime definition the game reads holds the same numbers (%s)" % str(hero.get("runtime_factory_error", "")))
@@ -110,7 +110,7 @@ func _check_world() -> void:
 		if heroes.size() >= 6:
 			six.append("%s %d" % [city_id, heroes.size()])
 	six.sort()
-	_expect(seen.size() == 242 and dup.is_empty(), "3. 242 stationed heroes, no hero in two cities %s (%d)" % [str(dup), seen.size()])
+	_expect(seen.size() == 243 and dup.is_empty(), "3. 243 stationed heroes, no hero in two cities %s (%d)" % [str(dup), seen.size()])
 	_expect(six == SIX_CITIES, "3. exactly 6 cities hold 6 heroes (전주 / 철원 / 개성 / 한성 / 함양 / 허창) %s" % str(six))
 	var sendai: Dictionary = _main.call("_get_city_hud_entry", "sendai")
 	var have: Array = (sendai.get("stationed_hero_ids", []) as Array).duplicate()
@@ -141,9 +141,9 @@ func _check_faction() -> void:
 	_expect(WorldMapFactionNames.label("date") == "다테" and str(WorldMapFactionNames.names().get("date", "")) == "다테", "5. the faction name table says 다테 (%s)" % WorldMapFactionNames.label("date"))
 	_expect(str(_main.call("_format_faction_label", "date")) == "다테", "5. the map's owner label for 센다이's owner is 다테 (%s)" % str(_main.call("_format_faction_label", "date")))
 	var placement := Placement.load_placement(HeroDefinitionRegistry.HERO_DATA, _main.get("CITY_HUD_DATA"))
-	_expect(bool(placement.ok) and placement.faction_ids.size() == 47 and placement.faction_ids.has("date") and placement.city_order.size() == 55 and placement.city_order.has("sendai") and placement.city_order.has("aizu")
+	_expect(bool(placement.ok) and placement.faction_ids.size() == 47 and placement.faction_ids.has("date") and placement.city_order.size() == 56 and placement.city_order.has("sendai") and placement.city_order.has("aizu")
 			and WorldMapFactionNames.names().size() == 47,
-		"6. 47 factions (date one of them), 55 owned cities with 센다이 and 아이즈 (%d / %d)" % [placement.faction_ids.size(), placement.city_order.size()])
+		"6. 47 factions (date one of them), 56 owned cities with 센다이 and 아이즈 (%d / %d)" % [placement.faction_ids.size(), placement.city_order.size()])
 	var owners := {}
 	for city_id in _main.get("CITY_HUD_DATA"):
 		var owner_id := str((_main.call("_get_city_hud_entry", city_id) as Dictionary).get("owner", ""))
