@@ -5,7 +5,7 @@ extends SceneTree
 # source, not read back from the runtime file the game uses.
 #  1. new game: the 35 factions that own a city all have a display name; none looks like an id (^[a-z_]+$) or is
 #     plain ASCII; the table and the typed names agree
-#  2. screen texts: the city panel of 개성 says 고려, 전주 후백제, 히로시마 모리; every one of the 39 owned cities shows
+#  2. screen texts: the city panel of 개성 says 고려, 전주 후백제, 히로시마 모리; every one of the 40 owned cities shows
 #     "세력: <name>" and no visible text of the world map carries the owner's id; the diplomacy / spy target lines,
 #     the battle result label and the battle title use the same name
 #  3. negative: with one name removed from the table the name check fails, a new game's placement is a data error,
@@ -20,7 +20,7 @@ const MANUAL_SAVE := "user://worldmap_manual_save.json"
 const CHECKPOINT_SAVE := "user://worldmap_left_panel_state.json"
 const BROKEN_RUNTIME := "user://placement_a_missing_faction_name_for_test.json"
 const REMOVED_FACTION := "goryeo"
-const OWNED_CITIES := 39
+const OWNED_CITIES := 40   # queue 57b: + 아이즈 (다테)
 
 ## faction id -> the name the screen must show (35)
 const NAMES := {

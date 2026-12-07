@@ -446,6 +446,7 @@ jobs:
             tests/scripts/test_hero_lords_55.gd
             tests/scripts/test_faction_names_56.gd
             tests/scripts/test_masamune_57.gd
+            tests/scripts/test_aizu_57b.gd
           )
           index=$(cat "$RUNNER_TEMP/ci_test_index" 2>/dev/null || echo 0)
           for test_script in "${tests[@]}"; do

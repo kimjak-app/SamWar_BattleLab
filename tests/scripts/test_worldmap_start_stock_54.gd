@@ -11,7 +11,7 @@ extends SceneTree
 #  4. save -> load: a changed wood stock stays; a save without wood / iron / horses keys (written before queue 54)
 #     loads with 0, not with the new-game stock
 #  5. the undecided-governor path ("미정 ..." keeps main's governor) still works for a city that uses it
-#  6. report tables: the 39 owned cities (seeds, start stock, turns to wood 300)
+#  6. report tables: the 40 owned cities (queue 57b: + 아이즈) (seeds, start stock, turns to wood 300)
 
 const Placement := preload("res://scripts/worldmap/worldmap_placement_a.gd")
 const OldSave := preload("res://tools/make_placement_a_old_save_baseline.gd")
@@ -99,7 +99,7 @@ func _check_new_game_stock() -> void:
 		for key in STRATEGIC:
 			if not raw.has(key):
 				raw_bad.append("%s %s" % [city_id, key])
-	_expect(placement.city_order.size() == 39 and raw_bad.is_empty(), "2. the 39 owned cities hold the three keys in the runtime stock right after the new game (before any warehouse is opened) %s" % str(raw_bad.slice(0, 6)))
+	_expect(placement.city_order.size() == 40 and raw_bad.is_empty(), "2. the 40 owned cities hold the three keys in the runtime stock right after the new game (before any warehouse is opened) %s" % str(raw_bad.slice(0, 6)))
 	var bad: Array = []
 	var nonzero := 0
 	var unclaimed_nonzero: Array = []
@@ -121,7 +121,7 @@ func _check_new_game_stock() -> void:
 		if int(storage.get("gold", -1)) != int(entry.get("gold", 0)) or food != int(entry.get("food", 0)) or int(storage.get("salt", -1)) != int(seed.get("salt", 0)) * service.INITIAL_SALT_PER_RESOURCE_RATING:
 			bad.append("%s gold / food / salt %s / %d / %s" % [city_id, storage.get("gold"), food, storage.get("salt")])
 	_expect(hud.size() == 65 and bad.is_empty(), "2. 65 cities: wood / iron / horses = seed x %d, silk 0, gold / food / salt as before %s" % [RATE, str(bad.slice(0, 6))])
-	_expect(nonzero > 0 and unclaimed_nonzero.is_empty(), "2. the 26 unclaimed cities start with 0 / 0 / 0 (their seeds are 0) %s" % str(unclaimed_nonzero.slice(0, 6)))
+	_expect(nonzero > 0 and unclaimed_nonzero.is_empty(), "2. the 25 unclaimed cities start with 0 / 0 / 0 (their seeds are 0) %s" % str(unclaimed_nonzero.slice(0, 6)))
 	_print_report_table(placement)
 
 
@@ -190,7 +190,7 @@ func _check_save_load() -> void:
 	_main = current_scene
 	var old := _strategic_table()
 	var gained: Array = old.keys().filter(func(c): return old[c] != [0, 0, 0])
-	_expect(stripped >= 39 * 3 and gained.is_empty(), "4. a save without the three keys (%d removed) loads with 0 / 0 / 0, no new-game stock %s" % [stripped, str(gained.slice(0, 6))])
+	_expect(stripped >= 40 * 3 and gained.is_empty(), "4. a save without the three keys (%d removed) loads with 0 / 0 / 0, no new-game stock %s" % [stripped, str(gained.slice(0, 6))])
 	var hanseong_storage: Dictionary = _main.call("_get_city_storage", "hanseong")
 	var saved_hanseong: Dictionary = (save.worldmap_city_state.hanseong as Dictionary).resource_stock
 	_expect(int(hanseong_storage.get("gold", -1)) == int(saved_hanseong.get("gold", -2)) and int(hanseong_storage.get("salt", -1)) == int(saved_hanseong.get("salt", -2)),

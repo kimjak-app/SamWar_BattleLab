@@ -1,24 +1,25 @@
 extends SceneTree
 
 # Queue 57 [MASAMUNE_57]: 다테 마사무네 registered, 다테 moved 아이즈 -> 센다이.
+# Queue 57b (Drive 242): 아이즈 is 다테's second city again with 오니니와 쓰나모토; 센다이 holds 5 (test_aizu_57b.gd).
 # Real WorldMap.tscn, new game as 조선 ("player") - the F6 path. The numbers below are typed from order 57
 # (sections 1 and 3), not read back from the source file the tool used.
 #  1. registry: date_masamune in HeroDefinitionRegistry, base stats, battle profile, unique skill, initial loyalty with
 #     the order's numbers; stats_approved == false; the skill's effect type is one the resolver already maps
 #  2. portrait: assets/heroes/portraits/japan/japan_date_masamune.png, 512x512 RGB, <= 1 MB; the hero panel's helper
 #     resolves exactly that file
-#  3. new game: 센다이 owner date / governor date_masamune / 6 heroes; 아이즈 no owner / 0 heroes / troops 0;
-#     exactly 5 cities hold 6 heroes; no hero in two cities
+#  3. new game: 센다이 owner date / governor date_masamune / 5 heroes; 아이즈 owner date / 오니니와 쓰나모토 alone;
+#     exactly 4 cities hold 6 heroes; no hero in two cities
 #  4. 센다이 gold 320, food 340, troops 200; wood / iron / horses stock 40 / 20 / 20
 #  5. the faction name 다테 comes from the queue-56 table (WorldMapFactionNames), also on the 센다이 panel text
-#  6. 35 factions (date still one of them), 39 owned cities
+#  6. 35 factions (date still one of them), 40 owned cities
 
 const Placement := preload("res://scripts/worldmap/worldmap_placement_a.gd")
 const WORLDMAP_SCENE_PATH := "res://WorldMap.tscn"
 const HERO_ID := "date_masamune"
 const PORTRAIT := "res://assets/heroes/portraits/japan/japan_date_masamune.png"
-const SENDAI_HEROES := ["date_masamune", "oniniwa_tsunamoto", "rusu_masakage", "date_hidemune", "shiroishi_munenao", "harada_munetane"]
-const SIX_CITIES := ["cheorwon 6", "gaeseong 6", "hanseong 6", "jeonju 6", "sendai 6"]
+const SENDAI_HEROES := ["date_masamune", "rusu_masakage", "date_hidemune", "shiroishi_munenao", "harada_munetane"]
+const SIX_CITIES := ["cheorwon 6", "gaeseong 6", "hanseong 6", "jeonju 6"]
 
 var _checks := 0
 var _failures: Array[String] = []
@@ -110,7 +111,7 @@ func _check_world() -> void:
 			six.append("%s %d" % [city_id, heroes.size()])
 	six.sort()
 	_expect(seen.size() == 174 and dup.is_empty(), "3. 174 stationed heroes, no hero in two cities %s (%d)" % [str(dup), seen.size()])
-	_expect(six == SIX_CITIES, "3. exactly 5 cities hold 6 heroes (전주 / 철원 / 개성 / 한성 / 센다이) %s" % str(six))
+	_expect(six == SIX_CITIES, "3. exactly 4 cities hold 6 heroes (전주 / 철원 / 개성 / 한성) %s" % str(six))
 	var sendai: Dictionary = _main.call("_get_city_hud_entry", "sendai")
 	var have: Array = (sendai.get("stationed_hero_ids", []) as Array).duplicate()
 	var want: Array = SENDAI_HEROES.duplicate()
@@ -119,10 +120,10 @@ func _check_world() -> void:
 	var states: Dictionary = _main.get("_hero_runtime_states")
 	var states_ok: bool = SENDAI_HEROES.all(func(h): return str((states.get(h, {}) as Dictionary).get("current_city_id", "")) == "sendai" and str((states.get(h, {}) as Dictionary).get("faction_id", "")) == "date")
 	_expect(str(sendai.get("owner", "")) == "date" and str(sendai.get("governor_id", "")) == HERO_ID and have == want and states_ok,
-		"3. 센다이: owner date, governor date_masamune, the 6 heroes with their runtime state there (owner '%s', governor '%s', %s)" % [str(sendai.get("owner", "")), str(sendai.get("governor_id", "")), str(have)])
+		"3. 센다이: owner date, governor date_masamune, the 5 heroes with their runtime state there (owner '%s', governor '%s', %s)" % [str(sendai.get("owner", "")), str(sendai.get("governor_id", "")), str(have)])
 	var aizu: Dictionary = _main.call("_get_city_hud_entry", "aizu")
-	_expect(WorldMapUnclaimedCityRules.is_unclaimed_owner(aizu.get("owner", "x")) and (aizu.get("stationed_hero_ids", []) as Array).is_empty() and int(aizu.get("troops", -1)) == 0 and str(aizu.get("governor_id", "")) == "",
-		"3. 아이즈: no owner, 0 heroes, troops 0, no governor (owner '%s', heroes %s, troops %s)" % [str(aizu.get("owner", "")), str(aizu.get("stationed_hero_ids")), str(aizu.get("troops"))])
+	_expect(str(aizu.get("owner", "")) == "date" and aizu.get("stationed_hero_ids", []) == ["oniniwa_tsunamoto"] and int(aizu.get("troops", -1)) == 120 and str(aizu.get("governor_id", "")) == "oniniwa_tsunamoto",
+		"3. 아이즈 (queue 57b): owner date, 오니니와 쓰나모토 alone as governor, troops 120 (owner '%s', heroes %s, troops %s)" % [str(aizu.get("owner", "")), str(aizu.get("stationed_hero_ids")), str(aizu.get("troops"))])
 
 
 # ---------------------------------------------------------------- 4
@@ -140,9 +141,9 @@ func _check_faction() -> void:
 	_expect(WorldMapFactionNames.label("date") == "다테" and str(WorldMapFactionNames.names().get("date", "")) == "다테", "5. the faction name table says 다테 (%s)" % WorldMapFactionNames.label("date"))
 	_expect(str(_main.call("_format_faction_label", "date")) == "다테", "5. the map's owner label for 센다이's owner is 다테 (%s)" % str(_main.call("_format_faction_label", "date")))
 	var placement := Placement.load_placement(HeroDefinitionRegistry.HERO_DATA, _main.get("CITY_HUD_DATA"))
-	_expect(bool(placement.ok) and placement.faction_ids.size() == 35 and placement.faction_ids.has("date") and placement.city_order.size() == 39 and placement.city_order.has("sendai") and not placement.city_order.has("aizu")
+	_expect(bool(placement.ok) and placement.faction_ids.size() == 35 and placement.faction_ids.has("date") and placement.city_order.size() == 40 and placement.city_order.has("sendai") and placement.city_order.has("aizu")
 			and WorldMapFactionNames.names().size() == 35,
-		"6. 35 factions (date one of them), 39 owned cities with 센다이 and without 아이즈 (%d / %d)" % [placement.faction_ids.size(), placement.city_order.size()])
+		"6. 35 factions (date one of them), 40 owned cities with 센다이 and 아이즈 (%d / %d)" % [placement.faction_ids.size(), placement.city_order.size()])
 	var owners := {}
 	for city_id in _main.get("CITY_HUD_DATA"):
 		var owner_id := str((_main.call("_get_city_hud_entry", city_id) as Dictionary).get("owner", ""))

@@ -2,7 +2,9 @@ extends SceneTree
 
 # Queue 46 [PLACEMENT_A]: 배치 A 수정안 (39 cities, 34 factions, 163 heroes) + gameplay links on the 0.7 roads.
 # Queue 55: 고려 at 개성 and 10 more stationed heroes -> 35 factions, 173 heroes (the 9 cities are checked in test_hero_lords_55.gd).
-# Queue 57: 다테 moves 아이즈 -> 센다이 with 다테 마사무네 -> 174 heroes; 아이즈 is an unclaimed city again (test_masamune_57.gd).
+# Queue 57: 다테 moves 아이즈 -> 센다이 with 다테 마사무네 -> 174 heroes.
+# Queue 57b (Drive 242): 아이즈 is 다테's second city again (소성, 오니니와 쓰나모토 alone) -> 40 cities, 25 unclaimed, 27 new
+# cities with values (test_aizu_57b.gd).
 # Real WorldMap.tscn, new game as 조선 ("player").
 #  1. new game: owner / governor / garrison of the 39 cities equal the JSON; 163 stationed, no duplicate; the 26
 #     unclaimed cities hold no hero; 34 factions each own >= 1 city; legacy city values unchanged, new city values from
@@ -69,6 +71,7 @@ const CITY_VALUES_104 := {
 	"hiroshima": [430, 190, 38, 38, 114, 40, 1, 1, 3, 2, 2, 2, 1, 1],   # 히로시마 중성 해안 무역형
 	"bungo": [290, 140, 46, 0, 94, 40, 1, 0, 2, 2, 1, 1, 1, 0],   # 분고 후나이 소성 해안 무역형
 	"sendai": [320, 340, 170, 170, 0, 40, 2, 2, 0, 2, 2, 2, 2, 1],   # 센다이 중성 생산 도시형 (queue 57: 아이즈의 값을 그대로 받음)
+	"aizu": [210, 230, 153, 76, 1, 40, 2, 1, 0, 2, 1, 1, 1, 1],   # 아이즈 소성 생산 도시형 (queue 57b: Drive 104 5-2의 소성 생산 도시형 = 허창과 같은 줄)
 	"odawara": [410, 260, 65, 130, 65, 40, 1, 2, 1, 2, 2, 2, 1, 2],   # 오다와라 중성 요새형
 	"xuchang": [210, 230, 153, 76, 1, 40, 2, 1, 0, 2, 1, 1, 1, 1],   # 허창 소성 생산 도시형
 	"longxi": [270, 180, 90, 90, 0, 40, 1, 1, 0, 2, 1, 1, 1, 2],   # 농서 소성 요새형
@@ -123,8 +126,8 @@ func _run() -> void:
 		await process_frame
 	_main = current_scene
 	_placement = Placement.load_placement(HeroDefinitionRegistry.HERO_DATA, _main.get("CITY_HUD_DATA"))
-	_expect(bool(_placement.ok) and _placement.city_order.size() == 39 and _placement.faction_ids.size() == 35 and _placement.hero_city.size() == 174,
-		"placement data: 39 cities, 35 factions, 174 heroes, no error %s" % str(_placement.errors))
+	_expect(bool(_placement.ok) and _placement.city_order.size() == 40 and _placement.faction_ids.size() == 35 and _placement.hero_city.size() == 174,
+		"placement data: 40 cities, 35 factions, 174 heroes, no error %s" % str(_placement.errors))
 	_check_world("1. new game")
 	_check_city_values()
 	var snapshot := _snapshot()
@@ -186,7 +189,7 @@ func _check_world(label: String) -> void:
 				bad.append("capital %s" % city_id)
 		elif not owner.is_empty() or not (entry.get("stationed_hero_ids", []) as Array).is_empty():
 			bad.append("unclaimed %s owner %s heroes %s" % [city_id, owner, str(entry.get("stationed_hero_ids"))])
-	_expect(bad.is_empty(), "%s: 39 cities as the JSON, 26 unclaimed empty, markers = runtime owner %s" % [label, str(bad.slice(0, 6))])
+	_expect(bad.is_empty(), "%s: 40 cities as the JSON, 25 unclaimed empty, markers = runtime owner %s" % [label, str(bad.slice(0, 6))])
 	_expect(seen.size() == 174 and dup.is_empty(), "%s: 174 stationed, duplicates %s" % [label, str(dup)])
 	var missing: Array = []
 	for faction_id in _placement.faction_ids:
@@ -417,9 +420,9 @@ func _check_first_sortie() -> void:
 		var stock: Dictionary = (_main.call("_get_city_hud_entry", city_id) as Dictionary).get("resource_stock", {})
 		stock_lines.append("  %s | %s | %d | %d | %d | %d" % [city_id, _placement.cities[city_id].faction_id, int(stock.get("gold", 0)), int(stock.get("rice", 0)), int(stock.get("barley", 0)), int(stock.get("seafood", 0))])
 	print("\n".join(stock_lines))
-	# Queue 57: 다테 moved 아이즈 -> 센다이. 센다이's only road goes to 아이즈, now an unclaimed city (no attack target,
-	# queue 39), so 다테 is the one faction with no direction to a foreign city (Drive 231, a decision for 김작).
-	_expect(no_window == ["date"], "4. every faction but 다테 (센다이 - 아이즈 빈 성) has at least one direction to a foreign city (attack window table) %s" % str(no_window))
+	# Queue 57 left 다테 with no direction (센다이's only road goes to 아이즈, then unclaimed); queue 57b (Drive 242) made 아이즈
+	# 다테's second city again, so every faction has a direction as before queue 57.
+	_expect(no_window.is_empty(), "4. every faction has at least one direction to a foreign city (attack window table) %s" % str(no_window))
 	print("[PLACEMENT_A] 47-3 siege-research blocked directions (rule unchanged, %d): %s" % [siege_blocked.size(), "; ".join(siege_blocked)])
 	_expect(no_supply.is_empty(), "47-3. no first-turn direction fails because gold / food fields 0 troops %s" % str(no_supply))
 	_expect(_snapshot() == before, "4. the tables change nothing in the world (no departure, no payment)")
@@ -640,7 +643,7 @@ func _check_city_values() -> void:
 	var table_ids: Array = CITY_VALUES_104.keys()
 	new_ids.sort()
 	table_ids.sort()
-	_expect(new_ids == table_ids, "47-1. the 104 table covers exactly the 26 new cities (%d / %d)" % [table_ids.size(), new_ids.size()])
+	_expect(new_ids == table_ids, "47-1. the 104 table covers exactly the 27 new cities (26 + queue 57b's 아이즈) (%d / %d)" % [table_ids.size(), new_ids.size()])
 	var bad: Array = []
 	var lines: Array[String] = ["[PLACEMENT_A] 47-1 new-game values: city | gold | food | stock rice / barley / seafood / salt / gold | seed rice / barley / seafood / wood / iron / salt / gold | population / commerce rating"]
 	var compared := 0
@@ -658,7 +661,7 @@ func _check_city_values() -> void:
 		lines.append("  %s | %d | %d | %d / %d / %d / %d / %d | %d / %d / %d / %d / %d / %d / %d | %d / %d" % [city_id, have[0], have[1], have[2], have[3], have[4], have[5], int(stock.get("gold", 0)),
 			have[6], have[7], have[8], have[13 - 1], have[13], have[9], int(seed.get("gold", 0)), have[10], have[11]])
 	print("\n".join(lines))
-	_expect(bad.is_empty() and compared == 26 * 16, "47-1. 26 cities x 16 values (gold, food, 5 stocks, 7 seeds, 2 ratings) = 104 / order 47 (%d compared) %s" % [compared, str(bad.slice(0, 4))])
+	_expect(bad.is_empty() and compared == 27 * 16, "47-1. 27 cities x 16 values (gold, food, 5 stocks, 7 seeds, 2 ratings) = 104 / order 47 (%d compared) %s" % [compared, str(bad.slice(0, 4))])
 	var resources := WorldMapCityResourceService.new()
 	var legacy_bad: Array = []
 	for city_id in _placement.city_order:
@@ -683,9 +686,9 @@ func _check_city_values() -> void:
 func _check_stock_reloaded(before: Dictionary) -> void:
 	var after := _stock_table()
 	var diff: Array = before.keys().filter(func(c): return JSON.stringify(before[c], "", true) != JSON.stringify(after.get(c), "", true))
-	_expect(diff.is_empty() and int(after.jeonju.gold) == 7 and int(after.jeonju.rice) == 3, "47-4. reloaded: the saved stock of the 39 cities stays, not the start values (전주 gold %d rice %d) %s" % [int(after.jeonju.gold), int(after.jeonju.rice), str(diff.slice(0, 4))])
+	_expect(diff.is_empty() and int(after.jeonju.gold) == 7 and int(after.jeonju.rice) == 3, "47-4. reloaded: the saved stock of the 40 cities stays, not the start values (전주 gold %d rice %d) %s" % [int(after.jeonju.gold), int(after.jeonju.rice), str(diff.slice(0, 4))])
 	var rating_bad: Array = CITY_VALUES_104.keys().filter(func(c): return int((_main.call("_get_city_hud_entry", c) as Dictionary).get("commerce_rating", -1)) != int(CITY_VALUES_104[c][11]) or int(((_main.call("_get_city_hud_entry", c) as Dictionary).get("resource_seed", {}) as Dictionary).get("iron", -1)) != int(CITY_VALUES_104[c][13]))
-	_expect(rating_bad.is_empty(), "47-4. reloaded: ratings and seeds of the 26 cities put back %s" % str(rating_bad))
+	_expect(rating_bad.is_empty(), "47-4. reloaded: ratings and seeds of the 27 cities put back %s" % str(rating_bad))
 
 
 func _stock_table() -> Dictionary:

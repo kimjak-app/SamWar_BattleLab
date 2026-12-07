@@ -38,7 +38,7 @@ const SEASONS := ["spring", "summer", "autumn", "winter"]
 const NEW_CITY_HORSES := {
 	"gungnaeseong": 1, "longxi": 1,   # 요새형 소성
 	"cheorwon": 2, "kofu": 2, "echigo": 2, "odawara": 2, "xiangyang": 2, "hetuala": 2, "orkhon": 2, "lhasa": 2,   # 요새형 중성
-	"xuchang": 1,   # 생산 도시형 소성
+	"xuchang": 1, "aizu": 1,   # 생산 도시형 소성 (queue 57b: 아이즈)
 	"jeonju": 1, "goryeong": 1, "sendai": 1, "jizhou": 1, "puyang": 1,   # 생산 도시형 중성
 	"gaeseong": 0, "sanggyeong_yongcheonbu": 0, "kaifeng": 0, "dadu": 0, "changan": 0,   # 상업 수도형
 	"jiangdong": 0, "pengcheng": 0, "yangzhou": 0,   # 강 무역형
@@ -176,7 +176,7 @@ func _check_new_city_horses() -> void:
 	var table_ids: Array = NEW_CITY_HORSES.keys()
 	new_ids.sort()
 	table_ids.sort()
-	_expect(new_ids == table_ids and NEW_CITY_HORSES.size() == 26, "9. the horses table covers exactly the 26 new cities (%d / %d)" % [table_ids.size(), new_ids.size()])
+	_expect(new_ids == table_ids and NEW_CITY_HORSES.size() == 27, "9. the horses table covers exactly the 27 new cities (%d / %d)" % [table_ids.size(), new_ids.size()])
 	var bad: Array = []
 	for city_id in NEW_CITY_HORSES:
 		var resource_seed: Dictionary = (_main.call("_get_city_hud_entry", city_id) as Dictionary).get("resource_seed", {})

@@ -9,7 +9,7 @@ extends SceneTree
 #  3. portraits: 16 files, 512x512 RGB, <= 1 MB; the hero panel's helper resolves exactly that file; no picture under
 #     assets/heroes/portraits is a 2K original (no side >= 1536)
 #  4. new game: the 9 cities of order section 3 (owner / governor / garrison / count); 조선 owns 한성 only, 고려 owns
-#     개성 only; 174 stationed (queue 57: + 다테 마사무네), no duplicate; exactly 5 cities hold 6 heroes (queue 57: + 센다이) and they are the cap's exception list;
+#     개성 only; 174 stationed (queue 57: + 다테 마사무네), no duplicate; exactly 4 cities hold 6 heroes (queue 57 added 센다이, queue 57b took it out again) and they are the cap's exception list;
 #     마등 / 마초 / 유방 / 한신 / 장량 / 소하 are registered but in no city, with no runtime state, owned by nobody
 #  5. garrison cap: default 5, exceptions 전주 / 철원 / 개성 / 한성 = 6 (data); a 6th hero in another city is a data error
 #  6. faction colour: goryeo is in the palette (2D OWNER_COLORS too), not grey, listed as temporary
@@ -61,7 +61,7 @@ const CITIES := {
 	"puyang": ["zhang_jiao", "zhang_jiao", ["zhang_jiao", "bo_cai", "zhang_mancheng", "han_zhong_yt"]],
 	"xuchang": ["wei", "cao_ren", ["cao_ren", "xiahou_yuan", "dian_wei", "sima_yi"]],
 }
-const SIX_CITIES := ["cheorwon", "gaeseong", "hanseong", "jeonju", "sendai"]   # queue 57: + 센다이
+const SIX_CITIES := ["cheorwon", "gaeseong", "hanseong", "jeonju"]   # queue 57b: 센다이 is back to 5
 
 var _checks := 0
 var _failures: Array[String] = []
@@ -213,7 +213,7 @@ func _check_world(label: String) -> void:
 		(by_owner[owner_id] as Array).append(city_id)
 	six.sort()
 	_expect(seen.size() == STATIONED and dup.is_empty(), "%s: %d stationed heroes, duplicates %s (%d)" % [label, STATIONED, str(dup), seen.size()])
-	_expect(six == SIX_CITIES.map(func(c): return "%s 6" % c), "%s: exactly 전주 / 철원 / 개성 / 한성 / 센다이 hold 6 heroes, no city more %s" % [label, str(six)])
+	_expect(six == SIX_CITIES.map(func(c): return "%s 6" % c), "%s: exactly 전주 / 철원 / 개성 / 한성 hold 6 heroes, no city more %s" % [label, str(six)])
 	_expect(by_owner.get("player", []) == ["hanseong"], "%s: 조선 (player) owns 한성 only %s" % [label, str(by_owner.get("player", []))])
 	_expect(by_owner.get("goryeo", []) == ["gaeseong"], "%s: 고려 (goryeo) owns 개성 only %s" % [label, str(by_owner.get("goryeo", []))])
 	var hero_states: Dictionary = _main.get("_hero_runtime_states")
@@ -250,7 +250,7 @@ func _check_cap() -> void:
 	_expect(bool(placement.ok) and int(cap.get("default", 0)) == 5 and exception_ids == SIX_CITIES and exceptions.values().all(func(v): return int(v) == 6),
 		"5. garrison cap data: default 5, exceptions 전주 / 철원 / 개성 / 한성 = 6 (%s)" % str(cap))
 	var over: Array = placement.city_order.filter(func(c): return (placement.cities[c].stationed as Array).size() > int(exceptions.get(c, cap.get("default", 0))))
-	_expect(placement.city_order.size() == 39 and placement.faction_ids.size() == 35 and placement.hero_city.size() == STATIONED and over.is_empty(), "5. 39 cities, 35 factions, %d heroes, no city over its cap %s" % [STATIONED, str(over)])
+	_expect(placement.city_order.size() == 40 and placement.faction_ids.size() == 35 and placement.hero_city.size() == STATIONED and over.is_empty(), "5. 40 cities, 35 factions, %d heroes, no city over its cap %s" % [STATIONED, str(over)])
 	# a 6th hero in a city that is not an exception (강동 5 + 마초) is a loud data error, not a quiet 6
 	var runtime: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Placement.RUNTIME_PATH))
 	for entry in runtime.cities:
