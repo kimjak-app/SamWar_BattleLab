@@ -65,6 +65,8 @@ def build() -> str:
         "schema": "eastwar_ronin_placement_v1",
         "count": len(rows),
         "ronin": rows,
+        # Queue 68: every city's region group (등용 needs the city's group = the officer's group)
+        "city_groups": {city_id: group_of_city_region[region] for city_id, (_name, region) in sorted(cities.items())},
     }
     return json.dumps(doc, ensure_ascii=False, indent="\t") + "\n"
 

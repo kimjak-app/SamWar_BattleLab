@@ -5,7 +5,7 @@
 		"max_visible_rows": 5
 	},
 	"busy_turns": {
-		"recruit": 2,
+		"recruit": 1,
 		"conscript": 1,
 		"spy": 2,
 		"diplomacy": 2,
@@ -40,5 +40,17 @@
 			"중국": "대륙",
 			"북방": "대륙"
 		}
+	},
+	"recruit": {
+		"_rule": "임시값(큐 68). 확률 = clamp(base + (지력+정치)/stat_divisor × stat_weight, min, max). 보내는 장수의 능력치. 금 gold_cost, 실패하면 fail_cooldown_turns 턴 동안 그 재야는 다시 등용 불가. require_same_region_group 1 = 성의 지역 무리와 재야 출신 지역 무리가 같아야 한다. respect_garrison_cap 1 = 그 성의 주둔 장수(등용 중 포함)가 주둔 상한에 차 있으면 등용할 수 없다.",
+		"base": 0.1,
+		"stat_divisor": 200,
+		"stat_weight": 0.6,
+		"min": 0.1,
+		"max": 0.85,
+		"gold_cost": 50,
+		"fail_cooldown_turns": 3,
+		"require_same_region_group": 1,
+		"respect_garrison_cap": 1
 	}
 }

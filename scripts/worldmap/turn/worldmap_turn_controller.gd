@@ -168,6 +168,7 @@ func finish_enemy_turn() -> void:
 		_domestic_apply_pending = false
 		_do("set_player_state", ["domestic_apply_pending", false])
 	var strategy_result := _resolve_strategy_requests(source_turn, transaction_id)
+	var officer_results := _resolve_officer_actions(source_turn)
 	advance_world_turn()
 	set_phase(PHASE_PLAYER)
 	_do("evaluate_outcome")
@@ -187,6 +188,9 @@ func finish_enemy_turn() -> void:
 	if int(strategy_result.get("count", 0)) > 0:
 		turn_result["strategy_request_results"] = (strategy_result.get("results", []) as Array).duplicate(true)
 		domestic_summary = ("%s · " % domestic_summary if not domestic_summary.is_empty() else "") + "전략 요청 %d건 결과" % int(strategy_result.get("count", 0))
+	if not officer_results.is_empty():
+		turn_result["officer_action_results"] = officer_results.duplicate(true)
+		domestic_summary = ("%s · " % domestic_summary if not domestic_summary.is_empty() else "") + WorldMapRecruit.summary_text(officer_results)
 	_do("set_player_state", ["last_turn_resolution_result", turn_result])
 	completed_ids.append(transaction_id)
 	_do("set_player_state", ["completed_turn_resolution_ids", completed_ids])
@@ -234,6 +238,15 @@ func _resolve_strategy_requests(source_turn: int, transaction_id: String) -> Dic
 		result["results"] = results
 		result["count"] = results.size()
 	return result
+
+
+## Queue 68: the officer commands that answer at turn end (등용). The requests sent on this turn are resolved before
+## the turn advances; a request is removed when it is resolved, so re-entering after a load changes nothing twice.
+func _resolve_officer_actions(source_turn: int) -> Array:
+	var world_map := get_parent()
+	if world_map == null or not world_map.has_method("_get_current_world_turn_number_mvp"):
+		return []
+	return WorldMapRecruit.resolve_turn(world_map, source_turn)
 
 
 func advance_world_turn() -> void:

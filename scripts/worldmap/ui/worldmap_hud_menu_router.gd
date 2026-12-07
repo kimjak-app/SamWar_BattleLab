@@ -20,7 +20,8 @@ extends Control
 ## re-applied every frame while a centre window is shown (content and the left / right panels move).
 ## get_center_windows() is what the city interior picture checks to fold itself away.
 ## Queue 66: the city panel's "재야 장수 N명" line opens the popup with that city's ronin (name, portrait, the four
-## stats). It only shows them; 등용 is queue 68.
+## stats). Queue 68: in an own city each ronin has a "등용" button; it shows the officer list (지력+정치 높은 순)
+## and "등용 보내기" sends the chosen officer (WorldMapRecruit). The answer comes when the turn ends.
 
 const CITY_DETAIL_MENUS := [&"diplomacy", &"intel", &"trade"]
 const POPUP_MENUS := [&"system", &"military", &"personnel", &"info", &"ronin"]
@@ -54,6 +55,7 @@ var _officer_picker: WorldMapOfficerPicker = null   # Queue 65: shown in the mil
 var _ronin_list: VBoxContainer = null               # Queue 66: the ronin of one city
 var _ronin_scroll: ScrollContainer = null
 var _ronin_city_id := ""
+var _recruit_target := ""   # Queue 68: the ronin the officer list is open for
 var _installed := false
 var _detail_shown := false   # CityDetailPanel was shown by this router (a menu or a city click) and not closed since
 var _detail_replaced := false   # CityDetailPanel is hidden only because a trade sub-window took its place
@@ -81,6 +83,7 @@ func open_ronin_list(city_id: String) -> void:
 	if same:
 		return
 	_ronin_city_id = city_id
+	_recruit_target = ""
 	_open_popup(&"ronin")
 
 
@@ -353,9 +356,6 @@ func _build_popup() -> void:
 	_popup_body.name = "Body"
 	_popup_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_popup_body)
-	_officer_picker = WorldMapOfficerPicker.new()
-	_officer_picker.visible = false
-	box.add_child(_officer_picker)
 	_ronin_scroll = ScrollContainer.new()
 	_ronin_scroll.name = "RoninScroll"
 	_ronin_scroll.visible = false
@@ -366,6 +366,10 @@ func _build_popup() -> void:
 	_ronin_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ronin_list.add_theme_constant_override("separation", 4)
 	_ronin_scroll.add_child(_ronin_list)
+	_officer_picker = WorldMapOfficerPicker.new()   # under the ronin list, so 등용 reads top to bottom
+	_officer_picker.visible = false
+	_officer_picker.officer_selected.connect(func(_hero_id: String) -> void: _refresh_recruit_line())
+	box.add_child(_officer_picker)
 	_popup_buttons = HBoxContainer.new()
 	_popup_buttons.name = "Buttons"
 	_popup_buttons.add_theme_constant_override("separation", 8)
@@ -385,6 +389,7 @@ func _open_popup(menu_id: StringName) -> void:
 			_add_button("SoundButton", "소리 설정", _on_sound_pressed)
 		&"ronin":
 			_popup_title.text = "재야 장수 · %s" % str(world_map.call("_format_city_name_by_id", _ronin_city_id, _ronin_city_id))
+			_add_button("RecruitRoninButton", "등용 보내기", _on_recruit_ronin_pressed)
 		&"military":
 			_popup_title.text = "군사 · 모병"
 			_add_button("RecruitButton", "모병 +%d" % RECRUIT_AMOUNT, _on_recruit_pressed)
@@ -422,7 +427,7 @@ func _refresh_popup() -> void:
 				_popup_body.text = line + ("\n" + last_message if not last.is_empty() and not last_message.is_empty() else "")
 		_:
 			_popup_body.text = str(PLACEHOLDER_TEXT.get(open_menu, "준비 중입니다."))
-	if open_menu != &"military":
+	if open_menu != &"military" and open_menu != &"ronin":
 		_officer_picker.visible = false
 	_ronin_scroll.visible = open_menu == &"ronin"
 	if open_menu == &"ronin":
@@ -435,7 +440,9 @@ func _fill_ronin_list() -> void:
 		_ronin_list.remove_child(child)
 		child.queue_free()
 	var rows := WorldMapRonin.city_rows(world_map, _ronin_city_id)
-	_popup_body.text = "어느 세력에도 속하지 않은 장수 %d명. 등용은 준비 중입니다." % rows.size()
+	var own := bool(world_map.call("_is_city_owned_by_player_mvp", _ronin_city_id))
+	if not rows.any(func(row: Dictionary) -> bool: return str(row.hero_id) == _recruit_target):
+		_recruit_target = ""
 	for row in rows:
 		var line := HBoxContainer.new()
 		line.name = "Ronin_%s" % str(row.hero_id)
@@ -456,8 +463,77 @@ func _fill_ronin_list() -> void:
 		stats_label.name = "Stats"
 		stats_label.text = str(row.stats_text)
 		line.add_child(stats_label)
+		if own:   # Queue 68
+			var allowed := WorldMapRecruit.check(world_map, _ronin_city_id, str(row.hero_id))
+			var reason := str(allowed.reason)
+			var ask := Button.new()
+			ask.name = "Recruit"
+			ask.text = "등용 중" if reason == "pending" else ("%d턴 뒤" % WorldMapRecruit.cooldown_left(world_map, str(row.hero_id)) if reason == "cooldown" else "등용")
+			ask.disabled = not bool(allowed.ok)
+			ask.tooltip_text = str(allowed.text)
+			ask.toggle_mode = true
+			ask.button_pressed = _recruit_target == str(row.hero_id)
+			ask.pressed.connect(_on_ronin_recruit_chosen.bind(str(row.hero_id)))
+			line.add_child(ask)
 		_ronin_list.add_child(line)
-	_ronin_scroll.custom_minimum_size = Vector2(460.0, mini(rows.size(), RONIN_VISIBLE_ROWS) * 44.0)
+	_ronin_scroll.custom_minimum_size = Vector2(520.0 if own else 460.0, mini(rows.size(), RONIN_VISIBLE_ROWS) * 44.0)
+	var officers: Array[Dictionary] = []
+	if own and not _recruit_target.is_empty():
+		officers = WorldMapOfficerDispatch.candidates(world_map, _ronin_city_id, WorldMapRecruit.COMMAND)
+	_officer_picker.visible = not officers.is_empty()
+	if _officer_picker.visible:
+		_officer_picker.show_rows(officers, WorldMapRecruit.COMMAND)
+	_refresh_recruit_line(rows.size())
+
+
+## Queue 68: the text over the ronin list and the "등용 보내기" button, for the chosen ronin and officer.
+func _refresh_recruit_line(ronin_count: int = -1) -> void:
+	if open_menu != &"ronin":
+		return
+	var count := ronin_count if ronin_count >= 0 else WorldMapRonin.ids_in_city(world_map, _ronin_city_id).size()
+	var own := bool(world_map.call("_is_city_owned_by_player_mvp", _ronin_city_id))
+	var send := _popup_buttons.get_node_or_null("RecruitRoninButton") as Button
+	var lines: Array[String] = ["어느 세력에도 속하지 않은 장수 %d명." % count]
+	if not own:
+		lines.append("내 성의 재야만 등용할 수 있습니다.")
+	else:
+		lines.append("등용: 금 %d, 장수 1명을 %d턴 보냅니다. 결과는 다음 턴에 나옵니다." % [WorldMapRecruit.gold_cost(), WorldMapOfficerDispatch.busy_turns(WorldMapRecruit.COMMAND)])
+		var last := WorldMapRecruit.summary_text(WorldMapRecruit.last_results(world_map).filter(func(result) -> bool: return str((result as Dictionary).get("city_id", "")) == _ronin_city_id))
+		if not last.is_empty():
+			lines.append("지난 턴 — %s" % last)
+	var ready := false
+	if own and not _recruit_target.is_empty():
+		var allowed := WorldMapRecruit.check(world_map, _ronin_city_id, _recruit_target)
+		var officer_id := _officer_picker.get_selected_hero_id() if _officer_picker.visible else ""
+		var target_name := str(HeroDefinitionRegistry.get_hero(_recruit_target).get("display_name", _recruit_target))
+		if not bool(allowed.ok):
+			lines.append("%s — %s" % [target_name, str(allowed.text)])
+		elif not officer_id.is_empty():
+			var officer: Dictionary = world_map.call("_get_hero_entry", officer_id)
+			lines.append("%s에게 %s을(를) 보냅니다. 성공 확률 %d%%" % [target_name, str(officer.get("display_name", officer.get("name", officer_id))), roundi(WorldMapRecruit.chance_for(officer) * 100.0)])
+			ready = true
+	_popup_body.text = "\n".join(lines)
+	if send != null:
+		send.visible = own
+		send.disabled = not ready
+	_place_popup()
+
+
+func _on_ronin_recruit_chosen(ronin_id: String) -> void:
+	_recruit_target = "" if _recruit_target == ronin_id else ronin_id
+	_refresh_popup()
+
+
+func _on_recruit_ronin_pressed() -> void:
+	var officer_id := _officer_picker.get_selected_hero_id() if _officer_picker.visible else ""
+	if _recruit_target.is_empty() or officer_id.is_empty():
+		_refresh_popup()
+		return
+	var result := WorldMapRecruit.start(world_map, _ronin_city_id, _recruit_target, officer_id)
+	if bool(result.ok):
+		_recruit_target = ""
+		world_map.call("_refresh_city_hud_data_bindings")
+	_refresh_popup()
 
 
 func _place_popup() -> void:
