@@ -71,7 +71,7 @@ func _run() -> void:
 	for city_id in _new_ids:
 		if not _placed.has(city_id):
 			_unclaimed_ids.append(city_id)
-	_expect(_unclaimed_ids.size() == 25, "25 of the 52 new cities stay unclaimed under 배치 A (queue 57b: 아이즈 is 다테's) (%d)" % _unclaimed_ids.size())
+	_expect(_unclaimed_ids.size() == 10, "10 of the 52 new cities stay unclaimed under 배치 A (queue 57b: 아이즈 is 다테's; queue 58: 15 more are owned) (%d)" % _unclaimed_ids.size())
 	_check_roster()
 	_check_regions()
 	_check_roads()

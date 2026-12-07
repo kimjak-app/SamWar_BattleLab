@@ -21,6 +21,9 @@ const DEFAULT_COMMAND_RANK_LIMITS := {
 	"lieutenant": 6000,
 	"officer": 5000,
 }
+## Queue 58: what a general officer (no unique skill) carries in the battle context instead of a placeholder skill.
+const NO_UNIQUE_SKILL_NAME := "고유 특기 없음"
+const NO_UNIQUE_SKILL_DESC := "일반무장은 고유 특기가 없습니다."
 const DEFAULT_ROLE_CONTRACT := {
 	"unit_type": "infantry",
 	"skill_effect_type": "command_aura",
@@ -449,6 +452,17 @@ func _get_hero_battle_data_for_battle_context(hero_id: String, fallback_city_id:
 	battle_data["skill_range"] = maxi(0, int(battle_data.get("skill_range", role_contract.get("skill_range", 3))))
 	battle_data["skill_cooldown"] = maxi(0, int(battle_data.get("skill_cooldown", 0)))
 	battle_data["skill_toast_icon"] = str(battle_data.get("skill_toast_icon", _config.get("hero_toast_icon_fallback", "skill_unknown")))
+	if HeroDesignDataRegistry.is_general_officer(normalized_hero_id):
+		# Queue 58: a general officer has no unique skill. The role-contract placeholders above (a "<role> 계열 임시
+		# 고유특기" text, a default effect and power) must not reach the battle as if they were a skill.
+		battle_data["skill_id"] = ""
+		battle_data["skill_name"] = NO_UNIQUE_SKILL_NAME
+		battle_data["skill_desc"] = NO_UNIQUE_SKILL_DESC
+		battle_data["skill_effect_type"] = ""
+		battle_data["battle_effect_type"] = ""
+		battle_data["skill_power"] = 0
+		battle_data["skill_value"] = 0
+		battle_data["cutin_path"] = ""
 	return _apply_domestic_battle_tech_modifier_to_hero_data_mvp(battle_data, current_city_id)
 
 

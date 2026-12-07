@@ -3,9 +3,9 @@ extends SceneTree
 # Queue 56 [FACTION_NAMES_56]: every faction is shown by its Korean name, from ONE table.
 # Real WorldMap.tscn, new game as "player" - the F6 path. The names below are typed from the order / the placement
 # source, not read back from the runtime file the game uses.
-#  1. new game: the 35 factions that own a city all have a display name; none looks like an id (^[a-z_]+$) or is
+#  1. new game: the 47 factions (queue 58) that own a city all have a display name; none looks like an id (^[a-z_]+$) or is
 #     plain ASCII; the table and the typed names agree
-#  2. screen texts: the city panel of 개성 says 고려, 전주 후백제, 히로시마 모리; every one of the 40 owned cities shows
+#  2. screen texts: the city panel of 개성 says 고려, 전주 후백제, 히로시마 모리; every one of the 55 owned cities shows
 #     "세력: <name>" and no visible text of the world map carries the owner's id; the diplomacy / spy target lines,
 #     the battle result label and the battle title use the same name
 #  3. negative: with one name removed from the table the name check fails, a new game's placement is a data error,
@@ -20,9 +20,9 @@ const MANUAL_SAVE := "user://worldmap_manual_save.json"
 const CHECKPOINT_SAVE := "user://worldmap_left_panel_state.json"
 const BROKEN_RUNTIME := "user://placement_a_missing_faction_name_for_test.json"
 const REMOVED_FACTION := "goryeo"
-const OWNED_CITIES := 40   # queue 57b: + 아이즈 (다테)
+const OWNED_CITIES := 55   # queue 57b: + 아이즈 (다테); queue 58: + 15
 
-## faction id -> the name the screen must show (35)
+## faction id -> the name the screen must show (47: 35 + the 12 of queue 58)
 const NAMES := {
 	"player": "조선", "goguryeo": "고구려", "baekje_faction": "백제", "silla": "신라",
 	"chu": "초", "wei": "위", "shu": "촉", "wu": "오",
@@ -31,6 +31,8 @@ const NAMES := {
 	"date": "다테", "hojo": "호조", "mori": "모리", "takeda": "다케다", "uesugi": "우에스기",
 	"dong_zhuo": "동탁", "gongsun_zan": "공손찬", "liu_biao": "유표", "sun_jian": "손견", "yuan_shao": "원소", "zhang_jiao": "장각",
 	"ming": "명", "qing": "청", "song": "송", "wuyue": "오월", "gokturk": "돌궐", "tibet": "토번",
+	"han": "한", "xiliang": "서량", "tamna": "탐라", "chosokabe": "조소카베", "southern_han": "남한", "jurchen_jin": "금",
+	"liao": "요", "xixia": "서하", "uyghur": "위구르", "gongsun_du": "요동 공손", "nanman": "남만", "wuge": "오과국",
 }
 const LEGACY_13 := ["baekje_faction", "chu", "goguryeo", "kyushu_faction", "mongol_faction", "oda", "player", "shu", "silla", "tokugawa", "toyotomi", "wei", "wu"]
 ## Order section 2-2: city -> owner name on the screen
@@ -79,12 +81,12 @@ func _name_problems(owners: Array) -> Array[String]:
 
 
 func _check_names(owners: Array) -> void:
-	_expect(owners.size() == 35, "1. a new game has 35 factions that own a city (%d)" % owners.size())
+	_expect(owners.size() == 47, "1. a new game has 47 factions that own a city (%d)" % owners.size())
 	var problems := _name_problems(owners)
 	_expect(problems.is_empty() and WorldMapFactionNames.missing(owners).is_empty(), "1. every owner has a Korean display name %s" % str(problems))
 	var typed_ids: Array = NAMES.keys()
 	typed_ids.sort()
-	_expect(typed_ids == owners, "1. the owners are the 35 typed factions %s" % str(owners.filter(func(f): return not NAMES.has(f))))
+	_expect(typed_ids == owners, "1. the owners are the 47 typed factions %s" % str(owners.filter(func(f): return not NAMES.has(f))))
 	var differing: Array = []
 	for faction_id in NAMES:
 		if str(WorldMapFactionNames.names().get(faction_id, "")) != NAMES[faction_id] or WorldMapFactionNames.label(faction_id) != NAMES[faction_id]:
@@ -131,7 +133,7 @@ func _check_screens() -> void:
 	for faction_id in NAMES:
 		if GameSessionScript.get_battle_faction_display_name(faction_id) != NAMES[faction_id] or str(_main.call("_format_faction_label", faction_id)) != NAMES[faction_id]:
 			titles.append(faction_id)
-	_expect(titles.is_empty() and GameSessionScript.get_battle_faction_display_name("") == "", "2. the battle title and the world map label use the same 35 names %s" % str(titles))
+	_expect(titles.is_empty() and GameSessionScript.get_battle_faction_display_name("") == "", "2. the battle title and the world map label use the same 47 names %s" % str(titles))
 
 
 func _visible_texts(node: Node) -> Array[String]:

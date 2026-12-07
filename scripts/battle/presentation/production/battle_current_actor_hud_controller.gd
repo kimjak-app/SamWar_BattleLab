@@ -190,6 +190,8 @@ func _sync_current_actor_info(controller: Node, production_root: Control) -> voi
 	_set_local_text(hud, "InfoArea/StatsRow/IntellectStat/Value", "지력 %d" % intelligence)
 
 	var skill_name := str(unique_skill.get("display_name", unique_skill.get("name", "고유특기")))
+	if unique_skill.is_empty() and not hero_id.is_empty() and HeroDesignDataRegistryScript.is_general_officer(hero_id):
+		skill_name = "고유 특기 없음"   # queue 58: a general officer has no unique skill
 	var skill_description := str(unique_skill.get("description", unique_skill.get("concept", "")))
 	_set_local_text(hud, "InfoArea/UniqueTraitArea/UniqueTraitLabel", skill_name)
 	_set_local_text(hud, "InfoArea/UniqueTraitArea/UniqueTraitSummaryLabel", skill_description)

@@ -117,7 +117,9 @@ static func build_runtime_hero(identity: Dictionary, saved_state: Dictionary = {
 	result["design_unique_skill_id"] = String(profile.get("unique_skill_id", ""))
 	result["unique_skill_id"] = result["design_unique_skill_id"]
 	var unique_skill := HeroDesignDataRegistry.get_unique_skill(result["design_unique_skill_id"])
-	if unique_skill.is_empty():
+	# Queue 58: a general officer has no unique skill - an empty definition, which the battle reads as "no skill"
+	# (BattleUnitState.unique_skill_definition empty: no skill action, no cut-in). Any other hero must have one.
+	if unique_skill.is_empty() and not HeroDesignDataRegistry.is_general_officer(hero_id):
 		return _error_result(result, "missing unique skill for hero_id: %s" % hero_id)
 	result["design_unique_skill"] = unique_skill
 

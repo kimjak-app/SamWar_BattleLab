@@ -43,6 +43,12 @@ const NEW_CITY_HORSES := {
 	"gaeseong": 0, "sanggyeong_yongcheonbu": 0, "kaifeng": 0, "dadu": 0, "changan": 0,   # 상업 수도형
 	"jiangdong": 0, "pengcheng": 0, "yangzhou": 0,   # 강 무역형
 	"hiroshima": 0, "bungo": 0,   # 해안 무역형
+	# queue 58 (211안): the 15 new owned cities take the horses seed of their city type
+	"hexi": 2, "huining": 2, "shangjing": 2, "xingqing": 2, "ordubaliq": 2, "liaodong": 2, "wuguo": 2,   # 요새형 중성
+	"yunnan": 1,   # 생산 도시형 소성
+	"nanzhong": 1,   # 생산 도시형 중성
+	"xianyang": 0,   # 상업 수도형
+	"jeju": 0, "tosa": 0, "lingnan": 0, "kagoshima": 0, "nagoya": 0,   # 해안 무역형
 }
 const LEGACY_HORSES := {"pyeongyang": 3, "hanseong": 0, "sabi": 1, "gyeongju": 1, "edo": 2, "kyoto": 0, "osaka": 0, "kyushu": 0, "yecheng": 4, "luoyang": 2, "jianye": 0, "chengdu": 1, "karakorum": 5}
 const SIEGE_TECH := "mil_siege_unit"
@@ -176,13 +182,13 @@ func _check_new_city_horses() -> void:
 	var table_ids: Array = NEW_CITY_HORSES.keys()
 	new_ids.sort()
 	table_ids.sort()
-	_expect(new_ids == table_ids and NEW_CITY_HORSES.size() == 27, "9. the horses table covers exactly the 27 new cities (%d / %d)" % [table_ids.size(), new_ids.size()])
+	_expect(new_ids == table_ids and NEW_CITY_HORSES.size() == 42, "9. the horses table covers exactly the 42 new cities (27 + queue 58's 15) (%d / %d)" % [table_ids.size(), new_ids.size()])
 	var bad: Array = []
 	for city_id in NEW_CITY_HORSES:
 		var resource_seed: Dictionary = (_main.call("_get_city_hud_entry", city_id) as Dictionary).get("resource_seed", {})
 		if not resource_seed.has("horses") or int(resource_seed.horses) != int(NEW_CITY_HORSES[city_id]):
 			bad.append("%s %s want %d" % [city_id, str(resource_seed.get("horses")), NEW_CITY_HORSES[city_id]])
-	_expect(bad.is_empty(), "9. the 26 new cities' horses seed equals order 48 section 7 %s" % str(bad.slice(0, 6)))
+	_expect(bad.is_empty(), "9. the new cities' horses seed equals order 48 section 7 (queue 58's 15: the same city-type rows) %s" % str(bad.slice(0, 6)))
 	var legacy_bad: Array = []
 	for city_id in LEGACY_HORSES:
 		var have := int(((_main.call("_get_city_hud_entry", city_id) as Dictionary).get("resource_seed", {}) as Dictionary).get("horses", -1))

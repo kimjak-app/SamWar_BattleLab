@@ -1,16 +1,18 @@
 {
   "schema": "eastwar_placement_A_revised_v1",
   "source": "Drive 67 (록비서, 김작 확정 11-28 08:52), section 3",
-  "note": "Reference data for queue 46 only. Queue 45 code does not read this file. Queue 55: 고려(개성 6명), 한성 6명(고경명), 군주 9명 배치, garrison_cap. Queue 57: 다테 아이즈 → 센다이(6명, 다테 마사무네 태수), 아이즈는 배치에서 뺌(빈 성). Queue 57b: 아이즈 = 다테 둘째 성(소성, 태수 오니니와 쓰나모토 1명), 센다이 5명, 6명 예외에서 센다이 뺌(Drive 242).",
+  "note": "Reference data for queue 46 only. Queue 45 code does not read this file. Queue 55: 고려(개성 6명), 한성 6명(고경명), 군주 9명 배치, garrison_cap. Queue 57: 다테 아이즈 → 센다이(6명, 다테 마사무네 태수), 아이즈는 배치에서 뺌(빈 성). Queue 57b: 아이즈 = 다테 둘째 성(소성, 태수 오니니와 쓰나모토 1명), 센다이 5명, 6명 예외에서 센다이 뺌(Drive 242). Queue 58 (211안, 김작 12-03 17:03): 새 세력 12(한·서량·탐라·조소카베·금·요·서하·위구르·요동 공손·남만·오과국·남한), 둘째 성 3(가고시마·나고야·운남), 허창 6명(가충·진태), 6명 예외 6성. 55성, 세력 47.",
   "garrison_cap": {
     "default": 5,
     "exceptions": {
       "전주": 6,
       "철원": 6,
       "개성": 6,
-      "한성": 6
+      "한성": 6,
+      "허창": 6,
+      "함양": 6
     },
-    "decision": "67번 규칙 5명, 예외 4성만 6명: 전주·철원·개성·한성(김작 12-01 12:54, Drive 210 2절). 센다이 예외(Drive 226)는 Drive 242(12-07)로 뺌"
+    "decision": "67번 규칙 5명, 예외 4성만 6명: 전주·철원·개성·한성(김작 12-01 12:54, Drive 210 2절). 센다이 예외(Drive 226)는 Drive 242(12-07)로 뺌. Queue 58: 허창(김작 12-03 결정 5, 가충·진태)과 함양(군주가 들어가는 성, 클코치 228)을 더해 6성"
   },
   "cities": [
     {
@@ -1161,6 +1163,14 @@
         {
           "name": "사마의",
           "registered": true
+        },
+        {
+          "name": "가충",
+          "registered": true
+        },
+        {
+          "name": "진태",
+          "registered": true
         }
       ],
       "troops": "120",
@@ -1821,6 +1831,780 @@
           "horses": 2,
           "salt": 2,
           "gold": 410
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "중국",
+      "city": "함양",
+      "faction": "한 (`han`)",
+      "faction_id": "han",
+      "home_city": "거점(신규 제안)",
+      "capital": "false",
+      "governor": "유방",
+      "stationed": [
+        {
+          "name": "유방",
+          "registered": true
+        },
+        {
+          "name": "한신",
+          "registered": true
+        },
+        {
+          "name": "장량",
+          "registered": true
+        },
+        {
+          "name": "소하",
+          "registered": true
+        },
+        {
+          "name": "진평",
+          "registered": true
+        },
+        {
+          "name": "관영",
+          "registered": true
+        }
+      ],
+      "troops": "200",
+      "population": "30000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "중성",
+        "type_label": "상업 수도형",
+        "gold": 450,
+        "food": 240,
+        "population_rating": 2,
+        "commerce_rating": 3,
+        "resource_seed": {
+          "rice": 2,
+          "barley": 1,
+          "seafood": 1,
+          "wood": 1,
+          "iron": 1,
+          "horses": 0,
+          "salt": 2,
+          "gold": 450
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "중국",
+      "city": "하서 고장",
+      "faction": "서량 (`xiliang`)",
+      "faction_id": "xiliang",
+      "home_city": "거점(신규 제안)",
+      "capital": "false",
+      "governor": "마등",
+      "stationed": [
+        {
+          "name": "마등",
+          "registered": true
+        },
+        {
+          "name": "마초",
+          "registered": true
+        },
+        {
+          "name": "마휴",
+          "registered": true
+        },
+        {
+          "name": "마철",
+          "registered": true
+        }
+      ],
+      "troops": "200",
+      "population": "30000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "중성",
+        "type_label": "요새형",
+        "gold": 410,
+        "food": 260,
+        "population_rating": 2,
+        "commerce_rating": 2,
+        "resource_seed": {
+          "rice": 1,
+          "barley": 2,
+          "seafood": 1,
+          "wood": 1,
+          "iron": 2,
+          "horses": 2,
+          "salt": 2,
+          "gold": 410
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "한반도",
+      "city": "제주",
+      "faction": "탐라 (`tamna`)",
+      "faction_id": "tamna",
+      "home_city": "거점(신규 제안)",
+      "capital": "false",
+      "governor": "고말로",
+      "stationed": [
+        {
+          "name": "고말로",
+          "registered": true
+        },
+        {
+          "name": "양탕",
+          "registered": true
+        },
+        {
+          "name": "고자견",
+          "registered": true
+        },
+        {
+          "name": "고봉례",
+          "registered": true
+        },
+        {
+          "name": "고득종",
+          "registered": true
+        }
+      ],
+      "troops": "200",
+      "population": "30000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "중성",
+        "type_label": "해안 무역형",
+        "gold": 430,
+        "food": 190,
+        "population_rating": 2,
+        "commerce_rating": 2,
+        "resource_seed": {
+          "rice": 1,
+          "barley": 1,
+          "seafood": 3,
+          "wood": 1,
+          "iron": 1,
+          "horses": 0,
+          "salt": 2,
+          "gold": 430
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "일본",
+      "city": "토사",
+      "faction": "조소카베 (`chosokabe`)",
+      "faction_id": "chosokabe",
+      "home_city": "거점(신규 제안)",
+      "capital": "false",
+      "governor": "조소카베 구니치카",
+      "stationed": [
+        {
+          "name": "조소카베 구니치카",
+          "registered": true
+        },
+        {
+          "name": "조소카베 모리치카",
+          "registered": true
+        },
+        {
+          "name": "조소카베 친충",
+          "registered": true
+        },
+        {
+          "name": "고소카베 지카야스",
+          "registered": true
+        },
+        {
+          "name": "기라 지카사다",
+          "registered": true
+        }
+      ],
+      "troops": "200",
+      "population": "30000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "중성",
+        "type_label": "해안 무역형",
+        "gold": 430,
+        "food": 190,
+        "population_rating": 2,
+        "commerce_rating": 2,
+        "resource_seed": {
+          "rice": 1,
+          "barley": 1,
+          "seafood": 3,
+          "wood": 1,
+          "iron": 1,
+          "horses": 0,
+          "salt": 2,
+          "gold": 430
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "이민족",
+      "city": "회령",
+      "faction": "금 (`jurchen_jin`)",
+      "faction_id": "jurchen_jin",
+      "home_city": "거점(신규 제안)",
+      "capital": "false",
+      "governor": "완안종한",
+      "stationed": [
+        {
+          "name": "완안종한",
+          "registered": true
+        },
+        {
+          "name": "완안종망",
+          "registered": true
+        },
+        {
+          "name": "완안누실열",
+          "registered": true
+        },
+        {
+          "name": "완안희윤",
+          "registered": true
+        },
+        {
+          "name": "완안은술가",
+          "registered": true
+        }
+      ],
+      "troops": "200",
+      "population": "30000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "중성",
+        "type_label": "요새형",
+        "gold": 410,
+        "food": 260,
+        "population_rating": 2,
+        "commerce_rating": 2,
+        "resource_seed": {
+          "rice": 1,
+          "barley": 2,
+          "seafood": 1,
+          "wood": 1,
+          "iron": 2,
+          "horses": 2,
+          "salt": 2,
+          "gold": 410
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "이민족",
+      "city": "상경",
+      "faction": "요 (`liao`)",
+      "faction_id": "liao",
+      "home_city": "거점(신규 제안)",
+      "capital": "false",
+      "governor": "술률평",
+      "stationed": [
+        {
+          "name": "술률평",
+          "registered": true
+        },
+        {
+          "name": "한연휘",
+          "registered": true
+        },
+        {
+          "name": "소적렬",
+          "registered": true
+        },
+        {
+          "name": "야율사진",
+          "registered": true
+        },
+        {
+          "name": "한덕양",
+          "registered": true
+        }
+      ],
+      "troops": "200",
+      "population": "30000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "중성",
+        "type_label": "요새형",
+        "gold": 410,
+        "food": 260,
+        "population_rating": 2,
+        "commerce_rating": 2,
+        "resource_seed": {
+          "rice": 1,
+          "barley": 2,
+          "seafood": 1,
+          "wood": 1,
+          "iron": 2,
+          "horses": 2,
+          "salt": 2,
+          "gold": 410
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "이민족",
+      "city": "흥경",
+      "faction": "서하 (`xixia`)",
+      "faction_id": "xixia",
+      "home_city": "거점(신규 제안)",
+      "capital": "false",
+      "governor": "이덕명",
+      "stationed": [
+        {
+          "name": "이덕명",
+          "registered": true
+        },
+        {
+          "name": "양태후",
+          "registered": true
+        },
+        {
+          "name": "몰장악방",
+          "registered": true
+        },
+        {
+          "name": "야리왕영",
+          "registered": true
+        },
+        {
+          "name": "임득경",
+          "registered": true
+        }
+      ],
+      "troops": "200",
+      "population": "30000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "중성",
+        "type_label": "요새형",
+        "gold": 410,
+        "food": 260,
+        "population_rating": 2,
+        "commerce_rating": 2,
+        "resource_seed": {
+          "rice": 1,
+          "barley": 2,
+          "seafood": 1,
+          "wood": 1,
+          "iron": 2,
+          "horses": 2,
+          "salt": 2,
+          "gold": 410
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "이민족",
+      "city": "오르두발릭",
+      "faction": "위구르 (`uyghur`)",
+      "faction_id": "uyghur",
+      "home_city": "거점(신규 제안)",
+      "capital": "false",
+      "governor": "부구가한",
+      "stationed": [
+        {
+          "name": "부구가한",
+          "registered": true
+        },
+        {
+          "name": "보의가능",
+          "registered": true
+        },
+        {
+          "name": "돈막하",
+          "registered": true
+        },
+        {
+          "name": "회신가한",
+          "registered": true
+        }
+      ],
+      "troops": "200",
+      "population": "30000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "중성",
+        "type_label": "요새형",
+        "gold": 410,
+        "food": 260,
+        "population_rating": 2,
+        "commerce_rating": 2,
+        "resource_seed": {
+          "rice": 1,
+          "barley": 2,
+          "seafood": 1,
+          "wood": 1,
+          "iron": 2,
+          "horses": 2,
+          "salt": 2,
+          "gold": 410
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "중국",
+      "city": "요동 양평",
+      "faction": "요동 공손 (`gongsun_du`)",
+      "faction_id": "gongsun_du",
+      "home_city": "거점(신규 제안)",
+      "capital": "false",
+      "governor": "공손도",
+      "stationed": [
+        {
+          "name": "공손도",
+          "registered": true
+        },
+        {
+          "name": "공손강",
+          "registered": true
+        },
+        {
+          "name": "공손공",
+          "registered": true
+        },
+        {
+          "name": "공손연",
+          "registered": true
+        },
+        {
+          "name": "유의",
+          "registered": true
+        }
+      ],
+      "troops": "200",
+      "population": "30000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "중성",
+        "type_label": "요새형",
+        "gold": 410,
+        "food": 260,
+        "population_rating": 2,
+        "commerce_rating": 2,
+        "resource_seed": {
+          "rice": 1,
+          "barley": 2,
+          "seafood": 1,
+          "wood": 1,
+          "iron": 2,
+          "horses": 2,
+          "salt": 2,
+          "gold": 410
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "중국",
+      "city": "운남(남중)",
+      "faction": "남만 (`nanman`)",
+      "faction_id": "nanman",
+      "home_city": "거점(신규 제안)",
+      "capital": "false",
+      "governor": "맹획",
+      "stationed": [
+        {
+          "name": "맹획",
+          "registered": true
+        },
+        {
+          "name": "축융",
+          "registered": true
+        },
+        {
+          "name": "맹우",
+          "registered": true
+        },
+        {
+          "name": "대래동주",
+          "registered": true
+        },
+        {
+          "name": "아회남",
+          "registered": true
+        }
+      ],
+      "troops": "200",
+      "population": "30000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "중성",
+        "type_label": "생산 도시형",
+        "gold": 320,
+        "food": 340,
+        "population_rating": 2,
+        "commerce_rating": 2,
+        "resource_seed": {
+          "rice": 2,
+          "barley": 2,
+          "seafood": 0,
+          "wood": 2,
+          "iron": 1,
+          "horses": 1,
+          "salt": 2,
+          "gold": 320
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "중국",
+      "city": "오과 독룡",
+      "faction": "오과국 (`wuge`)",
+      "faction_id": "wuge",
+      "home_city": "거점(신규 제안)",
+      "capital": "false",
+      "governor": "올돌골",
+      "stationed": [
+        {
+          "name": "올돌골",
+          "registered": true
+        },
+        {
+          "name": "타사대왕",
+          "registered": true
+        },
+        {
+          "name": "목록대왕",
+          "registered": true
+        }
+      ],
+      "troops": "200",
+      "population": "30000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "중성",
+        "type_label": "요새형",
+        "gold": 410,
+        "food": 260,
+        "population_rating": 2,
+        "commerce_rating": 2,
+        "resource_seed": {
+          "rice": 1,
+          "barley": 2,
+          "seafood": 1,
+          "wood": 1,
+          "iron": 2,
+          "horses": 2,
+          "salt": 2,
+          "gold": 410
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "중국",
+      "city": "영남 광주",
+      "faction": "남한 (`southern_han`)",
+      "faction_id": "southern_han",
+      "home_city": "거점(신규 제안)",
+      "capital": "false",
+      "governor": "유엄",
+      "stationed": [
+        {
+          "name": "유엄",
+          "registered": true
+        },
+        {
+          "name": "유은",
+          "registered": true
+        },
+        {
+          "name": "조광예",
+          "registered": true
+        },
+        {
+          "name": "양동잠",
+          "registered": true
+        },
+        {
+          "name": "이은형",
+          "registered": true
+        }
+      ],
+      "troops": "200",
+      "population": "30000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "중성",
+        "type_label": "해안 무역형",
+        "gold": 430,
+        "food": 190,
+        "population_rating": 2,
+        "commerce_rating": 2,
+        "resource_seed": {
+          "rice": 1,
+          "barley": 1,
+          "seafood": 3,
+          "wood": 1,
+          "iron": 1,
+          "horses": 0,
+          "salt": 2,
+          "gold": 430
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "일본",
+      "city": "가고시마",
+      "faction": "큐슈 (`kyushu_faction`)",
+      "faction_id": "kyushu_faction",
+      "home_city": "",
+      "capital": "false",
+      "governor": "히라타 마사모토",
+      "stationed": [
+        {
+          "name": "히라타 마사모토",
+          "registered": true
+        },
+        {
+          "name": "가바야마 히사타카",
+          "registered": true
+        }
+      ],
+      "troops": "120",
+      "population": "20000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "소성",
+        "type_label": "해안 무역형",
+        "gold": 290,
+        "food": 140,
+        "population_rating": 1,
+        "commerce_rating": 1,
+        "resource_seed": {
+          "rice": 1,
+          "barley": 0,
+          "seafood": 2,
+          "wood": 1,
+          "iron": 0,
+          "horses": 0,
+          "salt": 2,
+          "gold": 290
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "일본",
+      "city": "나고야",
+      "faction": "오다 (`oda`)",
+      "faction_id": "oda",
+      "home_city": "",
+      "capital": "false",
+      "governor": "가나모리 나가치카",
+      "stationed": [
+        {
+          "name": "가나모리 나가치카",
+          "registered": true
+        },
+        {
+          "name": "하라 나가요리",
+          "registered": true
+        },
+        {
+          "name": "사사 나리마사",
+          "registered": true
+        },
+        {
+          "name": "가와지리 히데타카",
+          "registered": true
+        }
+      ],
+      "troops": "120",
+      "population": "20000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "소성",
+        "type_label": "해안 무역형",
+        "gold": 290,
+        "food": 140,
+        "population_rating": 1,
+        "commerce_rating": 1,
+        "resource_seed": {
+          "rice": 1,
+          "barley": 0,
+          "seafood": 2,
+          "wood": 1,
+          "iron": 0,
+          "horses": 0,
+          "salt": 2,
+          "gold": 290
+        }
+      }
+    },
+    {
+      "group": "새로 채우는 26성 (병력, 인구, 등급은 모두 추가 검토)",
+      "region": "중국",
+      "city": "운남",
+      "faction": "남만 (`nanman`)",
+      "faction_id": "nanman",
+      "home_city": "",
+      "capital": "false",
+      "governor": "옹개",
+      "stationed": [
+        {
+          "name": "옹개",
+          "registered": true
+        },
+        {
+          "name": "고정",
+          "registered": true
+        },
+        {
+          "name": "주포",
+          "registered": true
+        }
+      ],
+      "troops": "120",
+      "population": "20000",
+      "grade": "1",
+      "city_values": {
+        "values_status": "proposal",
+        "tier": "소성",
+        "type_label": "생산 도시형",
+        "gold": 210,
+        "food": 230,
+        "population_rating": 1,
+        "commerce_rating": 1,
+        "resource_seed": {
+          "rice": 2,
+          "barley": 1,
+          "seafood": 0,
+          "wood": 1,
+          "iron": 1,
+          "horses": 1,
+          "salt": 2,
+          "gold": 210
         }
       }
     }

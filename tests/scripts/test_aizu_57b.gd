@@ -7,7 +7,7 @@ extends SceneTree
 #     stock rice 153 / barley 76 / seafood 1 / salt 40, ratings 1 / 1, seeds 2 / 1 / 0 / wood 1 / iron 1 / horses 1 / salt 2
 #     - and those numbers equal 허창's, the other 소성 생산 도시형 (the formula, not a hand-made value)
 #  2. 센다이: owner date, governor 다테 마사무네, the 5 heroes, troops 200, gold 320, food 340; not in the 6-hero exceptions
-#  3. totals: 40 owned cities, 25 unclaimed, 35 factions, 174 stationed, 180 registered; 6-hero cities = 전주 / 철원 / 개성 / 한성
+#  3. totals (queue 58): 55 owned cities, 10 unclaimed, 47 factions, 242 stationed, 242 registered; 6-hero cities = 전주 / 철원 / 개성 / 한성 / 함양 / 허창
 #  4. hero definitions: 오니니와 쓰나모토's city fields say aizu, the other four 다테 heroes and 마사무네 say sendai
 #  5. sortie targets: 다테 has 아이즈 -> 에치고 (우에스기); 우에스기 has 에치고 -> 아이즈; no faction is without a direction
 #  6. 센다이 -> 아이즈 internal transfer (자국 이송) as 다테: validates and moves the stock
@@ -16,7 +16,7 @@ const Placement := preload("res://scripts/worldmap/worldmap_placement_a.gd")
 const WORLDMAP_SCENE_PATH := "res://WorldMap.tscn"
 const SENDAI_HEROES := ["date_masamune", "rusu_masakage", "shiroishi_munenao", "harada_munetane", "date_hidemune"]
 const AIZU_HERO := "oniniwa_tsunamoto"
-const SIX_CITIES := ["cheorwon 6", "gaeseong 6", "hanseong 6", "jeonju 6"]
+const SIX_CITIES := ["cheorwon 6", "gaeseong 6", "hanseong 6", "jeonju 6", "xianyang 6", "xuchang 6"]   # queue 58: + 함양, 허창
 ## [troops, population, gold, food, rice, barley, seafood, salt, population_rating, commerce_rating,
 ##  seed rice, barley, seafood, wood, iron, horses, salt]
 const SMALL_PRODUCTION := [120, 20000, 210, 230, 153, 76, 1, 40, 1, 1, 2, 1, 0, 1, 1, 1, 2]
@@ -94,8 +94,8 @@ func _check_sendai() -> void:
 	var exceptions: Dictionary = (runtime.get("garrison_cap", {}) as Dictionary).get("exceptions", {})
 	var keys: Array = exceptions.keys()
 	keys.sort()
-	_expect(bool(placement.ok) and not exceptions.has("sendai") and keys == ["cheorwon", "gaeseong", "hanseong", "jeonju"] and int(runtime.garrison_cap.default) == 5,
-		"2. the 6-hero exceptions are 전주 / 철원 / 개성 / 한성 only, 센다이 is not one (%s)" % str(keys))
+	_expect(bool(placement.ok) and not exceptions.has("sendai") and keys == ["cheorwon", "gaeseong", "hanseong", "jeonju", "xianyang", "xuchang"] and int(runtime.garrison_cap.default) == 5,
+		"2. the 6-hero exceptions are 전주 / 철원 / 개성 / 한성 / 함양 / 허창 (queue 58) only, 센다이 is not one (%s)" % str(keys))
 
 
 # ---------------------------------------------------------------- 3
@@ -122,14 +122,14 @@ func _check_totals() -> void:
 			owned += 1
 			owners[owner_id] = true
 	six.sort()
-	_expect([owned, unclaimed, owners.size()] == [40, 25, 35], "3. 40 owned cities, 25 unclaimed, 35 factions (%d / %d / %d)" % [owned, unclaimed, owners.size()])
-	_expect(seen.size() == 174 and dup.is_empty(), "3. 174 stationed heroes, no hero in two cities %s (%d)" % [str(dup), seen.size()])
-	_expect(HeroDefinitionRegistry.HERO_DATA.size() == 180 and HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_all_hero_ids().size() == 180,
-		"3. 180 registered heroes (%d)" % HeroDefinitionRegistry.HERO_DATA.size())
-	_expect(six == SIX_CITIES, "3. exactly 4 cities hold 6 heroes (전주 / 철원 / 개성 / 한성) %s" % str(six))
+	_expect([owned, unclaimed, owners.size()] == [55, 10, 47], "3. 55 owned cities, 10 unclaimed, 47 factions (queue 58: + 15 cities, + 12 factions) (%d / %d / %d)" % [owned, unclaimed, owners.size()])
+	_expect(seen.size() == 242 and dup.is_empty(), "3. 242 stationed heroes, no hero in two cities %s (%d)" % [str(dup), seen.size()])
+	_expect(HeroDefinitionRegistry.HERO_DATA.size() == 242 and HeroDesignDataRegistry.ensure_loaded() and HeroDesignDataRegistry.get_all_hero_ids().size() == 242,
+		"3. 242 registered heroes (%d)" % HeroDefinitionRegistry.HERO_DATA.size())
+	_expect(six == SIX_CITIES, "3. exactly 6 cities hold 6 heroes (전주 / 철원 / 개성 / 한성 / 함양 / 허창) %s" % str(six))
 	var placement := Placement.load_placement(HeroDefinitionRegistry.HERO_DATA, _main.get("CITY_HUD_DATA"))
-	_expect(placement.city_order.size() == 40 and placement.city_order.has("aizu") and placement.city_order.has("sendai") and placement.faction_ids.size() == 35 and WorldMapFactionNames.names().size() == 35,
-		"3. the placement data lists 40 cities with 아이즈 and 센다이, 35 factions (%d / %d)" % [placement.city_order.size(), placement.faction_ids.size()])
+	_expect(placement.city_order.size() == 55 and placement.city_order.has("aizu") and placement.city_order.has("sendai") and placement.faction_ids.size() == 47 and WorldMapFactionNames.names().size() == 47,
+		"3. the placement data lists 55 cities with 아이즈 and 센다이, 47 factions (%d / %d)" % [placement.city_order.size(), placement.faction_ids.size()])
 
 
 # ---------------------------------------------------------------- 4
@@ -168,7 +168,9 @@ func _check_sortie() -> void:
 	for faction_id in placement.faction_ids:
 		if _foreign_targets(faction_id).is_empty():
 			none.append(faction_id)
-	_expect(none.is_empty(), "5. no faction is left without a direction to a foreign city %s" % str(none))
+	# queue 58 (order 58 section 2): 남한's only road, 영남 광주 - 장사, ends in a city the order keeps unclaimed, so 남한 is
+	# the one faction without a direction (reported to 클코치, Drive 273); every other faction, 다테 included, has one
+	_expect(none == ["southern_han"], "5. no faction is left without a direction to a foreign city except 남한 behind the unclaimed 장사 (queue 58) %s" % str(none))
 	# recorded, not asserted: what the attack window says for the two directions (research rules are unchanged)
 	var lines: Array[String] = ["[AIZU_57B] attack window (direction | block reason, empty = open):"]
 	for dir in [["date", "aizu", "echigo"], ["uesugi", "echigo", "aizu"]]:

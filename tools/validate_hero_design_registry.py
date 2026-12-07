@@ -15,16 +15,22 @@ from pathlib import Path
 # (14/12/11/4/3 units, momentum 1/9/23/11) plus the 119's (58/37/18/0/6 units, momentum 1/32/79/7).
 # Queue 55: + the 16 lords (5 infantry, 7 cavalry, 4 archers; momentum 2: 1, 3: 10, 4: 5) = 179.
 # Queue 57: + 다테 마사무네 (cavalry, momentum 3) = 180.
-EXPECTED_HERO_COUNT = 180
+# Queue 58: + 62 = 242. 33 unique officers (10 infantry, 10 cavalry, 8 archers, 5 mounted archers; momentum 2: 14,
+# 3: 18, 4: 1) and 29 GENERAL officers (g255_NNN: 14 infantry, 5 cavalry, 3 archers, 1 gunner, 6 mounted archers).
+# A general officer has no unique skill and no battle role (김작 11-11; 클코치 241 답 12-07): empty unique_skill_id /
+# primary_role / secondary_role in its profile and no skill record. Every other hero must still have both.
+EXPECTED_HERO_COUNT = 242
+EXPECTED_GENERAL_COUNT = 29
+GENERAL_ID_RE = re.compile(r"^g255_\d{3}$")
 EXPECTED_UNIT_TYPE_COUNT = 5
 EXPECTED_UNIT_DISTRIBUTION = {
-    "infantry": 77,
-    "cavalry": 57,
-    "archer": 33,
-    "gunner": 4,
-    "mounted_archer": 9,
+    "infantry": 101,
+    "cavalry": 72,
+    "archer": 44,
+    "gunner": 5,
+    "mounted_archer": 20,
 }
-EXPECTED_MOMENTUM_DISTRIBUTION = {1: 2, 2: 42, 3: 113, 4: 23}
+EXPECTED_MOMENTUM_DISTRIBUTION = {1: 2, 2: 56, 3: 131, 4: 24}
 HERO_ENTRY_RE = re.compile(r'^\s*"([a-z0-9_]+)"\s*:\s*\{', re.MULTILINE)
 
 
@@ -66,7 +72,7 @@ def main() -> int:
         ("legacy registry", legacy_ids, EXPECTED_HERO_COUNT),
         ("base stats", base_rows, EXPECTED_HERO_COUNT),
         ("battle profiles", profile_rows, EXPECTED_HERO_COUNT),
-        ("unique skills", skill_rows, EXPECTED_HERO_COUNT),
+        ("unique skills", skill_rows, EXPECTED_HERO_COUNT - EXPECTED_GENERAL_COUNT),
         ("unit types", unit_rows, EXPECTED_UNIT_TYPE_COUNT),
         ("battle roles", role_rows, 8),
     ):
@@ -81,8 +87,11 @@ def main() -> int:
         fail(errors, "legacy registry and base JSON hero ID order differ")
     if base_ids != profile_ids:
         fail(errors, "base JSON and profile JSON hero ID order differ")
-    if base_ids != skill_hero_ids:
-        fail(errors, "base JSON and skill JSON hero ID order differ")
+    general_ids = [hero_id for hero_id in base_ids if GENERAL_ID_RE.match(hero_id)]
+    if len(general_ids) != EXPECTED_GENERAL_COUNT:
+        fail(errors, f"general officers: expected {EXPECTED_GENERAL_COUNT}, found {len(general_ids)}")
+    if [hero_id for hero_id in base_ids if hero_id not in general_ids] != skill_hero_ids:
+        fail(errors, "base JSON (without the general officers) and skill JSON hero ID order differ")
 
     allowed_units = set(EXPECTED_UNIT_DISTRIBUTION)
     allowed_roles = {"assault", "vanguard", "defender", "commander", "mobile", "ranged", "tactician", "support"}
@@ -95,14 +104,18 @@ def main() -> int:
         primary_role = str(row.get("primary_role", ""))
         secondary_role = str(row.get("secondary_role", ""))
 
-        if row.get("unique_skill_id") != expected_skill_id:
-            fail(errors, f"{hero_id}: profile skill ID must be {expected_skill_id}")
         if unit_type not in allowed_units:
             fail(errors, f"{hero_id}: unsupported unit_type {unit_type}")
         if unit_type == "support":
             fail(errors, f"{hero_id}: support is a role, never a unit_type")
-        if primary_role not in allowed_roles or secondary_role not in allowed_roles:
-            fail(errors, f"{hero_id}: unsupported role pair {primary_role}/{secondary_role}")
+        if hero_id in general_ids:
+            if (row.get("unique_skill_id"), primary_role, secondary_role) != ("", "", ""):
+                fail(errors, f"{hero_id}: a general officer has no unique skill and no battle role")
+        else:
+            if row.get("unique_skill_id") != expected_skill_id:
+                fail(errors, f"{hero_id}: profile skill ID must be {expected_skill_id}")
+            if primary_role not in allowed_roles or secondary_role not in allowed_roles:
+                fail(errors, f"{hero_id}: unsupported role pair {primary_role}/{secondary_role}")
         unit_distribution[unit_type] += 1
 
     if dict(unit_distribution) != EXPECTED_UNIT_DISTRIBUTION:
@@ -133,7 +146,10 @@ def main() -> int:
             fail(errors, f"{hero_id}: hp_condition must remain null")
 
     for hero_id in profile_ids:
-        if f"{hero_id}_unique" not in skill_ids:
+        if hero_id in general_ids:
+            if f"{hero_id}_unique" in skill_ids:
+                fail(errors, f"{hero_id}: a general officer must not have a unique skill")
+        elif f"{hero_id}_unique" not in skill_ids:
             fail(errors, f"{hero_id}: missing linked unique skill")
 
     if dict(momentum_distribution) != EXPECTED_MOMENTUM_DISTRIBUTION:

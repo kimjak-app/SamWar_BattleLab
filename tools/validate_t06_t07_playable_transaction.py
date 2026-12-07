@@ -65,16 +65,20 @@ def main() -> int:
     cost_distribution = Counter(int(skill.get("momentum_cost", 0)) for skill in skills)
     # One unique skill per hero: the count is read from the hero base stats (39 -> 44, a006074 / 74f974e).
     hero_count = len(json.loads(read(BASE_STATS_PATH)).get("heroes", []))
-    require(errors, len(skills) == hero_count, f"expected {hero_count} unique skills (one per hero), found {len(skills)}")
+    # Queue 58: a general officer (g255_NNN) has no unique skill, so the count is the heroes without the generals.
+    general_count = sum(1 for hero in json.loads(read(BASE_STATS_PATH)).get("heroes", []) if str(hero.get("hero_id", "")).startswith("g255_"))
+    require(errors, general_count == 29, f"expected 29 general officers, found {general_count}")
+    require(errors, len(skills) == hero_count - general_count, f"expected {hero_count - general_count} unique skills (one per hero that is not a general officer), found {len(skills)}")
     # The five Imjin War skills (74f974e) all cost 3: 18 -> 23 at cost 3.
     # Queue 45: the first 44 skills keep their locked distribution; the 119 appended roster skills (Drive 68) add
     # {1: 1, 2: 32, 3: 79, 4: 7}. Queue 55: the 16 lords add {2: 1, 3: 10, 4: 5}. Queue 57: 다테 마사무네 adds {3: 1}.
+    # Queue 58: the 33 unique officers add {2: 14, 3: 18, 4: 1} (the 29 general officers have no skill).
     first_44 = Counter(int(skill.get("momentum_cost", 0)) for skill in skills[:44])
     appended = Counter(int(skill.get("momentum_cost", 0)) for skill in skills[44:])
     require(errors, first_44 == Counter({1: 1, 2: 9, 3: 23, 4: 11}),
             f"momentum distribution mismatch (first 44): {dict(first_44)}")
-    require(errors, appended == Counter({1: 1, 2: 33, 3: 90, 4: 12}),
-            f"momentum distribution mismatch (appended 136): {dict(appended)}")
+    require(errors, appended == Counter({1: 1, 2: 47, 3: 108, 4: 13}),
+            f"momentum distribution mismatch (appended 169): {dict(appended)}")
     require(errors, effect_types <= mapping_keys,
             f"resolver mapping missing effect types: {sorted(effect_types - mapping_keys)}")
     require(errors, '"damage_single"' in resolver, "damage_single archetype missing")

@@ -1,6 +1,6 @@
 extends SceneTree
 # Queue 53 (B): one colour table for the world map, with a colour for every faction of placement A.
-#  1. every faction_id of data/worldmap/placement_a_runtime.json (34) has a colour in map_config.json
+#  1. every faction_id of data/worldmap/placement_a_runtime.json (47 since queue 58) has a colour in map_config.json
 #     territory.faction_palette - a missing one fails here (no quiet grey)
 #  2. no faction colour is grey or near grey (grey is the unclaimed cities' colour): saturation >= 0.35
 #  3. the 2D map's table (worldmap_city_marker.gd OWNER_COLORS) is the palette: same keys, same colours
@@ -41,7 +41,7 @@ func _run() -> void:
 		factions[str(city.faction_id)] = true
 	# 1
 	var missing: Array = factions.keys().filter(func(f): return not palette.has(f))
-	_expect(factions.size() == 35 and missing.is_empty(), "1. the %d factions of placement A all have a palette colour (missing %s)" % [factions.size(), str(missing)])
+	_expect(factions.size() == 47 and missing.is_empty(), "1. the %d factions of placement A all have a palette colour (missing %s)" % [factions.size(), str(missing)])
 	# 2
 	var grey: Array = palette.keys().filter(func(f): return Color(str(palette[f])).s < 0.35)
 	_expect(grey.is_empty(), "2. no faction colour is grey or near grey (saturation < 0.35: %s)" % str(grey))

@@ -10,7 +10,8 @@ extends SceneTree
 #     assets/heroes/portraits is a 2K original (no side >= 1536)
 #  4. new game: the 9 cities of order section 3 (owner / governor / garrison / count); 조선 owns 한성 only, 고려 owns
 #     개성 only; 174 stationed (queue 57: + 다테 마사무네), no duplicate; exactly 4 cities hold 6 heroes (queue 57 added 센다이, queue 57b took it out again) and they are the cap's exception list;
-#     마등 / 마초 / 유방 / 한신 / 장량 / 소하 are registered but in no city, with no runtime state, owned by nobody
+#     마등 / 마초 / 유방 / 한신 / 장량 / 소하 were registered without a city; queue 58 stations them in 하서 / 함양
+#     (queue 58 totals: 242 registered, 242 stationed, 6 cities with 6 heroes)
 #  5. garrison cap: default 5, exceptions 전주 / 철원 / 개성 / 한성 = 6 (data); a 6th hero in another city is a data error
 #  6. faction colour: goryeo is in the palette (2D OWNER_COLORS too), not grey, listed as temporary
 #  7. save -> load: 개성 stays 고려's and the garrisons of the 9 cities / the 6 unplaced stay as they were
@@ -24,9 +25,10 @@ const OVER_CAP_RUNTIME := "user://placement_a_over_cap_for_test.json"
 const MAP_CONFIG := "res://worldmap3d/maps/eastasia/map_config.json"
 const MARKER_SCRIPT := "res://scripts/worldmap_city_marker.gd"
 const PORTRAIT_ROOT := "res://assets/heroes/portraits"
-const REGISTERED := 180   # queue 57: + 다테 마사무네, appended after the 16
-const STATIONED := 174
-const AFTER_LORDS := 1   # heroes registered after the 16 (queue 57)
+const REGISTERED := 242   # queue 57: + 다테 마사무네; queue 58: + 62 (33 with a unique skill, 29 일반무장), appended after the 16
+const STATIONED := 242   # queue 58: every registered hero is stationed (the 6 unplaced lords went to 함양 / 하서)
+const AFTER_LORDS := 63   # heroes registered after the 16 (queue 57: 1, queue 58: 62)
+const SKILLS := 213   # unique skills: the 일반무장 of queue 58 have none (Drive 241 answer)
 
 ## hero_id -> [name, leadership, martial, intelligence, politics, unit, primary, secondary, land, naval, loyalty,
 ##             skill name, effect_type, target_mode, range, radius, power, momentum, duration, portrait region]
@@ -59,9 +61,11 @@ const CITIES := {
 	"jizhou": ["yuan_shao", "yuan_shao", ["yuan_shao", "shen_pei", "yuan_tan", "guo_tu"]],
 	"changan": ["dong_zhuo", "dong_zhuo", ["dong_zhuo", "xu_rong", "zhang_ji_dongzhuo", "niu_fu", "fan_chou"]],
 	"puyang": ["zhang_jiao", "zhang_jiao", ["zhang_jiao", "bo_cai", "zhang_mancheng", "han_zhong_yt"]],
-	"xuchang": ["wei", "cao_ren", ["cao_ren", "xiahou_yuan", "dian_wei", "sima_yi"]],
+	"xuchang": ["wei", "cao_ren", ["cao_ren", "xiahou_yuan", "dian_wei", "sima_yi", "jia_chong", "chen_tai"]],   # queue 58: + 가충, 진태
 }
-const SIX_CITIES := ["cheorwon", "gaeseong", "hanseong", "jeonju"]   # queue 57b: 센다이 is back to 5
+const SIX_CITIES := ["cheorwon", "gaeseong", "hanseong", "jeonju", "xianyang", "xuchang"]   # queue 57b: 센다이 is back to 5; queue 58: + 함양, 허창
+## queue 58: the 6 lords that had no city now have one (마등 / 마초 하서, 유방 / 한신 / 장량 / 소하 함양)
+const PLACED_BY_58 := {"ma_teng": "hexi", "ma_chao": "hexi", "liu_bang": "xianyang", "han_xin": "xianyang", "zhang_liang": "xianyang", "xiao_he": "xianyang"}
 
 var _checks := 0
 var _failures: Array[String] = []
@@ -155,7 +159,7 @@ func _check_effect_types() -> void:
 		if not old_types.has(effect_type) or not BattleSkillResolver.ARCHETYPE_BY_EFFECT_TYPE.has(effect_type) or not bool(BattleSkillResolver.validate_skill(skill_def).get("ok", false)) \
 				or BattleSkillResolver.get_unimplemented_log_count(effect_type) != 0:
 			unknown.append("%s %s" % [hero_id, effect_type])
-	_expect(skills.size() == REGISTERED and unknown.is_empty(), "2. the 16 unique skills use effect types the first 163 already use and the resolver maps (0 new types) %s" % str(unknown))
+	_expect(skills.size() == SKILLS and unknown.is_empty(), "2. the 16 unique skills use effect types the first 163 already use and the resolver maps (0 new types) %s" % str(unknown))
 	# order 1-4: 강감찬's type next to 왕건's (reported, not changed)
 	print("[HERO_LORDS_55] 강감찬 effect_type=%s 왕건 effect_type=%s" % [str(HeroDefinitionRegistry.get_hero("gang_gam_chan").get("skill_effect_type")), str(HeroDefinitionRegistry.get_hero("wang_geon").get("skill_effect_type"))])
 
@@ -213,7 +217,7 @@ func _check_world(label: String) -> void:
 		(by_owner[owner_id] as Array).append(city_id)
 	six.sort()
 	_expect(seen.size() == STATIONED and dup.is_empty(), "%s: %d stationed heroes, duplicates %s (%d)" % [label, STATIONED, str(dup), seen.size()])
-	_expect(six == SIX_CITIES.map(func(c): return "%s 6" % c), "%s: exactly 전주 / 철원 / 개성 / 한성 hold 6 heroes, no city more %s" % [label, str(six)])
+	_expect(six == SIX_CITIES.map(func(c): return "%s 6" % c), "%s: exactly 전주 / 철원 / 개성 / 한성 / 함양 / 허창 hold 6 heroes, no city more %s" % [label, str(six)])
 	_expect(by_owner.get("player", []) == ["hanseong"], "%s: 조선 (player) owns 한성 only %s" % [label, str(by_owner.get("player", []))])
 	_expect(by_owner.get("goryeo", []) == ["gaeseong"], "%s: 고려 (goryeo) owns 개성 only %s" % [label, str(by_owner.get("goryeo", []))])
 	var hero_states: Dictionary = _main.get("_hero_runtime_states")
@@ -232,9 +236,8 @@ func _check_world(label: String) -> void:
 	owned.sort()
 	want_owned.sort()
 	_expect(owned == want_owned, "%s: the player owns the six heroes of 한성 and no one else %s" % [label, str(owned)])
-	var placed: Array = UNPLACED.filter(func(h): return seen.has(h) or hero_states.has(h) or owned.has(h))
-	var defined: Array = UNPLACED.filter(func(h): return not HeroDefinitionRegistry.get_hero(h).is_empty() and str(HeroDefinitionRegistry.get_hero(h).get("assigned_city_id", "x")) == "")
-	_expect(placed.is_empty() and defined.size() == UNPLACED.size(), "%s: the 6 unplaced lords are registered (no city in the definition) and in no garrison / runtime state / owned list %s" % [label, str(placed)])
+	var misplaced: Array = UNPLACED.filter(func(h): return str(seen.get(h, "")) != PLACED_BY_58[h] or str((hero_states.get(h, {}) as Dictionary).get("current_city_id", "")) != PLACED_BY_58[h] or str(HeroDefinitionRegistry.get_hero(h).get("assigned_city_id", "")) != PLACED_BY_58[h] or owned.has(h))
+	_expect(misplaced.is_empty(), "%s: the 6 lords queue 55 left without a city are stationed in 하서 / 함양 since queue 58 (definition, garrison and runtime state agree) %s" % [label, str(misplaced)])
 	var gaeseong: Dictionary = _main.call("_get_city_hud_entry", "gaeseong")
 	_expect(not bool(gaeseong.get("capital", true)) and int(gaeseong.get("troops", -1)) == 120, "%s: 개성 keeps its queue-47 small-city values (troops %s, capital %s)" % [label, str(gaeseong.get("troops")), str(gaeseong.get("capital"))])
 
@@ -248,9 +251,9 @@ func _check_cap() -> void:
 	var exception_ids: Array = exceptions.keys()
 	exception_ids.sort()
 	_expect(bool(placement.ok) and int(cap.get("default", 0)) == 5 and exception_ids == SIX_CITIES and exceptions.values().all(func(v): return int(v) == 6),
-		"5. garrison cap data: default 5, exceptions 전주 / 철원 / 개성 / 한성 = 6 (%s)" % str(cap))
+		"5. garrison cap data: default 5, exceptions 전주 / 철원 / 개성 / 한성 / 함양 / 허창 = 6 (%s)" % str(cap))
 	var over: Array = placement.city_order.filter(func(c): return (placement.cities[c].stationed as Array).size() > int(exceptions.get(c, cap.get("default", 0))))
-	_expect(placement.city_order.size() == 40 and placement.faction_ids.size() == 35 and placement.hero_city.size() == STATIONED and over.is_empty(), "5. 40 cities, 35 factions, %d heroes, no city over its cap %s" % [STATIONED, str(over)])
+	_expect(placement.city_order.size() == 55 and placement.faction_ids.size() == 47 and placement.hero_city.size() == STATIONED and over.is_empty(), "5. 55 cities, 47 factions, %d heroes, no city over its cap %s" % [STATIONED, str(over)])
 	# a 6th hero in a city that is not an exception (강동 5 + 마초) is a loud data error, not a quiet 6
 	var runtime: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Placement.RUNTIME_PATH))
 	for entry in runtime.cities:

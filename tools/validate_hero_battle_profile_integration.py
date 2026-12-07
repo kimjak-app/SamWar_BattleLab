@@ -62,7 +62,14 @@ def main() -> int:
     hero_count = len(base.get("heroes", []))
     require(hero_count > 0, "base hero list must not be empty", errors)
     require(len(profiles.get("profiles", [])) == hero_count, f"profile count must equal the hero count {hero_count}", errors)
-    require(len(skills.get("skills", [])) == hero_count, f"skill count must equal the hero count {hero_count}", errors)
+    # Queue 58: a general officer (g255_NNN) has no unique skill and no battle role.
+    general_ids = {str(item.get("hero_id", "")) for item in base.get("heroes", []) if str(item.get("hero_id", "")).startswith("g255_")}
+    skilled = hero_count - len(general_ids)
+    require(len(skills.get("skills", [])) == skilled, f"skill count must equal the hero count without the general officers {skilled}", errors)
+    for item in profiles.get("profiles", []):
+        hero_id = str(item.get("hero_id", ""))
+        has_skill = str(item.get("unique_skill_id", "")) != ""
+        require(has_skill != (hero_id in general_ids), f"{hero_id}: a unique skill id for every hero except the general officers", errors)
     require(len(units.get("unit_types", [])) == 5, "unit type count must be 5", errors)
     require(len(roles.get("roles", [])) == 8, "role count must be 8", errors)
 

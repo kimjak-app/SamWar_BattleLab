@@ -8,7 +8,12 @@ const UNIQUE_SKILLS_PATH := "res://data/heroes/generated/hero_unique_skills.json
 const UNIQUE_SKILL_EXTENSIONS_PATH := "res://data/heroes/hero_unique_skill_runtime_extensions.json"
 const UNIT_TYPE_RULES_PATH := "res://data/heroes/generated/unit_type_rules.json"
 const BATTLE_ROLE_RULES_PATH := "res://data/heroes/generated/battle_role_rules.json"
-const EXPECTED_HERO_COUNT := 180   # queue 45: 44 + 119; queue 55: + 16 (15 lords + 서희); queue 57: + 다테 마사무네
+const EXPECTED_HERO_COUNT := 242   # queue 45: 44 + 119; queue 55: + 16 (15 lords + 서희); queue 57: + 다테 마사무네; queue 58: + 62 (33 unique + 29 general)
+## Queue 58 (김작 11-11 "스탯과 컷인 등급만"; 클코치 241 답 12-07): a GENERAL officer (id g255_NNN, the 516 workbook) has
+## no unique skill and no battle role - its profile carries an empty unique_skill_id / primary_role / secondary_role
+## and hero_unique_skills.json has no record for it. Every other hero must still have its skill: an empty skill id on
+## a non-general id, or a skill id without a record, fails the load.
+const GENERAL_OFFICER_ID_PREFIX := "g255_"
 
 static var _loaded := false
 static var _load_error := ""
@@ -45,8 +50,21 @@ static func ensure_loaded() -> bool:
 	if _battle_profiles_by_hero.size() != EXPECTED_HERO_COUNT:
 		_load_error = "hero_battle_profiles count mismatch: %d" % _battle_profiles_by_hero.size()
 		return false
-	if _unique_skills_by_id.size() != EXPECTED_HERO_COUNT:
-		_load_error = "hero_unique_skills count mismatch: %d" % _unique_skills_by_id.size()
+	var skilled_hero_count := 0
+	for hero_id_variant in _battle_profiles_by_hero.keys():
+		var hero_id := String(hero_id_variant)
+		var skill_id := String((_battle_profiles_by_hero[hero_id] as Dictionary).get("unique_skill_id", ""))
+		if skill_id.is_empty():
+			if not hero_id.begins_with(GENERAL_OFFICER_ID_PREFIX):
+				_load_error = "hero_battle_profiles: %s has no unique_skill_id and is not a general officer" % hero_id
+				return false
+			continue
+		if hero_id.begins_with(GENERAL_OFFICER_ID_PREFIX) or not _unique_skills_by_id.has(skill_id):
+			_load_error = "hero_battle_profiles: %s points at unique skill %s (a general officer has none; any other must exist)" % [hero_id, skill_id]
+			return false
+		skilled_hero_count += 1
+	if _unique_skills_by_id.size() != skilled_hero_count:
+		_load_error = "hero_unique_skills count mismatch: %d (heroes with a unique skill: %d)" % [_unique_skills_by_id.size(), skilled_hero_count]
 		return false
 	return true
 
@@ -88,6 +106,13 @@ static func get_unique_skill(skill_id: String) -> Dictionary:
 			continue
 		skill[key] = extension.get(key_variant)
 	return skill
+
+## Queue 58: true for a registered general officer (no unique skill, no battle role). False for an unknown id.
+static func is_general_officer(hero_id: String) -> bool:
+	if not ensure_loaded() or not _battle_profiles_by_hero.has(hero_id):
+		return false
+	return String((_battle_profiles_by_hero[hero_id] as Dictionary).get("unique_skill_id", "")).is_empty()
+
 
 static func get_unique_skill_for_hero(hero_id: String) -> Dictionary:
 	var profile := get_battle_profile(hero_id)

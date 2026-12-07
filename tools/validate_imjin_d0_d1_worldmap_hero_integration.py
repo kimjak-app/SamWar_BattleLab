@@ -7,7 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GENERATED = ROOT / "data" / "heroes" / "generated"
-EXPECTED_COUNT = 180   # queue 45: 44 + the 119 roster heroes; queue 55: + the 16 lords; queue 57: + 다테 마사무네
+EXPECTED_COUNT = 242   # queue 45: 44 + the 119 roster heroes; queue 55: + the 16 lords; queue 57: + 다테 마사무네; queue 58: + 62
+EXPECTED_GENERAL_COUNT = 29   # queue 58: the general officers among them (no unique skill)
+GENERAL_ID = re.compile(r"^g255_[0-9]{3}$")
 NEW_HEROES = {
     "gwak_jae_u": ("goryeo_joseon", "hanseong", "res://assets/heroes/portraits/korea/korea_gwak_jae_u.png"),
     "go_gyeong_myeong": ("goryeo_joseon", "hanseong", "res://assets/heroes/portraits/korea/korea_go_gyeong_myeong.png"),
@@ -42,16 +44,23 @@ def main() -> int:
         "profiles": ids(profiles, "hero_id"),
         "skills": ids(skills, "hero_id"),
     }
+    # Queue 58: a general officer (g255_NNN) has no unique skill - no skill record, an empty profile skill id.
+    generals = {hero_id for hero_id in groups["base"] if GENERAL_ID.match(hero_id)}
+    assert len(generals) == EXPECTED_GENERAL_COUNT, f"general officers: expected {EXPECTED_GENERAL_COUNT}, found {len(generals)}"
     for name, values in groups.items():
-        assert len(values) == EXPECTED_COUNT, f"{name}: expected {EXPECTED_COUNT}, found {len(values)}"
+        expected = EXPECTED_COUNT - EXPECTED_GENERAL_COUNT if name == "skills" else EXPECTED_COUNT
+        assert len(values) == expected, f"{name}: expected {expected}, found {len(values)}"
 
     authoritative = set(groups["base"])
     for name, values in groups.items():
-        assert set(values) == authoritative, f"{name}: hero id set differs from base stats"
+        assert set(values) == (authoritative - generals if name == "skills" else authoritative), f"{name}: hero id set differs from base stats"
 
     skill_by_hero = {str(record["hero_id"]): record for record in skills}
     profile_by_hero = {str(record["hero_id"]): record for record in profiles}
     for hero_id in authoritative:
+        if hero_id in generals:
+            assert str(profile_by_hero[hero_id].get("unique_skill_id", "x")) == "", f"{hero_id}: a general officer has no unique skill"
+            continue
         assert str(profile_by_hero[hero_id].get("unique_skill_id", "")) == str(skill_by_hero[hero_id].get("skill_id", "")), (
             f"{hero_id}: profile/skill id mismatch"
         )

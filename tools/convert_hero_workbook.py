@@ -329,6 +329,17 @@ NEW_HERO_FACTION_FIELDS = ("faction_id", "force_id", "side", "nation")
 PLACEMENT_ID = "placement_A_revised_20261128"
 PLACEMENT_HERO_IDS = Path("data/heroes/source/placement_A_hero_ids_20261128.csv")
 PLACEMENT_CITY_IDS = Path("data/heroes/source/placement_A_city_ids_20261128.csv")
+# Queue 58 (김작 11-11 "스탯과 컷인 등급만"; 클코치 241 답 12-07): a GENERAL officer - roster hero_class "general", id
+# g255_NNN (the 516 workbook) - has no unique skill and no battle role. It gets no record in hero_unique_skills.json,
+# an empty unique_skill_id / primary_role / secondary_role in its profile and hero_class "general" in its identity.
+# A unique officer must still carry a skill; a made-up skill for a general is an error, not a way around this.
+GENERAL_CLASS = "general"
+GENERAL_ID = re.compile(r"^g255_\d{3}$")
+GENERAL_FORBIDDEN_KEYS = ("skill_name", "skill_desc", "skill_effect_type", "target_mode", "skill_range", "radius", "skill_power", "momentum_cost", "duration_turns", "concept")
+
+
+def is_general(hero: dict) -> bool:
+    return str(hero.get("hero_class", "")) == GENERAL_CLASS
 
 
 def placement_city_by_hero() -> dict[str, str]:
@@ -349,22 +360,30 @@ def roster_records(roster_path: Path, hero_ids: list[str], portrait_paths: dict[
             errors.append(f"{hero_id}: not in the roster")
             continue
         unit_id = str(hero.get("unit_type", ""))
-        primary_role = ROLE_NAME_TO_ID.get(str(hero.get("primary_role")))
-        secondary_role = ROLE_NAME_TO_ID.get(str(hero.get("secondary_role")))
+        general = is_general(hero)
+        require(general == bool(GENERAL_ID.match(hero_id)), f"{hero_id}: hero_class general and a g255_NNN id go together", errors)
         require(unit_id in UNIT_TYPES, f"{hero_id}: invalid unit type {unit_id}", errors)
-        require(primary_role in ROLES, f"{hero_id}: invalid primary role {hero.get('primary_role')}", errors)
-        require(secondary_role in ROLES, f"{hero_id}: invalid secondary role {hero.get('secondary_role')}", errors)
-        require(hero.get("unique_skill_id") == f"{hero_id}_unique", f"{hero_id}: skill ID must be {hero_id}_unique", errors)
-        require(hero.get("target_mode") in TARGET_MODES, f"{hero_id}: invalid target_mode {hero.get('target_mode')}", errors)
-        require(isinstance(hero.get("skill_range"), int) and 0 <= hero["skill_range"] <= 5, f"{hero_id}: range must be 0..5", errors)
-        require(isinstance(hero.get("radius"), int) and 0 <= hero["radius"] <= 3, f"{hero_id}: radius must be 0..3", errors)
-        require(isinstance(hero.get("momentum_cost"), int) and 1 <= hero["momentum_cost"] <= 4, f"{hero_id}: momentum_cost must be 1..4", errors)
+        if general:
+            primary_role = secondary_role = ""
+            require(hero.get("primary_role") == "" and hero.get("secondary_role") == "", f"{hero_id}: a general officer has no battle role in the source", errors)
+            require(hero.get("unique_skill_id") == "", f"{hero_id}: a general officer has no unique skill", errors)
+            require(not any(key in hero for key in GENERAL_FORBIDDEN_KEYS), f"{hero_id}: a general officer must not carry skill fields", errors)
+        else:
+            primary_role = ROLE_NAME_TO_ID.get(str(hero.get("primary_role")))
+            secondary_role = ROLE_NAME_TO_ID.get(str(hero.get("secondary_role")))
+            require(primary_role in ROLES, f"{hero_id}: invalid primary role {hero.get('primary_role')}", errors)
+            require(secondary_role in ROLES, f"{hero_id}: invalid secondary role {hero.get('secondary_role')}", errors)
+            require(hero.get("unique_skill_id") == f"{hero_id}_unique", f"{hero_id}: skill ID must be {hero_id}_unique", errors)
+            require(hero.get("target_mode") in TARGET_MODES, f"{hero_id}: invalid target_mode {hero.get('target_mode')}", errors)
+            require(isinstance(hero.get("skill_range"), int) and 0 <= hero["skill_range"] <= 5, f"{hero_id}: range must be 0..5", errors)
+            require(isinstance(hero.get("radius"), int) and 0 <= hero["radius"] <= 3, f"{hero_id}: radius must be 0..3", errors)
+            require(isinstance(hero.get("momentum_cost"), int) and 1 <= hero["momentum_cost"] <= 4, f"{hero_id}: momentum_cost must be 1..4", errors)
         for stat in ("leadership", "martial", "intelligence", "politics", "initial_loyalty"):
             require(isinstance(hero.get(stat), int) and 0 <= hero[stat] <= 100, f"{hero_id}: {stat} must be 0..100", errors)
         combined_text = " ".join(str(value) for value in hero.values() if value is not None)
         for forbidden in FORBIDDEN_TEXT:
             require(forbidden not in combined_text, f"{hero_id}: forbidden text remains: {forbidden}", errors)
-        skill_id = f"{hero_id}_unique"
+        skill_id = "" if general else f"{hero_id}_unique"
         records["base"].append({
             "hero_id": hero_id,
             "display_name": hero["display_name"],
@@ -374,12 +393,13 @@ def roster_records(roster_path: Path, hero_ids: list[str], portrait_paths: dict[
         })
         records["profile"].append({"hero_id": hero_id, "unit_type": unit_id, "primary_role": primary_role, "secondary_role": secondary_role, "unique_skill_id": skill_id})
         records["loyalty"].append({"hero_id": hero_id, "initial_loyalty": hero["initial_loyalty"]})
-        records["skill"].append({
-            "skill_id": skill_id, "hero_id": hero_id, "display_name": hero["skill_name"], "concept": hero["concept"],
-            "effect_type": hero["skill_effect_type"], "target_mode": hero["target_mode"], "range": hero["skill_range"],
-            "radius": hero["radius"], "power": hero["skill_power"], "momentum_cost": hero["momentum_cost"], "action_cost": 1,
-            "hp_condition": None, "duration_turns": hero["duration_turns"], "description": hero["skill_desc"],
-        })
+        if not general:
+            records["skill"].append({
+                "skill_id": skill_id, "hero_id": hero_id, "display_name": hero["skill_name"], "concept": hero["concept"],
+                "effect_type": hero["skill_effect_type"], "target_mode": hero["target_mode"], "range": hero["skill_range"],
+                "radius": hero["radius"], "power": hero["skill_power"], "momentum_cost": hero["momentum_cost"], "action_cost": 1,
+                "hp_condition": None, "duration_turns": hero["duration_turns"], "description": hero["skill_desc"],
+            })
         identity = {"id": hero_id, "hero_id": hero_id, "display_name": hero["display_name"], "name": hero["name"], "role": hero["role"]}
         # No faction yet (new faction ids are queue 46): the keys exist and are empty, so the faction scans in
         # worldmap_main (_get_known_non_player_faction_ids, the chancellor fallback) skip these heroes.
@@ -393,9 +413,11 @@ def roster_records(roster_path: Path, hero_ids: list[str], portrait_paths: dict[
             require(bool(placement_city), f"{hero_id}: no placement-A city", errors)
         identity.update({field: placement_city for field in NEW_HERO_CITY_FIELDS})
         identity["placement_id"] = PLACEMENT_ID if placement_city else ""
+        if general:
+            identity["hero_class"] = GENERAL_CLASS
         identity.update({
-            "unique_skill_id": skill_id, "skill_id": skill_id, "skill_name": hero["skill_name"], "skill_desc": hero["skill_desc"],
-            "skill_effect_type": hero["skill_effect_type"], "skill_power": hero["skill_power"], "skill_value": hero["skill_power"],
+            "unique_skill_id": skill_id, "skill_id": skill_id, "skill_name": hero.get("skill_name", ""), "skill_desc": hero.get("skill_desc", ""),
+            "skill_effect_type": hero.get("skill_effect_type", ""), "skill_power": hero.get("skill_power", 0), "skill_value": hero.get("skill_power", 0),
             "portrait_path": portrait_paths.get(hero_id, ""), "portrait_image": "", "battlefield_portrait_image": "",
             "hanja": hero.get("hanja", ""), "roster_faction": hero.get("faction", ""), "description": hero.get("bio", ""),
             # 김작 11-28 15:06 "Ok": the 118 roster stats are approved; the draft (조운) stays unapproved.
@@ -459,6 +481,7 @@ def append_roster(roster_path: Path, hero_ids: list[str], output_dir: Path, regi
         "hero_unique_skills.json": ("skills", lambda t: _append_minified(t, records["skill"], "hero_unique_skills.json")),
     }
     texts = {name: (output_dir / name).read_text(encoding="utf-8") for name in targets}
+    added = {"hero_unique_skills.json": len(records["skill"])}   # queue 58: a general officer adds no skill record
     for name, (key, _) in targets.items():
         existing = {str(r.get("hero_id")) for r in json.loads(texts[name])[key]}
         clash = existing & set(hero_ids)
@@ -469,10 +492,12 @@ def append_roster(roster_path: Path, hero_ids: list[str], output_dir: Path, regi
     if errors:
         return errors
     for name, (key, append) in targets.items():
+        if added.get(name, len(hero_ids)) == 0:
+            continue
         new_text = append(texts[name])
         old_records = json.loads(texts[name])[key]
         new_records = json.loads(new_text)[key]
-        if new_records[: len(old_records)] != old_records or len(new_records) != len(old_records) + len(hero_ids):
+        if new_records[: len(old_records)] != old_records or len(new_records) != len(old_records) + added.get(name, len(hero_ids)):
             return [f"{name}: append check failed"]
         (output_dir / name).write_text(new_text, encoding="utf-8", newline="\n")
     registry_path.write_text(_append_registry(registry_text, records["identity"]), encoding="utf-8", newline="\n")

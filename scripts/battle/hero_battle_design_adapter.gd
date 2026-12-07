@@ -23,7 +23,9 @@ static func build_battle_contract(source_hero: Dictionary) -> Dictionary:
 	var unit_rule := HeroDesignDataRegistry.get_unit_type_rule(unit_type)
 	var primary_role_rule := HeroDesignDataRegistry.get_battle_role_rule(primary_role)
 	var unique_skill := HeroDesignDataRegistry.get_unique_skill(design_skill_id)
-	if base_stats.is_empty() or profile.is_empty() or unit_rule.is_empty() or primary_role_rule.is_empty() or unique_skill.is_empty():
+	# Queue 58: a general officer has no battle role and no unique skill (empty rule / skill); every other hero needs both.
+	var general := HeroDesignDataRegistry.is_general_officer(hero_id)
+	if base_stats.is_empty() or profile.is_empty() or unit_rule.is_empty() or ((primary_role_rule.is_empty() or unique_skill.is_empty()) and not general):
 		result["design_adapter_error"] = "incomplete linked design data for hero_id: %s" % hero_id
 		return result
 
