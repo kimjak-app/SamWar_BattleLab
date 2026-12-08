@@ -92,8 +92,14 @@
 		"recruit_gold_factor": 3
 	},
 	"empty_city": {
-		"_rule": "임시값(큐 73). 빈 성의 수비는 장수 없는 의병 militia_troops 명. 공격을 막아 내면 남은 병력에서 턴마다 militia_regen씩 militia_troops까지 회복. 출전·전투·점령 연결은 승인 대기(보고서 큐 73).",
-		"militia_troops": 80,
-		"militia_regen": 20
+		"_rule": "임시값(큐 73·73b). 빈 성의 수비는 의병 militia_troops 명과 전투 전용 의병장 1명(이름 '의병장', 능력치 leader_* · 낮게). 의병장은 등용·포로·재야 대상이 아니고 장수 수에도 들지 않는다. 공격을 막아 내면 남은 병력에서 턴마다 militia_regen씩 militia_troops까지 회복. 의병 군량은 쌀 militia_food·소금 militia_salt까지 턴마다 채운다(군량 0이면 전투 시작에 10% 이탈). 플레이어가 이기면 성 주인이 바뀐다(큐 73b). AI의 빈 성 공격은 큐 75.",
+		"militia_troops": 100,
+		"militia_regen": 20,
+		"militia_food": 60,
+		"militia_salt": 6,
+		"leader_leadership": 35,
+		"leader_martial": 40,
+		"leader_intelligence": 20,
+		"leader_politics": 20
 	}
 }

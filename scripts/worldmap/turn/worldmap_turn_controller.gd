@@ -172,6 +172,8 @@ func finish_enemy_turn() -> void:
 		_do("set_player_state", ["domestic_apply_pending", false])
 	var strategy_result := _resolve_strategy_requests(source_turn, transaction_id)
 	var officer_results := _resolve_officer_actions(source_turn)
+	if get_parent() != null:
+		WorldMapEmptyCityMilitia.apply_turn_end(get_parent())   # Queue 73b: empty-city militia grows back
 	advance_world_turn()
 	set_phase(PHASE_PLAYER)
 	_do("evaluate_outcome")

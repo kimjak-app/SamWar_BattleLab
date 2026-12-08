@@ -187,7 +187,7 @@ func _apply_faction_transfer(plan: Dictionary, report: Dictionary) -> void:
 	var city_id := str(transfer.get("city_id", plan.get("target_city_id", "")))
 	var old_owner := str(report.get("old_owner", ""))
 	var new_owner := str(report.get("new_owner", ""))
-	if city_id.is_empty() or old_owner.is_empty() or new_owner.is_empty():
+	if city_id.is_empty() or new_owner.is_empty():
 		report["warnings"].append("incomplete_faction_transfer")
 		return
 	_m("set_city_owner", [city_id, new_owner], null)

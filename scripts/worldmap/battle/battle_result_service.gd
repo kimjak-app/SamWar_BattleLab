@@ -40,7 +40,7 @@ func build_settlement_plan(raw_result: Dictionary) -> Dictionary:
 		new_owner = str(result.get("attacker_owner", ""))
 		if new_owner.is_empty():
 			new_owner = str(_q("player_faction", [], "")) if is_player_attack else _city_owner(attacker_city_id)
-	var transfer_required := result_kind == RESULT_ATTACKER_WIN and not defender_city_id.is_empty() and not old_owner.is_empty() and not new_owner.is_empty() and old_owner != new_owner
+	var transfer_required := result_kind == RESULT_ATTACKER_WIN and not defender_city_id.is_empty() and not new_owner.is_empty() and old_owner != new_owner
 	var attacker_hero_outcomes := _normalize_battle_hero_outcomes(result.get("attacker_hero_outcomes", {}))
 	var defender_hero_outcomes := _normalize_battle_hero_outcomes(result.get("defender_hero_outcomes", {}))
 	var transaction_id := str(result.get("transaction_id", ""))
@@ -210,7 +210,7 @@ func _build_defender_disposition_plan(target_city_id: String, defeated_owner: St
 		"aligned_count": aligned_ids.size(), "escaped_count": escaped_ids.size(),
 		"aligned_ids": aligned_ids, "escaped_ids": escaped_ids,
 		"primary_escape_city_id": escape_city_ids[0] if not escape_city_ids.is_empty() else "",
-		"faction_defeated": remaining_city_count <= 0, "defeated_faction_id": defeated_owner,
+		"faction_defeated": remaining_city_count <= 0 and not defeated_owner.is_empty(), "defeated_faction_id": defeated_owner,
 		"defeated_owner": defeated_owner, "transaction_id": transaction_id, "result_id": result_id,
 	}
 
@@ -277,9 +277,10 @@ func _build_invasion_result_summary(result_kind: String, defender_city_id: Strin
 	var attacker_before := int(casualty_result.get("attacker_before", _city_troops(attacker_city_id)))
 	var attacker_after := _city_troops(attacker_city_id)
 	var occupied_city_troops := int(casualty_result.get("occupied_city_troops", 0))
-	var normalized_old_owner := old_owner if not old_owner.is_empty() else _city_owner(defender_city_id)
+	var from_empty_city := old_owner.is_empty() and not new_owner.is_empty() and result_kind == RESULT_ATTACKER_WIN
+	var normalized_old_owner := old_owner if not old_owner.is_empty() or from_empty_city else _city_owner(defender_city_id)
 	var normalized_new_owner := new_owner if not new_owner.is_empty() else normalized_old_owner
-	var owner_changed := not normalized_old_owner.is_empty() and not normalized_new_owner.is_empty() and normalized_old_owner != normalized_new_owner
+	var owner_changed := (from_empty_city or not normalized_old_owner.is_empty()) and not normalized_new_owner.is_empty() and normalized_old_owner != normalized_new_owner
 	var message_lines: Array[String] = []
 	for line_variant in leading_lines:
 		var line := str(line_variant)

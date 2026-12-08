@@ -175,6 +175,7 @@ static func apply_new_game(main: Node) -> bool:
 	main.set("_city_runtime_states", city_states)
 	main.set("_hero_runtime_states", hero_states)
 	main.set("_player_state", player_state)
+	WorldMapEmptyCityMilitia.seed_cities(main)   # Queue 73b: every empty city starts with its militia
 	print("[PLACEMENT_A] cities=%d factions=%d legacy_heroes=%d" % [placement.city_order.size(), placement.faction_ids.size(), hero_states.size()])
 	return true
 
@@ -194,6 +195,7 @@ static func restore_static_values(main: Node) -> void:
 		_apply_static_values(city, placement.cities[city_id])
 		city_states[city_id] = city
 	main.set("_city_runtime_states", city_states)
+	WorldMapEmptyCityMilitia.seed_cities(main)   # Queue 73b: a save from before the militia has 0 troops there
 
 
 static func is_placement_world(player_state: Dictionary) -> bool:

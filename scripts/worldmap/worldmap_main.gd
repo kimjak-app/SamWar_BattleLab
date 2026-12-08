@@ -2248,7 +2248,7 @@ func _battle_context_query(query_id: String, args: Array) -> Variant:
 		"is_city_owned_by_player": return _is_city_owned_by_player_mvp(str(args[0]))
 		"city_troops_for_enemy_invasion": return _get_city_troops_for_enemy_invasion_mvp(str(args[0]))
 		"available_player_attack_hero_ids": return _get_available_player_attack_main_hero_ids(str(args[0]))
-		"hero_entry": return _get_hero_entry(str(args[0])).duplicate(true)
+		"hero_entry": return WorldMapEmptyCityMilitia.battle_hero_entry(str(args[0]), _get_hero_entry(str(args[0]))).duplicate(true)
 		"is_hero_captured_for_battle": return _is_hero_captured_for_battle(str(args[0]))
 		"player_battle_tech_modifier": return _get_player_battle_tech_modifier_mvp(str(args[0]), str(args[1])).duplicate(true)
 		"has_domestic_battle_modifier_data": return _has_domestic_battle_modifier_data_mvp(args[0] as Dictionary)
@@ -6411,8 +6411,8 @@ func _get_player_attack_block_reason(target_city_id: String) -> String:
 		return "현재 처리 중인 침공 이벤트가 있어 공격할 수 없습니다."
 	if _enemy_turn_mvp_pending or _normalize_turn_phase(str(_player_state.get("turn_phase", TURN_PHASE_PLAYER))) != TURN_PHASE_PLAYER:
 		return "아군 턴에만 공격할 수 있습니다."
-	if not _is_city_owned_by_enemy_mvp(target_city_id):
-		return "적 도시만 공격할 수 있습니다."
+	if not _is_city_owned_by_enemy_mvp(target_city_id) and not WorldMapEmptyCityMilitia.is_militia_city(self, target_city_id):
+		return "적 도시 또는 빈 성만 공격할 수 있습니다."
 	var source_city_id := _find_player_attack_source_city(target_city_id)
 	if source_city_id.is_empty():
 		return "인접한 아군 도시가 없습니다."
@@ -11001,7 +11001,7 @@ func _get_city_troops_for_battle_context(city_id: String) -> int:
 
 func _battle_context_get_city_stationed_hero_ids(city_id: String) -> Array:
 	var hero_ids: Array = []
-	for hero_id in _get_stationed_hero_ids_for_city(_get_city_hud_entry(city_id)):
+	for hero_id in WorldMapEmptyCityMilitia.battle_roster(self, city_id, _get_stationed_hero_ids_for_city(_get_city_hud_entry(city_id))):
 		hero_ids.append(str(hero_id))
 	return hero_ids
 

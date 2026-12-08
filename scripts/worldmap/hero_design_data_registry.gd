@@ -24,6 +24,10 @@ static var _unique_skills_by_id: Dictionary = {}
 static var _unique_skill_extensions_by_id: Dictionary = {}
 static var _unit_type_rules_by_id: Dictionary = {}
 static var _battle_role_rules_by_id: Dictionary = {}
+# Queue 73b: battle-only officers that are not heroes of the world (the empty-city militia leader). They are not in the
+# generated JSON, not in get_all_hero_ids() and not counted in EXPECTED_HERO_COUNT; only the per-id getters see them.
+static var _battle_only_base_stats: Dictionary = {}
+static var _battle_only_profiles: Dictionary = {}
 
 static func ensure_loaded() -> bool:
 	if _loaded:
@@ -75,7 +79,7 @@ static func get_load_error() -> String:
 static func get_base_stats(hero_id: String) -> Dictionary:
 	if not ensure_loaded():
 		return {}
-	return _base_stats_by_hero.get(hero_id, {}).duplicate(true)
+	return _base_stats_by_hero.get(hero_id, _battle_only_base_stats.get(hero_id, {})).duplicate(true)
 
 static func get_initial_loyalty_record(hero_id: String) -> Dictionary:
 	if not ensure_loaded():
@@ -91,7 +95,7 @@ static func get_initial_loyalty(hero_id: String, fallback: int = 100) -> int:
 static func get_battle_profile(hero_id: String) -> Dictionary:
 	if not ensure_loaded():
 		return {}
-	return _battle_profiles_by_hero.get(hero_id, {}).duplicate(true)
+	return _battle_profiles_by_hero.get(hero_id, _battle_only_profiles.get(hero_id, {})).duplicate(true)
 
 static func get_unique_skill(skill_id: String) -> Dictionary:
 	if not ensure_loaded():
@@ -109,9 +113,30 @@ static func get_unique_skill(skill_id: String) -> Dictionary:
 
 ## Queue 58: true for a registered general officer (no unique skill, no battle role). False for an unknown id.
 static func is_general_officer(hero_id: String) -> bool:
-	if not ensure_loaded() or not _battle_profiles_by_hero.has(hero_id):
+	if not ensure_loaded():
+		return false
+	if _battle_only_profiles.has(hero_id):
+		return true
+	if not _battle_profiles_by_hero.has(hero_id):
 		return false
 	return String((_battle_profiles_by_hero[hero_id] as Dictionary).get("unique_skill_id", "")).is_empty()
+
+
+## Queue 73b: registers a battle-only officer (no unique skill, no battle role - read like a general officer).
+## A real hero id is refused, so world data can never be replaced through here.
+static func register_battle_only_officer(hero_id: String, display_name: String, stats: Dictionary, unit_type: String) -> bool:
+	if hero_id.is_empty() or not ensure_loaded() or _base_stats_by_hero.has(hero_id) or get_unit_type_rule(unit_type).is_empty():
+		return false
+	_battle_only_base_stats[hero_id] = {
+		"hero_id": hero_id, "display_name": display_name, "region": "",
+		"stats": stats.duplicate(true), "battle_multipliers": {"land": 1.0, "naval": 1.0},
+	}
+	_battle_only_profiles[hero_id] = {"hero_id": hero_id, "unit_type": unit_type, "primary_role": "", "secondary_role": "", "unique_skill_id": ""}
+	return true
+
+
+static func is_battle_only_officer(hero_id: String) -> bool:
+	return _battle_only_profiles.has(hero_id)
 
 
 static func get_unique_skill_for_hero(hero_id: String) -> Dictionary:
