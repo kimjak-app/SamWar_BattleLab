@@ -12,6 +12,13 @@ extends RefCounted
 ##   3. 모병: where the existing AI reinforcement raised troops this turn, that city's free officer with the highest
 ##      지휘 + 무력 leads it: the raised troops become round(raised x score / score_divisor), the player's 모병 rule.
 ##      Without a free officer the existing reinforcement stays as it was.
+##      Queue 76 (김작 12-08 11:16 "AI 모병도 플레이어와 똑같이 인구 감소"): every troop the AI raises this way, led by an
+##      officer or not, takes population_per_troop (10) people from the city, through the player's own function
+##      (WorldMapMilitaryController.conscript_by_population): only as many troops as the population allows.
+##      The AI alone has a floor: a city below ai_conscript.min_population (임시 8,000) raises no troops that turn.
+##      ai_conscript.redirect_when_blocked (임시 1): the faction then raises that turn's troops in its own city with
+##      the most people instead (at or above the floor) - a newly taken empty city has 1,000 people, and the
+##      existing reinforcement keeps choosing such a frontier city.
 ##   At most max_commands_per_turn officer commands per faction and turn, in the order above.
 ##   첩보 / 외교: the AI's existing rules are unchanged (they move no officer).
 ## The player's faction is never touched. Numbers: data/worldmap/officer_actions_tuning.json "ai" (임시).
@@ -30,6 +37,30 @@ static func rule(key: String, fallback: float) -> float:
 
 static func max_commands() -> int:
 	return maxi(0, int(rule("max_commands_per_turn", 2.0)))
+
+
+## Queue 76: an AI city below this population raises no troops (the player has no such floor).
+static func min_population() -> int:
+	return maxi(0, int(WorldMapOfficerDispatch.tuning_number("ai_conscript", "min_population", 8000.0)))
+
+
+static func redirect_when_blocked() -> bool:
+	return WorldMapOfficerDispatch.tuning_number("ai_conscript", "redirect_when_blocked", 1.0) > 0.0
+
+
+## The faction's own city with the most people at or above the floor, `except_city_id` left out ("" = none).
+static func most_populous_city(worldmap: Node, faction_id: String, except_city_id: String) -> String:
+	var best_city := ""
+	var best_population := -1
+	for city_id_variant in worldmap.call("_get_enemy_owned_city_ids_for_faction", faction_id):
+		var city_id := str(city_id_variant)
+		if city_id == except_city_id:
+			continue
+		var population := maxi(0, int((worldmap.call("_get_city_hud_entry", city_id) as Dictionary).get("population", 0)))
+		if population >= min_population() and population > best_population:
+			best_city = city_id
+			best_population = population
+	return best_city
 
 
 static func recruit_gold_needed() -> int:
@@ -120,7 +151,7 @@ static func run(worldmap: Node, turn: int, enemy_turn_result: Dictionary) -> Dic
 			reinforced[str((action as Dictionary).get("faction_id", ""))] = action
 	worldmap.call("_ensure_faction_chancellors_seeded")
 	var seeded: Variant = _state(worldmap).get("faction_chancellors", {})
-	var step := {"sent": {}, "cities_changed": false}
+	var step := {"sent": {}, "cities_changed": false, "population": []}
 	var results: Array = []
 	for faction_id_variant in worldmap.call("_get_enemy_faction_ids_for_turn_mvp"):
 		var faction_id := str(faction_id_variant)
@@ -130,15 +161,17 @@ static func run(worldmap: Node, turn: int, enemy_turn_result: Dictionary) -> Dic
 		var seat := _seat_of(worldmap, faction_id, rows, seeded if seeded is Dictionary else {})
 		var left := max_commands()
 		for command in [COMMAND_CHANCELLOR, COMMAND_RECRUIT, COMMAND_CONSCRIPT]:
-			if left <= 0:
-				break
+			# 모병 runs even with no command left: the reinforcement is then not led by an officer, but it still takes
+			# the people it raises from the population (queue 76)
+			if left <= 0 and command != COMMAND_CONSCRIPT:
+				continue
 			var row := {}
 			match command:
 				COMMAND_CHANCELLOR:
 					row = _seat_chancellor(worldmap, faction_id, rows, seat)
 					seat = str(row.get("officer_id", seat))
 				COMMAND_RECRUIT: row = _recruit(worldmap, faction_id, turn, rows, seat, step)
-				COMMAND_CONSCRIPT: row = _conscript(worldmap, faction_id, reinforced.get(faction_id, {}), rows, seat, step)
+				COMMAND_CONSCRIPT: row = _conscript(worldmap, faction_id, reinforced.get(faction_id, {}), rows, seat, step, left > 0)
 			if not row.is_empty():
 				row["faction_id"] = faction_id
 				row["turn"] = turn
@@ -152,7 +185,12 @@ static func run(worldmap: Node, turn: int, enemy_turn_result: Dictionary) -> Dic
 		counts[str(row.command)] = int(counts.get(str(row.command), 0)) + 1
 		if str(row.command) == COMMAND_RECRUIT and str(row.get("outcome", "")) == "joined":
 			counts["recruit_joined"] = int(counts["recruit_joined"]) + 1
-	var result := {"turn": turn, "results": results, "counts": counts, "summary": summary_text(counts)}
+	var blocked := 0
+	for row in step.population:
+		if bool(row.get("blocked", false)):
+			blocked += 1
+	counts["conscript_blocked"] = blocked   # cities below the AI's population floor this turn (queue 76)
+	var result := {"turn": turn, "results": results, "counts": counts, "summary": summary_text(counts), "population": step.population}
 	_state(worldmap)[STATE_KEY] = result
 	print("[AI_OFFICERS_74] turn=%d commands=%d %s" % [turn, results.size(), str(result.summary)])
 	return result
@@ -250,24 +288,42 @@ static func _recruit(worldmap: Node, faction_id: String, turn: int, rows: Array[
 	return {}
 
 
-static func _conscript(worldmap: Node, _faction_id: String, action: Dictionary, rows: Array[Dictionary], seat: String, step: Dictionary) -> Dictionary:
+## The troops the existing AI reinforcement raised in `action.city_id` this turn, settled the player's way:
+## an officer (when one is free and the faction has a command left) scales them, the population pays for them.
+## Returns the officer command row, {} when no officer led it. Every settled city adds a row to step.population:
+## {faction_id, city_id, blocked, amount, population_before, population_after}.
+static func _conscript(worldmap: Node, faction_id: String, action: Dictionary, rows: Array[Dictionary], seat: String, step: Dictionary, may_send_officer: bool = true) -> Dictionary:
 	var city_id := str(action.get("city_id", ""))
 	var base := int(action.get("delta", 0))
 	if city_id.is_empty() or base <= 0:
 		return {}
-	var officer := best(_free_in_step(worldmap, rows, city_id, seat, step), ["leadership", "martial"])
-	if officer.is_empty():
-		return {}
-	var raised := WorldMapMilitaryController.get_recruit_amount_for_score(base, int(officer.score))
 	var before := int(action.get("before_troops", 0))
 	var city: Dictionary = worldmap.call("_get_mutable_city_runtime_state", city_id)
 	if city.is_empty():
 		return {}
-	city["troops"] = maxi(0, int(worldmap.call("_clamp_invasion_troops", before + raised)))
-	step.sent[str(officer.hero_id)] = COMMAND_CONSCRIPT
-	step.cities_changed = true
+	var population := maxi(0, int(city.get("population", 0)))
+	if population < min_population():
+		city["troops"] = before   # below the AI's floor: no troops are raised here this turn
+		step.cities_changed = true
+		var other := most_populous_city(worldmap, faction_id, city_id) if redirect_when_blocked() and not bool(action.get("redirected", false)) else ""
+		(step.population as Array).append({"faction_id": faction_id, "city_id": city_id, "blocked": true, "redirected_to": other, "amount": 0, "population_before": population, "population_after": population})
+		if other.is_empty():
+			return {}
+		return _conscript(worldmap, faction_id, {"city_id": other, "delta": base, "before_troops": int(worldmap.call("_get_city_troops_for_battle_context", other)), "redirected": true}, rows, seat, step, may_send_officer)
+	var officer := best(_free_in_step(worldmap, rows, city_id, seat, step), ["leadership", "martial"]) if may_send_officer else {}
+	var wanted := WorldMapMilitaryController.get_recruit_amount_for_score(base, int(officer.score)) if not officer.is_empty() else base
+	var people := WorldMapMilitaryController.conscript_by_population(wanted, population)
+	city["troops"] = maxi(0, int(worldmap.call("_clamp_invasion_troops", before + int(people.amount))))
 	var after := int(city["troops"])
-	return {"command": COMMAND_CONSCRIPT, "officer_id": str(officer.hero_id), "city_id": city_id, "score": int(officer.score), "base_amount": base, "amount": after - before, "before_troops": before, "after_troops": after}
+	var raised := maxi(0, after - before)
+	city["population"] = maxi(0, population - raised * WorldMapMilitaryController.get_population_per_troop())
+	step.cities_changed = true
+	(step.population as Array).append({"faction_id": faction_id, "city_id": city_id, "blocked": false, "amount": raised, "population_before": population, "population_after": int(city["population"])})
+	if officer.is_empty():
+		return {}
+	step.sent[str(officer.hero_id)] = COMMAND_CONSCRIPT
+	return {"command": COMMAND_CONSCRIPT, "officer_id": str(officer.hero_id), "city_id": city_id, "score": int(officer.score), "base_amount": base, "amount": raised, "before_troops": before, "after_troops": after,
+		"population_before": population, "population_after": int(city["population"])}
 
 
 static func _pay_city_gold(worldmap: Node, city_id: String, amount: int) -> bool:

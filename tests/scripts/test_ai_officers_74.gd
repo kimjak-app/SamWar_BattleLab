@@ -201,11 +201,14 @@ func _check_limit() -> void:
 	var block: Dictionary = WorldMapOfficerDispatch.tuning().get("ai", {})
 	block["max_commands_per_turn"] = 1
 	var troops := int(_main.call("_get_city_troops_for_battle_context", "hiroshima"))
+	var people := int((_main.call("_get_city_hud_entry", "hiroshima") as Dictionary).get("population", 0))
 	var result := WorldMapAiOfficerTurn.run(_main, _turn(), {"actions": [{"action_id": "reinforce_city", "faction_id": "mori", "city_id": "hiroshima", "delta": 80, "before_troops": troops}]})
 	block["max_commands_per_turn"] = 2
 	var mori := _rows_of(result.get("results", []), "mori")
-	_expect(WorldMapAiOfficerTurn.max_commands() == 2 and mori.size() == 1 and str((mori[0] as Dictionary).get("command", "")) == "recruit" and int(_main.call("_get_city_troops_for_battle_context", "hiroshima")) == troops,
-		"7. with the limit at 1, 모리 does only the first command (등용); the reinforcement is not led %s" % str(mori))
+	_expect(WorldMapAiOfficerTurn.max_commands() == 2 and mori.size() == 1 and str((mori[0] as Dictionary).get("command", "")) == "recruit" and int(_main.call("_get_city_troops_for_battle_context", "hiroshima")) == troops + 80
+		and int((_main.call("_get_city_hud_entry", "hiroshima") as Dictionary).get("population", 0)) == people - 800,
+		# queue 76: the reinforcement nobody led stays what the existing AI step raised (80) and costs 10 people a troop
+		"7. with the limit at 1, 모리 does only the first command (등용); the reinforcement is not led (80 troops, 800 people) %s" % str(mori))
 	var over: Array = []
 	for row in result.get("results", []):
 		if _rows_of(result.get("results", []), str(row.faction_id)).size() > 1:

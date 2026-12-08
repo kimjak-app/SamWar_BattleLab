@@ -466,6 +466,7 @@ jobs:
             tests/scripts/test_empty_city_73.gd
             tests/scripts/test_empty_city_73b.gd
             tests/scripts/test_ai_invasion_75.gd
+            tests/scripts/test_ai_conscript_pop_76.gd
           )
           index=$(cat "$RUNNER_TEMP/ci_test_index" 2>/dev/null || echo 0)
           for test_script in "${tests[@]}"; do

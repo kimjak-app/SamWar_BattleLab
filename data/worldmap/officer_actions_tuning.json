@@ -91,6 +91,11 @@
 		"max_commands_per_turn": 2,
 		"recruit_gold_factor": 3
 	},
+	"ai_conscript": {
+		"_rule": "임시값(큐 76, 김작 12-08 11:16). AI 세력이 증원·모병으로 늘린 병력도 플레이어 모병과 같은 함수로 인구를 줄인다(병력 1명당 conscript.population_per_troop명, 인구가 모자라면 가능한 만큼만). AI 쪽 조절: 성 인구가 min_population 아래면 그 턴 그 성은 병력을 늘리지 않는다(플레이어에게는 없는 하한). redirect_when_blocked 1 = 그럴 때 그 세력은 인구가 가장 많은 자기 성(하한 이상)에서 대신 그 턴 병력을 늘린다(클코드가 넣은 값; 0이면 주문서 글자 그대로 그 턴은 건너뜀).",
+		"min_population": 8000,
+		"redirect_when_blocked": 1
+	},
 	"ai_invasion": {
 		"_rule": "임시값(큐 75, 클코치 초안 · 김작 12-08 11:16). AI 세력은 기본 전력을 갖추면 이웃 성(빈 성 포함)으로 침공한다. 출발 성 병력 ≥ min_source_troops 그리고 ≥ 대상 수비 × strength_ratio(빈 성은 의병 정원 기준), 출정 병력 = 군량이 감당하는 만큼(군량 ÷ food_per_troop, 성 병력 − 1, 장수 통솔 한도 중 작은 값)이고 그 출정 병력만으로 대상 수비 × strength_ratio 이상이어야 한다(남은 병력은 성에 남음), 금 ≥ min_gold, 출정 가능한 장수(파견 중·재상 제외) ≥ min_officers, 그중 leave_officers명은 성에 남는다. 첫 peace_turns턴은 침공 없음, 세력당 한 턴 per_faction_per_turn회. 대상은 (수비 ÷ 내 병력)이 가장 낮은 이웃, 같으면 빈 성 먼저. turn_chance는 그 턴에 침공이 일어날 확률(1 = 항상; 클코드가 넣은 값), max_reports_per_turn은 한 턴에 영상으로 보여 주는 AI 전투 보고 수(나머지는 턴 문장에 건수만; 클코드가 넣은 값).",
 		"min_source_troops": 200,

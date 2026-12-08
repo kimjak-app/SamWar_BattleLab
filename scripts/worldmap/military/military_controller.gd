@@ -240,6 +240,13 @@ static func get_population_per_troop() -> int:
 	return maxi(1, int(WorldMapOfficerDispatch.tuning_number("conscript", "population_per_troop", 10.0)))
 
 
+## The people a 모병 takes: of `wanted` troops only as many as the population allows (population / population_per_troop),
+## and each of them leaves the population by population_per_troop. The player's 모병 and the AI's (queue 76) both use it.
+static func conscript_by_population(wanted: int, population: int) -> Dictionary:
+	var raised := mini(maxi(0, wanted), int(floor(float(maxi(0, population)) / float(get_population_per_troop()))))
+	return {"amount": raised, "population_cost": raised * get_population_per_troop()}
+
+
 ## What a 모병 of `amount` would do now: {ok, reason, officer_id, score, base_amount, amount, population, population_cost}.
 func get_recruit_plan(city_id: String, amount: int) -> Dictionary:
 	var officer_id := get_recruit_officer_id(city_id)
@@ -249,9 +256,10 @@ func get_recruit_plan(city_id: String, amount: int) -> Dictionary:
 	var score := WorldMapOfficerDispatch.stat(hero, "leadership") + WorldMapOfficerDispatch.stat(hero, "martial")
 	var population := maxi(0, int(_get_city(city_id).get("population", 0)))
 	var wanted := get_recruit_amount_for_score(amount, score)
-	var raised := mini(wanted, int(floor(float(population) / float(get_population_per_troop()))))
+	var people := conscript_by_population(wanted, population)
+	var raised := int(people.amount)
 	return {"ok": raised > 0, "reason": "" if raised > 0 else "population", "officer_id": officer_id, "score": score, "base_amount": amount,
-		"wanted": wanted, "amount": raised, "population": population, "population_cost": raised * get_population_per_troop()}
+		"wanted": wanted, "amount": raised, "population": population, "population_cost": int(people.population_cost)}
 
 
 func can_recruit_troops(city_id: String, amount: int) -> Dictionary:
