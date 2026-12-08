@@ -1011,6 +1011,116 @@ EXPECTED_FACTION_NAMES56_MAIN_DELTA: list[str] = ['-	return UIFormatterHelpers.f
  'the id.']
 
 
+# Queue 65b (MAIN_PENDING; Kim approved 12-08 11:22 and 11:52 - "65b는 지금 바로", worldmap_main.gd edits allowed, each one
+# confirmed by Kim in the permission window): the lines that waited for worldmap_main.gd since queues 65-72 (APPROVALS
+# 295, the queue 70 follow-up, the main lists of the reports 69-72). The code commit is pinned here with its exact delta.
+# Two of the changed functions are also frozen function by function by the M-7 / M-8 / M-9 guards
+# (_is_hero_captured_for_battle, _get_hero_battle_exclusion_reason: a dispatched officer fights no battle); those
+# guards accept the body of this commit only when it differs from their baseline by exactly the delta below.
+MAIN_PENDING_65B_CHECKPOINT = "1c2309c3578ba830532a7c8de3b4c202f0d58eec"
+EXPECTED_MAIN_PENDING_65B_MAIN_DELTA: list[str] = ['-\tvar message := "%s 모병 +%d · 병력 %d → %d" % [city_name, amount, before_troops, after_troops]',
+ '+\tvar message := "%s 모병 +%d · 병력 %d → %d" % [city_name, after_troops - before_troops, before_troops, after_troops]  '
+ '# Queue 65b: the real gain.',
+ '-\t_diplomacy_action_status_label.text = str(model["status"])',
+ '+\t_diplomacy_action_status_label.text = "%s / %s" % [str(model["status"]), '
+ 'WorldMapEnvoyMission.officer_status_text(self)]  # Queue 65b: the envoy.',
+ '-\tvar intel_entry := _get_city_intel_entry_for_ui(city_id)',
+ '+\tvar intel_entry := _ensure_spy_presenter().get_saved_city_intel_entry(city_id)  # Queue 65b: saved intel only, '
+ 'never the debug reveal.',
+ '+\t\tWorldMapSpyMission.officer_status_text(self),  # Queue 65b: who goes on 정탐.',
+ '-\treturn ""',
+ '+\treturn WorldMapOfficerDispatch.badge_text(self, hero_id)  # Queue 65b: " [파견 N턴]" / " [재상]", "" otherwise.',
+ '-\treturn false',
+ '+\treturn WorldMapOfficerDispatch.is_busy(self, hero_id)  # Queue 65b: a dispatched officer fights no battle.',
+ '-\treturn ""',
+ '+\treturn WorldMapOfficerDispatch.EXCLUSION_REASON if WorldMapOfficerDispatch.is_busy(self, hero_id) else ""  # '
+ 'Queue 65b',
+ '-\treturn "%s (남은 %d턴)" % [',
+ '+\treturn "%s (남은 %d턴%s)" % [',
+ '+\t\tWorldMapChancellor.research_estimate_suffix(self, active_research),  # Queue 65b: " → 재상 속도로 N턴".',
+ '-\tvar primary_aptitude := int(hero_data.get("chancellor_primary_aptitude", 0))',
+ '-\tvar secondary_aptitude := int(hero_data.get("chancellor_secondary_aptitude", 0))',
+ '-\treturn primary_aptitude > 0 or secondary_aptitude > 0',
+ '+\treturn true  # Queue 65b: any officer may sit (지력 decides); a chancellor aptitude is no longer required.',
+ '-\t\tif not _is_valid_player_chancellor_candidate(hero_id, hero_data):',
+ '+\t\tif not _is_valid_player_chancellor_candidate(hero_id, hero_data) or WorldMapOfficerDispatch.is_busy(self, '
+ 'hero_id):  # Queue 65b: nobody who is away.',
+ '-\treturn result',
+ '+\treturn WorldMapOfficerDispatch.sort_hero_ids(self, result, "chancellor")  # Queue 65b: 지력 high first.',
+ '-\t\tchancellor_assignment_option.add_item(hero_name)',
+ '+\t\tchancellor_assignment_option.add_item("%s · %s" % [hero_name, '
+ 'WorldMapOfficerDispatch.score_text(_get_hero_entry(str(hero_id)), "chancellor")])  # Queue 65b: the score.']
+EXPECTED_MAIN_PENDING_65B_MAIN_FUNCTION_DELTAS: dict[str, list[str]] = {'_get_hero_battle_exclusion_reason': ['-\treturn ""',
+                                       '+\treturn WorldMapOfficerDispatch.EXCLUSION_REASON if '
+                                       'WorldMapOfficerDispatch.is_busy(self, hero_id) else ""  # Queue 65b'],
+ '_is_hero_captured_for_battle': ['-\treturn false',
+                                  '+\treturn WorldMapOfficerDispatch.is_busy(self, hero_id)  # Queue 65b: a dispatched '
+                                  'officer fights no battle.']}
+
+
+# Queue 71 full (QUEUE_71_ALLIANCE; APPROVALS 306, Kim approved 12-08 11:52 - "고정 파일 4개 + 검증기 3개 재고정 허락",
+# the diplomacy_action_service / diplomacy_controller part): the envoy's 정치 moves the 동맹 acceptance rate
+# (commit 5b2eaee, brought into the queue 65b code commit). Frozen files: path -> exact delta from the P1-strategy
+# text (or the guard's text). Controller functions frozen function by function: path -> {name -> exact delta}.
+QUEUE_71_ALLIANCE_CHECKPOINT = "1c2309c3578ba830532a7c8de3b4c202f0d58eec"
+EXPECTED_QUEUE_71_ALLIANCE_FROZEN_DELTAS: dict[str, list[str]] = {'scripts/worldmap/actions/diplomacy_action_service.gd': ['+\t# Queue 71: the immediate path sends the envoy here; a '
+                                                          'request sent it when it was submitted.',
+                                                          '+\tvar envoy := {"envoy_id": '
+                                                          'str(prepaid_payment.get("envoy_id", "")), "envoy_name": '
+                                                          'str(prepaid_payment.get("envoy_name", ""))}',
+                                                          '+\tif prepaid_payment.is_empty():',
+                                                          '+\t\tenvoy = WorldMapEnvoyMission.send(host.get("_host") as '
+                                                          'Node, str(validation.get("envoy_id", "")))',
+                                                          '+\t\talliance_result.merge(envoy)   # the stored last '
+                                                          'result is this same dictionary',
+                                                          '+\tresult.merge(envoy)',
+                                                          '+\tif bool(context.get("envoy_required", false)) and '
+                                                          'str(context.get("envoy_id", "")).is_empty():   # Queue 71',
+                                                          '+\t\treturn {"ok": false, "reason": "no_envoy", "message": '
+                                                          '"보낼 장수가 없습니다.", "cost": cost, "action_id": action_id, '
+                                                          '"target_city_id": resolved_city_id, "target_faction_id": '
+                                                          'target_faction_id}',
+                                                          '+\t\t"envoy_id": str(context.get("envoy_id", "")),',
+                                                          '-\treturn '
+                                                          'int(host.call("_get_modified_diplomacy_success_chance_mvp", '
+                                                          'base_chance, ACTION_ALLIANCE_PROPOSAL, target_faction_id))',
+                                                          '+\tvar chance := '
+                                                          'int(host.call("_get_modified_diplomacy_success_chance_mvp", '
+                                                          'base_chance, ACTION_ALLIANCE_PROPOSAL, target_faction_id))',
+                                                          "+\t# Queue 71: the envoy's 정치 moves the rate: clamp(p + (정치 "
+                                                          '- 60) / 100 x 0.30, 0.05, 0.95).',
+                                                          '+\treturn '
+                                                          'WorldMapEnvoyMission.adjusted_percent(host.get("_host") as '
+                                                          'Node, chance)'],
+ 'tests/scripts/test_worldmap_diplomacy_alliance_extraction.gd': ["+\t# Queue 71: the envoy's 정치 moves the rate: "
+                                                                  'clamp(p + (정치 - 60) / 100 x 0.30, 0.05, 0.95).',
+                                                                  '+\texpected = '
+                                                                  'WorldMapEnvoyMission.adjusted_percent(_worldmap, '
+                                                                  'expected)']}
+EXPECTED_QUEUE_71_ALLIANCE_FUNCTION_DELTAS: dict[str, dict[str, list[str]]] = {'scripts/worldmap/actions/diplomacy_controller.gd': {'_build_diplomacy_action_validation_context': ['+\t'
+                                                                                                     'context["envoy_required"] '
+                                                                                                     '= '
+                                                                                                     'WorldMapEnvoyMission.is_required(_host)',
+                                                                                                     '+\t'
+                                                                                                     'context["envoy_id"] '
+                                                                                                     '= '
+                                                                                                     'WorldMapEnvoyMission.officer_id(_host) '
+                                                                                                     'if _host != null '
+                                                                                                     'else ""']}}
+
+
+def approved_main_function_body(root, main_path: str, name: str, baseline_body: str, functions_of):
+    """The body a guard must see for a frozen worldmap_main.gd function: its baseline, or (queue 65b) the body of the
+    MAIN_PENDING_65B commit when that commit changed it by exactly the approved delta. None = the delta drifted."""
+    changed = EXPECTED_MAIN_PENDING_65B_MAIN_FUNCTION_DELTAS
+    if not MAIN_PENDING_65B_CHECKPOINT or name not in changed:
+        return baseline_body
+    stage_body = functions_of(git_show_text(root, MAIN_PENDING_65B_CHECKPOINT, main_path)).get(name)
+    if stage_body is None or line_delta(baseline_body, stage_body) != changed[name]:
+        return None
+    return stage_body
+
+
 def assert_main_is_approved_p1_state(root, current_main: str, warning_cleanup_main: str, main_path: str) -> None:
     p1_main = git_show_text(root, P1_MAIN_CHECKPOINT, main_path)
     assert line_delta(warning_cleanup_main, p1_main) == EXPECTED_P1_MAIN_DELTA, (
@@ -1051,8 +1161,14 @@ def assert_main_is_approved_p1_state(root, current_main: str, warning_cleanup_ma
             "FACTION-NAMES-56 worldmap_main.gd delta no longer matches the approved exact delta"
         )
         approved_main = faction_names56_main
+    if MAIN_PENDING_65B_CHECKPOINT:
+        main_pending_65b_main = git_show_text(root, MAIN_PENDING_65B_CHECKPOINT, main_path)
+        assert line_delta(approved_main, main_pending_65b_main) == EXPECTED_MAIN_PENDING_65B_MAIN_DELTA, (
+            "MAIN-PENDING-65B worldmap_main.gd delta no longer matches the approved exact delta"
+        )
+        approved_main = main_pending_65b_main
     assert current_main == approved_main, (
-        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56 checkpoint; review a new exact delta "
+        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B checkpoint; review a new exact delta "
         "instead of relaxing the guard"
     )
 
@@ -1143,19 +1259,27 @@ def _approved_frozen_stages():
     return [
         (P0_STOCK_CHECKPOINT, EXPECTED_P0_STOCK_FROZEN_DELTAS),
         (P1_STRATEGY_CHECKPOINT, EXPECTED_P1_STRATEGY_FROZEN_DELTAS),
+        (QUEUE_71_ALLIANCE_CHECKPOINT, EXPECTED_QUEUE_71_ALLIANCE_FROZEN_DELTAS),
     ]
 
 
 def approved_function_body(root, path: str, name: str, baseline_body: str, functions_of):
-    """The body a guard must see for a frozen function: the baseline, or (queue 38) the P1-strategy commit's body when
-    that commit changed it by exactly the approved delta. Returns None when the approved delta no longer matches."""
-    changed = EXPECTED_P1_STRATEGY_FUNCTION_DELTAS.get(path, {})
-    if not P1_STRATEGY_CHECKPOINT or name not in changed:
-        return baseline_body
-    stage_body = functions_of(git_show_text(root, P1_STRATEGY_CHECKPOINT, path)).get(name)
-    if stage_body is None or line_delta(baseline_body, stage_body) != changed[name]:
-        return None
-    return stage_body
+    """The body a guard must see for a frozen function: the baseline, then each approved stage in order (queue 38
+    P1-strategy, queue 71 alliance) that changed it by exactly its approved delta. Returns None when an approved
+    delta no longer matches."""
+    body = baseline_body
+    for checkpoint, deltas in (
+        (P1_STRATEGY_CHECKPOINT, EXPECTED_P1_STRATEGY_FUNCTION_DELTAS),
+        (QUEUE_71_ALLIANCE_CHECKPOINT, EXPECTED_QUEUE_71_ALLIANCE_FUNCTION_DELTAS),
+    ):
+        changed = deltas.get(path, {})
+        if not checkpoint or name not in changed:
+            continue
+        stage_body = functions_of(git_show_text(root, checkpoint, path)).get(name)
+        if stage_body is None or line_delta(body, stage_body) != changed[name]:
+            return None
+        body = stage_body
+    return body
 
 
 def assert_settlement_is_approved_p1d_state(root, current_bytes: bytes, af1_expected_bytes: bytes, path: str) -> None:

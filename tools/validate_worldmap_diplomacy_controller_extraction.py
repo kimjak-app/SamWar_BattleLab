@@ -115,7 +115,8 @@ def check_controller_moves():
     controller = functions(current(CONTROLLER))
     for name in CONTROLLER_FUNCTIONS:
         expected = old[name].replace("DiplomacyActionServiceScript.new()", "_service").replace("var payment_check := _can_pay_generic_resource_cost(cost)", "var payment_check := _service.can_pay_diplomacy_resource_cost(self, cost)")
-        assert controller[name] == expected, f"Moved controller implementation changed: {name}"
+        # Queue 71 (Kim approved 12-08 11:52): a moved body may differ only by its approved exact delta.
+        assert controller[name] == approved_function_body(ROOT, CONTROLLER, name, expected, functions), f"Moved controller implementation changed: {name}"
         if name in MAIN_REMOVED:
             assert name not in host, f"Unnecessary main wrapper retained: {name}"
             continue

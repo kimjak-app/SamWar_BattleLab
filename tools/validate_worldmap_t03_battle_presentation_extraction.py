@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 import subprocess
-from p1_exact_delta import assert_settlement_is_approved_p1d_state
+from p1_exact_delta import approved_main_function_body, assert_settlement_is_approved_p1d_state
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN_PATH = "scripts/worldmap/worldmap_main.gd"
@@ -97,7 +97,8 @@ for protected in [
     "_is_hero_captured_for_battle", "_get_hero_battle_exclusion_reason",
     "_sync_worldmap_hero_locations_from_city_runtime_states", "_rebuild_occupation_runtime_indexes_mvp",
 ]:
-    assert current[protected] == baseline[protected], f"M-8 changed protected coordinator/domain function: {protected}"
+    # Queue 65b (Kim approved 12-08 11:22 / 11:52): a protected function may differ only by its approved exact delta.
+    assert current[protected] == approved_main_function_body(ROOT, MAIN_PATH, protected, baseline[protected], functions), f"M-8 changed protected coordinator/domain function: {protected}"
 
 assert "_ensure_turn_controller().advance_world_turn()" in current["_advance_world_turn_mvp"], (
     "post-M-5 turn advancement wrapper must remain a thin controller delegation"
