@@ -14,7 +14,7 @@ extends SceneTree
 #  5. a won attack: the city is 조선's, the garrison is the surviving attackers, the attacking hero stands in it, the
 #     leader is nowhere (no runtime state, no captive, no ronin, not in the city roster), the city has no militia
 #     any more and the turn end does not add troops to it
-# The AI side of the empty cities is queue 75.
+# The AI side of the empty cities is queue 75 (test_ai_invasion_75.gd); here the AI's invasion step is switched off.
 
 const WORLDMAP_SCENE_PATH := "res://WorldMap.tscn"
 const BATTLE_SCENE_PATH := "res://scenes/battle/Battle_Main.tscn"
@@ -294,6 +294,9 @@ func _end_turn() -> void:
 	var state: Dictionary = _main.get("_player_state")
 	var turn_controller = _main.call("_ensure_turn_controller")
 	state["pending_invasion_event"] = {}
+	# Queue 75: the AI invades empty cities from turn 6. This test is about the militia alone, so the turn's invasion
+	# step is marked as already done (the game's own "one roll a turn" gate).
+	state["enemy_invasion_roll_turn"] = maxi(1, int(state.get("turn_number", 1)))
 	turn_controller.call("request_end_turn")
 	turn_controller.call("finish_enemy_turn")
 	state["pending_invasion_event"] = {}

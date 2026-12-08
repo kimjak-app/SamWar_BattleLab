@@ -157,6 +157,19 @@ func _foreign_targets(faction_id: String) -> Array:
 	return targets
 
 
+## Directions of a faction into an empty city (its militia defends it; queues 73b / 75).
+func _empty_targets(faction_id: String) -> Array:
+	var targets: Array = []
+	var cities: Dictionary = _main.get("CITY_HUD_DATA")
+	for city_id in cities.keys():
+		if str(_main.call("_get_city_owner_id_for_battle_context", city_id)) != faction_id:
+			continue
+		for neighbor_id in _main.call("_get_city_neighbors_mvp", city_id):
+			if WorldMapEmptyCityMilitia.is_militia_city(_main, str(neighbor_id)):
+				targets.append("%s->%s" % [city_id, neighbor_id])
+	return targets
+
+
 func _check_sortie() -> void:
 	var date_targets := _foreign_targets("date")
 	var uesugi_targets := _foreign_targets("uesugi")
@@ -166,11 +179,12 @@ func _check_sortie() -> void:
 	var none: Array = []
 	var placement := Placement.load_placement(HeroDefinitionRegistry.HERO_DATA, _main.get("CITY_HUD_DATA"))
 	for faction_id in placement.faction_ids:
-		if _foreign_targets(faction_id).is_empty():
+		if _foreign_targets(faction_id).is_empty() and _empty_targets(faction_id).is_empty():
 			none.append(faction_id)
-	# queue 58 (order 58 section 2): 남한's only road, 영남 광주 - 장사, ends in a city the order keeps unclaimed, so 남한 is
-	# the one faction without a direction (reported to 클코치, Drive 273); every other faction, 다테 included, has one
-	_expect(none == ["southern_han"], "5. no faction is left without a direction to a foreign city except 남한 behind the unclaimed 장사 (queue 58) %s" % str(none))
+	# queue 58 left 남한 (영남 광주, one road, to the unclaimed 장사) as the one faction without a direction; since queues
+	# 73b / 75 an empty city can be attacked, so 남한 has 장사 and no faction is left without a direction
+	_expect(none.is_empty(), "5. no faction is left without a direction (empty cities count, queue 75) %s" % str(none))
+	_expect(_empty_targets("southern_han").any(func(t): return str(t).ends_with("->changsha")), "5. 남한's direction is the empty 장사 %s" % str(_empty_targets("southern_han")))
 	# recorded, not asserted: what the attack window says for the two directions (research rules are unchanged)
 	var lines: Array[String] = ["[AIZU_57B] attack window (direction | block reason, empty = open):"]
 	for dir in [["date", "aizu", "echigo"], ["uesugi", "echigo", "aizu"]]:

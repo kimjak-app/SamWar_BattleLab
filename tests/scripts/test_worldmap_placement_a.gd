@@ -386,6 +386,7 @@ func _check_first_sortie() -> void:
 	var no_window: Array[String] = []
 	var no_supply: Array[String] = []
 	var siege_blocked: Array[String] = []
+	var empty_directions := {}
 	for faction_id in _placement.faction_ids:
 		var cities: Array = _placement.city_order.filter(func(c): return str(_placement.cities[c].faction_id) == faction_id)
 		var directions := 0
@@ -394,6 +395,8 @@ func _check_first_sortie() -> void:
 		for city_id in cities:
 			for neighbor_id in _main.call("_get_city_neighbors_mvp", city_id):
 				var owner := str(_main.call("_get_city_owner_id_for_battle_context", neighbor_id))
+				if owner.is_empty() and WorldMapEmptyCityMilitia.is_militia_city(_main, str(neighbor_id)):
+					empty_directions[faction_id] = int(empty_directions.get(faction_id, 0)) + 1
 				if owner.is_empty() or owner == faction_id:
 					continue
 				directions += 1
@@ -410,7 +413,7 @@ func _check_first_sortie() -> void:
 				if str(row.block).contains("공성"):
 					siege_blocked.append("%s %s->%s" % [faction_id, city_id, neighbor_id])
 		real_count[faction_id] = real_ok
-		if directions == 0:
+		if directions == 0 and int(empty_directions.get(faction_id, 0)) == 0:
 			no_window.append(faction_id)
 		if real_ok == 0:
 			no_real.append("%s (%s)" % [faction_id, " / ".join(reasons)])
@@ -441,9 +444,10 @@ func _check_first_sortie() -> void:
 	print("\n".join(stock_lines))
 	# Queue 57 left 다테 with no direction (센다이's only road goes to 아이즈, then unclaimed); queue 57b (Drive 242) made 아이즈
 	# 다테's second city again, so every faction has a direction as before queue 57.
-	# Queue 58: 남한 (영남 광주) has one road, to 장사, which order 58 keeps unclaimed - the one faction without a direction
-	# (reported to 클코치, Drive 273).
-	_expect(no_window == ["southern_han"], "4. every faction has at least one direction to a foreign city except 남한 behind the unclaimed 장사 (attack window table) %s" % str(no_window))
+	# Queue 58 left 남한 (영남 광주, one road, to the unclaimed 장사) without a direction; since queues 73b / 75 an empty
+	# city can be attacked, so its road to 장사 counts and every faction has a direction again.
+	_expect(no_window.is_empty(), "4. every faction has at least one direction, empty cities included (queue 75) %s" % str(no_window))
+	_expect(int(empty_directions.get("southern_han", 0)) >= 1, "4. 남한's direction is the empty 장사 (%d)" % int(empty_directions.get("southern_han", 0)))
 	print("[PLACEMENT_A] 47-3 siege-research blocked directions (rule unchanged, %d): %s" % [siege_blocked.size(), "; ".join(siege_blocked)])
 	_expect(no_supply.is_empty(), "47-3. no first-turn direction fails because gold / food fields 0 troops %s" % str(no_supply))
 	_expect(_snapshot() == before, "4. the tables change nothing in the world (no departure, no payment)")

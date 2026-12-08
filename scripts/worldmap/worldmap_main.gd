@@ -1947,7 +1947,7 @@ func _t03_transaction_query(query_id: String, args: Array) -> Variant:
 		"city_owner": return _get_city_owner_id_for_battle_context(str(args[0]))
 		"player_faction": return _get_current_player_faction_id()
 		"city_owned_by_player": return _is_city_owned_by_player_mvp(str(args[0]))
-		"build_troop_allocation": return _build_command_limit_troop_allocation_for_heroes(_normalize_hero_id_array(args[0]), maxi(0, int(args[1])), str(args[2]))
+		"build_troop_allocation": return _build_command_limit_troop_allocation_for_heroes(args[0] as Array, maxi(0, int(args[1])), str(args[2]))
 		"city_resource_amount": return _get_city_supply_resource_amount(str(args[0]), str(args[1]))
 		"city_resource_stock":
 			_ensure_city_supply_resource_defaults(str(args[0]))
@@ -5449,42 +5449,13 @@ func _roll_enemy_invasion_event_mvp(roll_value: float = -1.0, candidate_index: i
 	if _has_pending_invasion_event_mvp() or not _get_pending_battle_context_mvp().is_empty():
 		return {}
 	var turn_number := maxi(1, int(_player_state.get("turn_number", 1)))
-	if turn_number <= T03_PEACE_GRACE_TURNS:
-		_player_state["enemy_invasion_roll_turn"] = turn_number
-		return {}
-	if turn_number <= int(_player_state.get("t03_global_war_cooldown_until_turn", 0)):
-		_player_state["enemy_invasion_roll_turn"] = turn_number
-		return {}
 	if _is_manual_qa_invasion_grace_turn_active_mvp():
 		_player_state["enemy_invasion_roll_turn"] = turn_number
 		return {}
 	if int(_player_state.get("enemy_invasion_roll_turn", 0)) == turn_number:
 		return {}
 	_player_state["enemy_invasion_roll_turn"] = turn_number
-	var candidate_pairs := _get_enemy_invasion_pairs_mvp()
-	if candidate_pairs.is_empty():
-		print("[WorldMap] T03: no eligible Korea invasion pairs.")
-		return {}
-	var roll := roll_value if roll_value >= 0.0 else randf()
-	if roll >= ENEMY_INVASION_CHANCE:
-		print("[WorldMap] Enemy invasion MVP: no invasion this turn. roll=%.3f" % roll)
-		return {}
-	var pair_index := candidate_index if candidate_index >= 0 else randi() % candidate_pairs.size()
-	pair_index = clampi(pair_index, 0, candidate_pairs.size() - 1)
-	var selected_pair := candidate_pairs[pair_index] as Dictionary
-	var event := _create_pending_invasion_event_mvp(
-		str(selected_pair.get("attacker_city_id", "")),
-		str(selected_pair.get("defender_city_id", ""))
-	)
-	if event.is_empty():
-		return {}
-	_player_state["t03_global_war_cooldown_until_turn"] = turn_number + T03_GLOBAL_WAR_COOLDOWN_TURNS
-	if str(event.get("defender_owner", "")) != _get_current_player_faction_id():
-		var result := _resolve_t03_automatic_invasion(event)
-		if not result.is_empty():
-			event["resolved_automatically"] = true
-			event["result_id"] = str(result.get("result_id", ""))
-	return event
+	return WorldMapAiInvasionPolicy.run_turn(self, roll_value, candidate_index)
 
 
 func _process_enemy_faction_turn_mvp() -> Dictionary:
@@ -6305,7 +6276,7 @@ func _format_enemy_faction_turn_result_hint(raw_result: Variant) -> String:
 
 
 func _get_enemy_invasion_pairs_mvp() -> Array[Dictionary]:
-	return _ensure_enemy_warfare_service().get_invasion_pairs()
+	return WorldMapAiInvasionPolicy.invasion_pairs(self)
 
 
 func _is_city_owned_by_player_mvp(city_id: String) -> bool:
@@ -6330,7 +6301,7 @@ func _is_city_owner_consistent_for_enemy_invasion_mvp(city_id: String) -> bool:
 
 
 func _is_enemy_invasion_pair_eligible_mvp(attacker_city_id: String, defender_city_id: String) -> bool:
-	return _ensure_enemy_warfare_service().is_invasion_pair_eligible(attacker_city_id, defender_city_id)
+	return WorldMapAiInvasionPolicy.is_pair_eligible(self, attacker_city_id, defender_city_id)
 
 
 func _score_enemy_invasion_pair_mvp(attacker_city_id: String, defender_city_id: String) -> int:

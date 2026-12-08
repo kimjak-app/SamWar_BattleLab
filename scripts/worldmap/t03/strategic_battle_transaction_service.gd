@@ -111,6 +111,9 @@ func prepare(event: Dictionary, base_context: Dictionary, resolution_mode: Strin
 		return _reject(report, "missing_eligible_heroes")
 	var minimum_garrison := maxi(0, int(_config.get("minimum_source_troops", 1)))
 	var attacker_available := maxi(0, int(_q("city_troops", [attacker_city_id], 0)) - minimum_garrison)
+	var attacker_troop_limit := int(context.get("attacker_troop_limit", event.get("attacker_troop_limit", 0)))  # Queue 75: the AI sends what its food carries
+	if attacker_troop_limit > 0:
+		attacker_available = mini(attacker_available, attacker_troop_limit)
 	var defender_available := maxi(0, int(_q("city_troops", [defender_city_id], 0)) )
 	var attacker_allocation := _allocation(attacker_hero_ids, attacker_available, attacker_city_id)
 	var defender_allocation: Dictionary = _dictionary(context.get("defender_troop_allocation", {})).duplicate(true)

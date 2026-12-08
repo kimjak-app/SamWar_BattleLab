@@ -91,6 +91,19 @@
 		"max_commands_per_turn": 2,
 		"recruit_gold_factor": 3
 	},
+	"ai_invasion": {
+		"_rule": "임시값(큐 75, 클코치 초안 · 김작 12-08 11:16). AI 세력은 기본 전력을 갖추면 이웃 성(빈 성 포함)으로 침공한다. 출발 성 병력 ≥ min_source_troops 그리고 ≥ 대상 수비 × strength_ratio(빈 성은 의병 정원 기준), 군량 ≥ 출정 병력 × food_per_troop, 금 ≥ min_gold, 출정 가능한 장수(파견 중·재상 제외) ≥ min_officers, 그중 leave_officers명은 성에 남는다. 첫 peace_turns턴은 침공 없음, 세력당 한 턴 per_faction_per_turn회. 대상은 (수비 ÷ 내 병력)이 가장 낮은 이웃, 같으면 빈 성 먼저. turn_chance는 그 턴에 침공이 일어날 확률(1 = 항상; 클코드가 넣은 값), max_reports_per_turn은 한 턴에 영상으로 보여 주는 AI 전투 보고 수(나머지는 턴 문장에 건수만; 클코드가 넣은 값).",
+		"min_source_troops": 200,
+		"strength_ratio": 1.3,
+		"food_per_troop": 1,
+		"min_gold": 100,
+		"min_officers": 2,
+		"leave_officers": 1,
+		"peace_turns": 5,
+		"per_faction_per_turn": 1,
+		"turn_chance": 1,
+		"max_reports_per_turn": 2
+	},
 	"empty_city": {
 		"_rule": "임시값(큐 73·73b). 빈 성의 수비는 의병 militia_troops 명과 전투 전용 의병장 1명(이름 '의병장', 능력치 leader_* · 낮게). 의병장은 등용·포로·재야 대상이 아니고 장수 수에도 들지 않는다. 공격을 막아 내면 남은 병력에서 턴마다 militia_regen씩 militia_troops까지 회복. 의병 군량은 쌀 militia_food·소금 militia_salt까지 턴마다 채운다(군량 0이면 전투 시작에 10% 이탈). 플레이어가 이기면 성 주인이 바뀐다(큐 73b). AI의 빈 성 공격은 큐 75.",
 		"militia_troops": 100,

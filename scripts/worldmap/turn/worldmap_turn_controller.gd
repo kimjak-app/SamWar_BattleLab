@@ -200,6 +200,10 @@ func finish_enemy_turn() -> void:
 	if int(ai_officer_result.get("turn", 0)) == source_turn and not str(ai_officer_result.get("summary", "")).is_empty():
 		turn_result["ai_officer_summary"] = str(ai_officer_result.summary)
 		domestic_summary = ("%s · " % domestic_summary if not domestic_summary.is_empty() else "") + str(ai_officer_result.summary)
+	var ai_invasion_result := WorldMapAiInvasionPolicy.last_result(get_parent()) if get_parent() != null else {}   # Queue 75
+	if int(ai_invasion_result.get("turn", 0)) == source_turn and not WorldMapAiInvasionPolicy.summary_text(ai_invasion_result).is_empty():
+		turn_result["ai_invasion_summary"] = WorldMapAiInvasionPolicy.summary_text(ai_invasion_result)
+		domestic_summary = ("%s · " % domestic_summary if not domestic_summary.is_empty() else "") + WorldMapAiInvasionPolicy.summary_text(ai_invasion_result)
 	_do("set_player_state", ["last_turn_resolution_result", turn_result])
 	completed_ids.append(transaction_id)
 	_do("set_player_state", ["completed_turn_resolution_ids", completed_ids])
