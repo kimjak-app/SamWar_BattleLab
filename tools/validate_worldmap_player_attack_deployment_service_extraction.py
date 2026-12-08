@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 import subprocess
-from p1_exact_delta import approved_main_function_body, assert_settlement_is_approved_p1d_state
+from p1_exact_delta import approved_main_function_body, assert_settlement_is_approved_p1d_state, frozen_bytes_match
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN_PATH = "scripts/worldmap/worldmap_main.gd"
@@ -107,6 +107,7 @@ for unchanged_path in [
     if unchanged_path == BATTLE_SETTLEMENT_PATH:
         assert_af1_standard_wounded_rename(current_bytes, baseline_bytes)
     else:
-        assert current_bytes == baseline_bytes, f"M-9 changed protected module: {unchanged_path}"
+        # Queue 73b (김작 12-08 11:52 승인): byte-equal, or exactly the approved QUEUE_73B_EMPTY_CITY delta.
+        assert frozen_bytes_match(ROOT, unchanged_path, baseline_bytes, current_bytes), f"M-9 changed protected module: {unchanged_path}"
 
 print("PASS: M-9 deployment/supply transaction, pre-decrement guard, pure rebalance, thin wrappers, and protected boundaries")

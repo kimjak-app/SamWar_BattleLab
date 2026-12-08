@@ -1109,6 +1109,58 @@ EXPECTED_QUEUE_71_ALLIANCE_FUNCTION_DELTAS: dict[str, dict[str, list[str]]] = {'
                                                                                                      'else ""']}}
 
 
+# Queue 73b (EMPTY_CITY_73B / QUEUE_73B_EMPTY_CITY; 김작 12-08 11:52 승인 - "고정 파일 4개 + 검증기 3개 재고정 허락 ...
+# battle_result_service, battle_settlement_applier ... 범위 안에서 65b·73b·75가 필요한 만큼", worldmap_main.gd 수정 허락 11:25):
+# the player's sortie against an empty city. One code commit carries both stages:
+#   EMPTY_CITY_73B          worldmap_main.gd - exact delta from the MAIN-PENDING-65B text (attack window accepts an
+#                           empty city; the battle roster / hero entry of an empty city is the militia leader)
+#   QUEUE_73B_EMPTY_CITY    the two byte-frozen battle files - exact delta each (owner transfer also from an empty
+#                           owner; the empty owner is never a "defeated faction"; ownership line "empty -> new owner")
+# Empty checkpoint = no approved 73b state.
+EMPTY_CITY_73B_CHECKPOINT = "6bd4ff049fc3dcd3f98847c5621075c00426fabd"
+EXPECTED_EMPTY_CITY_73B_MAIN_DELTA: list[str] = ['-\t\t"hero_entry": return _get_hero_entry(str(args[0])).duplicate(true)',
+ '+\t\t"hero_entry": return WorldMapEmptyCityMilitia.battle_hero_entry(str(args[0]), '
+ '_get_hero_entry(str(args[0]))).duplicate(true)',
+ '-\tif not _is_city_owned_by_enemy_mvp(target_city_id):',
+ '-\t\treturn "적 도시만 공격할 수 있습니다."',
+ '+\tif not _is_city_owned_by_enemy_mvp(target_city_id) and not WorldMapEmptyCityMilitia.is_militia_city(self, '
+ 'target_city_id):',
+ '+\t\treturn "적 도시 또는 빈 성만 공격할 수 있습니다."',
+ '-\tfor hero_id in _get_stationed_hero_ids_for_city(_get_city_hud_entry(city_id)):',
+ '+\tfor hero_id in WorldMapEmptyCityMilitia.battle_roster(self, city_id, '
+ '_get_stationed_hero_ids_for_city(_get_city_hud_entry(city_id))):']
+QUEUE_73B_EMPTY_CITY_CHECKPOINT = "6bd4ff049fc3dcd3f98847c5621075c00426fabd"
+EXPECTED_QUEUE_73B_EMPTY_CITY_FROZEN_DELTAS: dict[str, list[str]] = {'scripts/worldmap/battle/battle_result_service.gd': ['-\tvar transfer_required := result_kind == RESULT_ATTACKER_WIN '
+                                                      'and not defender_city_id.is_empty() and not '
+                                                      'old_owner.is_empty() and not new_owner.is_empty() and old_owner '
+                                                      '!= new_owner',
+                                                      '+\tvar transfer_required := result_kind == RESULT_ATTACKER_WIN '
+                                                      'and not defender_city_id.is_empty() and not '
+                                                      'new_owner.is_empty() and old_owner != new_owner',
+                                                      '-\t\t"faction_defeated": remaining_city_count <= 0, '
+                                                      '"defeated_faction_id": defeated_owner,',
+                                                      '+\t\t"faction_defeated": remaining_city_count <= 0 and not '
+                                                      'defeated_owner.is_empty(), "defeated_faction_id": '
+                                                      'defeated_owner,',
+                                                      '-\tvar normalized_old_owner := old_owner if not '
+                                                      'old_owner.is_empty() else _city_owner(defender_city_id)',
+                                                      '+\tvar from_empty_city := old_owner.is_empty() and not '
+                                                      'new_owner.is_empty() and result_kind == RESULT_ATTACKER_WIN',
+                                                      '+\tvar normalized_old_owner := old_owner if not '
+                                                      'old_owner.is_empty() or from_empty_city else '
+                                                      '_city_owner(defender_city_id)',
+                                                      '-\tvar owner_changed := not normalized_old_owner.is_empty() and '
+                                                      'not normalized_new_owner.is_empty() and normalized_old_owner != '
+                                                      'normalized_new_owner',
+                                                      '+\tvar owner_changed := (from_empty_city or not '
+                                                      'normalized_old_owner.is_empty()) and not '
+                                                      'normalized_new_owner.is_empty() and normalized_old_owner != '
+                                                      'normalized_new_owner'],
+ 'scripts/worldmap/battle/battle_settlement_applier.gd': ['-\tif city_id.is_empty() or old_owner.is_empty() or '
+                                                          'new_owner.is_empty():',
+                                                          '+\tif city_id.is_empty() or new_owner.is_empty():']}
+
+
 def approved_main_function_body(root, main_path: str, name: str, baseline_body: str, functions_of):
     """The body a guard must see for a frozen worldmap_main.gd function: its baseline, or (queue 65b) the body of the
     MAIN_PENDING_65B commit when that commit changed it by exactly the approved delta. None = the delta drifted."""
@@ -1167,8 +1219,14 @@ def assert_main_is_approved_p1_state(root, current_main: str, warning_cleanup_ma
             "MAIN-PENDING-65B worldmap_main.gd delta no longer matches the approved exact delta"
         )
         approved_main = main_pending_65b_main
+    if EMPTY_CITY_73B_CHECKPOINT:
+        empty_city_73b_main = git_show_text(root, EMPTY_CITY_73B_CHECKPOINT, main_path)
+        assert line_delta(approved_main, empty_city_73b_main) == EXPECTED_EMPTY_CITY_73B_MAIN_DELTA, (
+            "EMPTY-CITY-73B worldmap_main.gd delta no longer matches the approved exact delta"
+        )
+        approved_main = empty_city_73b_main
     assert current_main == approved_main, (
-        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B checkpoint; review a new exact delta "
+        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B checkpoint; review a new exact delta "
         "instead of relaxing the guard"
     )
 
@@ -1260,7 +1318,18 @@ def _approved_frozen_stages():
         (P0_STOCK_CHECKPOINT, EXPECTED_P0_STOCK_FROZEN_DELTAS),
         (P1_STRATEGY_CHECKPOINT, EXPECTED_P1_STRATEGY_FROZEN_DELTAS),
         (QUEUE_71_ALLIANCE_CHECKPOINT, EXPECTED_QUEUE_71_ALLIANCE_FROZEN_DELTAS),
+        (QUEUE_73B_EMPTY_CITY_CHECKPOINT, EXPECTED_QUEUE_73B_EMPTY_CITY_FROZEN_DELTAS),
     ]
+
+
+def frozen_bytes_match(root, path: str, baseline_bytes: bytes, current_bytes: bytes) -> bool:
+    """A byte-frozen file: its baseline bytes, or - only for a path an approved stage lists - the baseline text taken
+    through the approved stages by exactly their deltas (queue 73b: the two battle files)."""
+    if current_bytes == baseline_bytes:
+        return True
+    if not any(checkpoint and path in deltas for checkpoint, deltas in _approved_frozen_stages()):
+        return False
+    return frozen_text_matches(root, path, baseline_bytes.decode("utf-8").replace("\r\n", "\n"), current_bytes.decode("utf-8"))
 
 
 def approved_function_body(root, path: str, name: str, baseline_body: str, functions_of):
@@ -1284,8 +1353,9 @@ def approved_function_body(root, path: str, name: str, baseline_body: str, funct
 
 def assert_settlement_is_approved_p1d_state(root, current_bytes: bytes, af1_expected_bytes: bytes, path: str) -> None:
     p1d_text = git_show_text(root, P1D_SETTLEMENT_CHECKPOINT, path)
-    assert current_bytes.decode("utf-8").replace("\r\n", "\n") == p1d_text, (
-        "battle settlement changed beyond the approved AF-1 rename + P-1D retreat/defender-wounded delta"
+    # Queue 73b: after P-1D the file may differ only by the approved QUEUE_73B_EMPTY_CITY delta.
+    assert frozen_text_matches(root, path, p1d_text, current_bytes.decode("utf-8")), (
+        "battle settlement changed beyond the approved AF-1 rename + P-1D retreat/defender-wounded delta + queue 73b empty-city delta"
     )
     af1_text = af1_expected_bytes.decode("utf-8").replace("\r\n", "\n")
     assert line_delta(af1_text, p1d_text) == EXPECTED_P1D_SETTLEMENT_DELTA, (
