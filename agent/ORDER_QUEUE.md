@@ -192,13 +192,13 @@
 | 74 | `agent/ORDER_AI_OFFICERS_74_20261208.md` | **완료** — `main` `a965323`(11:15 FF, CI 6/6) | 클코드 |
 
 순서 갱신(04:00): 65 → 61b → 66 → 67 → 68 → 69 → 70 → 71 → 72 → 73 → 74. 62(색)는 발행되면 그때 하던 큐 다음.
-| 65b | `agent/ORDER_MAIN_PENDING_65B_20261208.md` | **준비됨(김작 11:22 승인, 김작이 PC에서 허락 창 누름)** — 62 끝에서. main 대기 목록 한 번에 + 306 동맹 | 클코드 |
-| 73b | `agent/ORDER_EMPTY_CITY_73B_20261208.md` | **준비됨** — 65b 다음. 빈 성 출전·의병장·점령. AI 4성 제한은 그대로 | 클코드 |
+| 65b | `agent/ORDER_MAIN_PENDING_65B_20261208.md` | **완료** — main 경유 `106f2b1`(12-08 17:25 FF, CI 6/6) | 클코드 |
+| 73b | `agent/ORDER_EMPTY_CITY_73B_20261208.md` | **완료** — main 경유 `6619298`(17:25 FF; 빨강은 ARROWS만) | 클코드 |
 
 
-| 75 | `agent/ORDER_AI_INVASION_75_20261208.md` | **준비됨** — 73b 다음. AI 4성 제한 풀기 + 기본 전력(김작 11:16) | 클코드 |
-| 76 | `agent/ORDER_AI_CONSCRIPT_POP_76_20261208.md` | **준비됨** — 75 다음. AI 모병 인구 감소 + AI 하한 | 클코드 |
-| 77 | `agent/ORDER_RONIN_SPREAD_77_20261208.md` | **준비됨** — 76 다음. 장사 재야 12명 분산(성마다 ≤3) | 클코드 |
+| 75 | `agent/ORDER_AI_INVASION_75_20261208.md` | **완료** — main 경유 `8330bb3`(17:25; 빨강은 ARROWS만) | 클코드 |
+| 76 | `agent/ORDER_AI_CONSCRIPT_POP_76_20261208.md` | **완료** — main 경유 `866a733`(CI 6/6). 회복 규칙 없음 → 큐 79(김작 323 A) | 클코드 |
+| 77 | `agent/ORDER_RONIN_SPREAD_77_20261208.md` | **완료** — `main` `4aeca72`(17:25 FF; 빨강은 ARROWS만) | 클코드 |
 
 | 78 | `agent/ORDER_RECRUIT_302_78_20261208.md` | **준비됨** — 77 다음. 등용 주둔 상한 안 봄, 발해 출신 검사 빼기(김작 11:52) | 클코드 |
 
