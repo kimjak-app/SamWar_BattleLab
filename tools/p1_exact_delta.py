@@ -1161,6 +1161,67 @@ EXPECTED_QUEUE_73B_EMPTY_CITY_FROZEN_DELTAS: dict[str, list[str]] = {'scripts/wo
                                                           '+\tif city_id.is_empty() or new_owner.is_empty():']}
 
 
+# Queue 75 (AI_INVASION_75 / QUEUE_75_AI_INVASION; 김작 12-08 11:52 승인 - "고정 파일 4개 + 검증기 3개 재고정 허락 ...
+# t03 AI 전투 2개 범위 안에서 65b·73b·75가 필요한 만큼", worldmap_main.gd 수정 허락 11:25; 4성 제한 풀기 11:16):
+# the AI invasion rule of the whole map. One code commit carries both stages:
+#   AI_INVASION_75          worldmap_main.gd - exact delta from the EMPTY-CITY-73B text (the four-city pair list, the
+#                           20 % roll and the old peace / cooldown gates give way to WorldMapAiInvasionPolicy; the t03
+#                           troop allocation keeps the militia leader of an empty city)
+#   QUEUE_75_AI_INVASION    the byte-frozen t03 strategic battle transaction service - exact delta (the attacker's
+#                           troops are capped by attacker_troop_limit: the AI sends what its food carries).
+#                           t03/auto_battle_resolver.gd needed no change.
+# Empty checkpoint = no approved 75 state.
+AI_INVASION_75_CHECKPOINT = "f1b88039aa13f956a2b506920f2f6cf11debf71b"
+EXPECTED_AI_INVASION_75_MAIN_DELTA: list[str] = ['-\t\t"build_troop_allocation": return '
+ '_build_command_limit_troop_allocation_for_heroes(_normalize_hero_id_array(args[0]), maxi(0, int(args[1])), '
+ 'str(args[2]))',
+ '+\t\t"build_troop_allocation": return _build_command_limit_troop_allocation_for_heroes(args[0] as Array, maxi(0, '
+ 'int(args[1])), str(args[2]))',
+ '-\tif turn_number <= T03_PEACE_GRACE_TURNS:',
+ '-\t\t_player_state["enemy_invasion_roll_turn"] = turn_number',
+ '-\t\treturn {}',
+ '-\tif turn_number <= int(_player_state.get("t03_global_war_cooldown_until_turn", 0)):',
+ '-\t\t_player_state["enemy_invasion_roll_turn"] = turn_number',
+ '-\t\treturn {}',
+ '-\tvar candidate_pairs := _get_enemy_invasion_pairs_mvp()',
+ '-\tif candidate_pairs.is_empty():',
+ '-\t\tprint("[WorldMap] T03: no eligible Korea invasion pairs.")',
+ '-\t\treturn {}',
+ '-\tvar roll := roll_value if roll_value >= 0.0 else randf()',
+ '-\tif roll >= ENEMY_INVASION_CHANCE:',
+ '-\t\tprint("[WorldMap] Enemy invasion MVP: no invasion this turn. roll=%.3f" % roll)',
+ '-\t\treturn {}',
+ '-\tvar pair_index := candidate_index if candidate_index >= 0 else randi() % candidate_pairs.size()',
+ '-\tpair_index = clampi(pair_index, 0, candidate_pairs.size() - 1)',
+ '-\tvar selected_pair := candidate_pairs[pair_index] as Dictionary',
+ '-\tvar event := _create_pending_invasion_event_mvp(',
+ '-\t\tstr(selected_pair.get("attacker_city_id", "")),',
+ '-\t\tstr(selected_pair.get("defender_city_id", ""))',
+ '-\t)',
+ '-\tif event.is_empty():',
+ '-\t\treturn {}',
+ '-\t_player_state["t03_global_war_cooldown_until_turn"] = turn_number + T03_GLOBAL_WAR_COOLDOWN_TURNS',
+ '-\tif str(event.get("defender_owner", "")) != _get_current_player_faction_id():',
+ '-\t\tvar result := _resolve_t03_automatic_invasion(event)',
+ '-\t\tif not result.is_empty():',
+ '-\t\t\tevent["resolved_automatically"] = true',
+ '-\t\t\tevent["result_id"] = str(result.get("result_id", ""))',
+ '-\treturn event',
+ '+\treturn WorldMapAiInvasionPolicy.run_turn(self, roll_value, candidate_index)',
+ '-\treturn _ensure_enemy_warfare_service().get_invasion_pairs()',
+ '+\treturn WorldMapAiInvasionPolicy.invasion_pairs(self)',
+ '-\treturn _ensure_enemy_warfare_service().is_invasion_pair_eligible(attacker_city_id, defender_city_id)',
+ '+\treturn WorldMapAiInvasionPolicy.is_pair_eligible(self, attacker_city_id, defender_city_id)']
+QUEUE_75_AI_INVASION_CHECKPOINT = "f1b88039aa13f956a2b506920f2f6cf11debf71b"
+EXPECTED_QUEUE_75_AI_INVASION_FROZEN_DELTAS: dict[str, list[str]] = {'scripts/worldmap/t03/strategic_battle_transaction_service.gd': ['+\tvar attacker_troop_limit := '
+                                                                  'int(context.get("attacker_troop_limit", '
+                                                                  'event.get("attacker_troop_limit", 0)))  # Queue 75: '
+                                                                  'the AI sends what its food carries',
+                                                                  '+\tif attacker_troop_limit > 0:',
+                                                                  '+\t\tattacker_available = mini(attacker_available, '
+                                                                  'attacker_troop_limit)']}
+
+
 def approved_main_function_body(root, main_path: str, name: str, baseline_body: str, functions_of):
     """The body a guard must see for a frozen worldmap_main.gd function: its baseline, or (queue 65b) the body of the
     MAIN_PENDING_65B commit when that commit changed it by exactly the approved delta. None = the delta drifted."""
@@ -1225,8 +1286,14 @@ def assert_main_is_approved_p1_state(root, current_main: str, warning_cleanup_ma
             "EMPTY-CITY-73B worldmap_main.gd delta no longer matches the approved exact delta"
         )
         approved_main = empty_city_73b_main
+    if AI_INVASION_75_CHECKPOINT:
+        ai_invasion_75_main = git_show_text(root, AI_INVASION_75_CHECKPOINT, main_path)
+        assert line_delta(approved_main, ai_invasion_75_main) == EXPECTED_AI_INVASION_75_MAIN_DELTA, (
+            "AI-INVASION-75 worldmap_main.gd delta no longer matches the approved exact delta"
+        )
+        approved_main = ai_invasion_75_main
     assert current_main == approved_main, (
-        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B checkpoint; review a new exact delta "
+        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B/AI-INVASION-75 checkpoint; review a new exact delta "
         "instead of relaxing the guard"
     )
 
@@ -1319,12 +1386,14 @@ def _approved_frozen_stages():
         (P1_STRATEGY_CHECKPOINT, EXPECTED_P1_STRATEGY_FROZEN_DELTAS),
         (QUEUE_71_ALLIANCE_CHECKPOINT, EXPECTED_QUEUE_71_ALLIANCE_FROZEN_DELTAS),
         (QUEUE_73B_EMPTY_CITY_CHECKPOINT, EXPECTED_QUEUE_73B_EMPTY_CITY_FROZEN_DELTAS),
+        (QUEUE_75_AI_INVASION_CHECKPOINT, EXPECTED_QUEUE_75_AI_INVASION_FROZEN_DELTAS),
     ]
 
 
 def frozen_bytes_match(root, path: str, baseline_bytes: bytes, current_bytes: bytes) -> bool:
     """A byte-frozen file: its baseline bytes, or - only for a path an approved stage lists - the baseline text taken
-    through the approved stages by exactly their deltas (queue 73b: the two battle files)."""
+    through the approved stages by exactly their deltas (queue 73b: the two battle files; queue 75: the t03
+    strategic battle transaction service)."""
     if current_bytes == baseline_bytes:
         return True
     if not any(checkpoint and path in deltas for checkpoint, deltas in _approved_frozen_stages()):
