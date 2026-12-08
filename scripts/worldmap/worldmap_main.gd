@@ -2518,7 +2518,7 @@ func _on_city_info_recruitment_requested(city_id: String, amount: int) -> void:
 		return
 	var after_troops := _get_city_troops_for_battle_context(city_id)
 	var city_name := _format_city_name_by_id(city_id, city_id)
-	var message := "%s 모병 +%d · 병력 %d → %d" % [city_name, amount, before_troops, after_troops]
+	var message := "%s 모병 +%d · 병력 %d → %d" % [city_name, after_troops - before_troops, before_troops, after_troops]  # Queue 65b: the real gain.
 	if _city_markers_by_id.has(city_id):
 		city_info_panel.show_city(_city_markers_by_id.get(city_id) as WorldMapCityMarker)
 	_show_city_info_recruitment_result(message)
@@ -3953,7 +3953,7 @@ func _refresh_diplomacy_action_card(city_marker: WorldMapCityMarker) -> void:
 	if not _diplomacy_action_card.visible:
 		return
 	_diplomacy_action_title_label.text = str(model["title"])
-	_diplomacy_action_status_label.text = str(model["status"])
+	_diplomacy_action_status_label.text = "%s / %s" % [str(model["status"]), WorldMapEnvoyMission.officer_status_text(self)]  # Queue 65b: the envoy.
 	var validation_map: Dictionary = model["validation_map"]
 	_refresh_diplomacy_action_button(_diplomacy_envoy_button, validation_map[DIPLOMACY_ACTION_ENVOY])
 	_refresh_diplomacy_action_button(_diplomacy_tribute_button, validation_map[DIPLOMACY_ACTION_TRIBUTE])
@@ -4227,7 +4227,7 @@ func _get_enemy_spy_resistance_baseline_mvp(city: Dictionary) -> Dictionary:
 	if city_id.is_empty() or not _is_city_owned_by_enemy_mvp(city_id):
 		result["reason"] = "not_enemy_city"
 		return result
-	var intel_entry := _get_city_intel_entry_for_ui(city_id)
+	var intel_entry := _ensure_spy_presenter().get_saved_city_intel_entry(city_id)  # Queue 65b: saved intel only, never the debug reveal.
 	if intel_entry.is_empty():
 		result["reason"] = "insufficient_intel"
 		return result
@@ -4350,6 +4350,7 @@ func _refresh_spy_action_card(city_marker: WorldMapCityMarker) -> void:
 	var status_parts := [
 		"대상 %s" % _format_faction_label(target_faction_id),
 		"쿨다운 %d턴" % cooldown_turns if cooldown_turns > 0 else "행동 가능",
+		WorldMapSpyMission.officer_status_text(self),  # Queue 65b: who goes on 정탐.
 	]
 	_spy_action_status_label.text = " / ".join(status_parts)
 	var validation_map := {
@@ -7625,7 +7626,7 @@ func _get_hero_state_badge_text(hero_id: String) -> String:
 		if turns_remaining > 0:
 			return " [부상 %d턴]" % turns_remaining
 		return " [부상]"
-	return ""
+	return WorldMapOfficerDispatch.badge_text(self, hero_id)  # Queue 65b: " [파견 N턴]" / " [재상]", "" otherwise.
 
 
 func _get_hero_display_name_with_state(hero_id: String, base_name: String) -> String:
@@ -7645,7 +7646,7 @@ func _is_hero_captured_for_battle(hero_id: String) -> bool:
 		return true
 	if bool(hero_state.get("wounded", false)) or status == HERO_RUNTIME_STATUS_WOUNDED:
 		return true
-	return false
+	return WorldMapOfficerDispatch.is_busy(self, hero_id)  # Queue 65b: a dispatched officer fights no battle.
 
 
 func _get_hero_battle_exclusion_reason(hero_id: String) -> String:
@@ -7657,7 +7658,7 @@ func _get_hero_battle_exclusion_reason(hero_id: String) -> String:
 		return "captured"
 	if bool(hero_state.get("wounded", false)) or status == HERO_RUNTIME_STATUS_WOUNDED:
 		return "wounded_recovery"
-	return ""
+	return WorldMapOfficerDispatch.EXCLUSION_REASON if WorldMapOfficerDispatch.is_busy(self, hero_id) else ""  # Queue 65b
 
 
 func _apply_defender_win_invasion_result(defender_city_id: String, attacker_city_id: String, defender_city_name: String, attacker_city_name: String, result_payload: Dictionary) -> Dictionary:
@@ -9722,9 +9723,10 @@ func _format_domestic_tech_active_research_summary_mvp(active_research: Dictiona
 	if active_research.is_empty():
 		return "진행 중인 연구 없음"
 	var active_tech_id := str(active_research.get("tech_id", ""))
-	return "%s (남은 %d턴)" % [
+	return "%s (남은 %d턴%s)" % [
 		_get_domestic_tech_display_name_mvp(active_tech_id),
 		maxi(1, int(active_research.get("remaining_turns", active_research.get("duration_turns", 1)))),
+		WorldMapChancellor.research_estimate_suffix(self, active_research),  # Queue 65b: " → 재상 속도로 N턴".
 	]
 
 
@@ -13650,9 +13652,7 @@ func _is_valid_player_chancellor_candidate(hero_id: String, hero_data: Dictionar
 		return false
 	if bool(hero_data.get("captured", false)) or status == HERO_RUNTIME_STATUS_CAPTURED:
 		return false
-	var primary_aptitude := int(hero_data.get("chancellor_primary_aptitude", 0))
-	var secondary_aptitude := int(hero_data.get("chancellor_secondary_aptitude", 0))
-	return primary_aptitude > 0 or secondary_aptitude > 0
+	return true  # Queue 65b: any officer may sit (지력 decides); a chancellor aptitude is no longer required.
 
 
 func _get_player_chancellor_candidate_hero_ids() -> Array[String]:
@@ -13666,10 +13666,10 @@ func _get_player_chancellor_candidate_hero_ids() -> Array[String]:
 	for hero_id_variant in _get_stationed_hero_ids_for_city(city_data):
 		var hero_id := str(hero_id_variant)
 		var hero_data := _get_hero_entry(hero_id)
-		if not _is_valid_player_chancellor_candidate(hero_id, hero_data):
+		if not _is_valid_player_chancellor_candidate(hero_id, hero_data) or WorldMapOfficerDispatch.is_busy(self, hero_id):  # Queue 65b: nobody who is away.
 			continue
 		result.append(hero_id)
-	return result
+	return WorldMapOfficerDispatch.sort_hero_ids(self, result, "chancellor")  # Queue 65b: 지력 high first.
 
 
 func _normalize_faction_chancellors(raw_value: Variant) -> Dictionary:
@@ -13816,7 +13816,7 @@ func _populate_chancellor_assignment_dropdown(_city_data: Dictionary = {}) -> vo
 		var hero_name := _format_hero_name_by_id(str(hero_id), "알 수 없는 장수")
 		if current_chancellor_is_display_only and str(hero_id) == current_chancellor_id:
 			hero_name = "%s (현재 임명)" % hero_name
-		chancellor_assignment_option.add_item(hero_name)
+		chancellor_assignment_option.add_item("%s · %s" % [hero_name, WorldMapOfficerDispatch.score_text(_get_hero_entry(str(hero_id)), "chancellor")])  # Queue 65b: the score.
 		chancellor_assignment_option.set_item_metadata(chancellor_assignment_option.item_count - 1, str(hero_id))
 
 

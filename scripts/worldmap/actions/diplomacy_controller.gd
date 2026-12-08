@@ -265,6 +265,9 @@ func _build_diplomacy_action_validation_context(action_id: String, target_city_i
 	context["cost"] = cost
 	context["payment_check"] = payment_check
 	context["relation_delta"] = _get_modified_diplomacy_relation_delta_mvp(int(definition.get("relation_delta", 0)), action_id, target_faction_id)
+	# Queue 71: every player diplomacy action sends an envoy (정치). Not asked again while a request settles.
+	context["envoy_required"] = WorldMapEnvoyMission.is_required(_host)
+	context["envoy_id"] = WorldMapEnvoyMission.officer_id(_host) if _host != null else ""
 	if action_id == DIPLOMACY_ACTION_ALLIANCE_PROPOSAL:
 		var alliance_turns := maxi(1, int(definition.get("alliance_turns", DiplomacyActionServiceScript.ACTION_ALLIANCE_TURNS)))
 		context["alliance_turns"] = alliance_turns

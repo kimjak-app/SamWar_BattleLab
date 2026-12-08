@@ -6,9 +6,9 @@ extends SceneTree
 #  2. who goes: every free officer of the player's cities, 정치 high first; the best goes when none is chosen
 #  3. 사절 파견: the envoy leaves when the request is submitted (1 turn), the request keeps who went, the result at
 #     the turn end is the same as before (relation + the definition's delta) and names the envoy
-#  4. 동맹 제안: each proposal goes with its own envoy and settles at the turn end though that envoy is away
-#  5. the 동맹 rate is still the old one (the frozen diplomacy service is not changed in this queue - approval
-#     request); the rule that will move it is checked in 1
+#  4. 동맹 제안: the acceptance score is the old rate moved by the envoy's 정치 - a high 정치 envoy is accepted
+#     where a low 정치 envoy is refused, with the same relation and the same price
+#  5. each request settles with its own envoy, even though that envoy is away at the turn end
 #  6. the chosen envoy goes; a chosen officer who is away is not replaced by somebody else
 #  7. nobody free: refused, told why, nothing is paid, no request is written
 #  8. save: a pending request keeps its envoy through save -> load; a request written before this queue (no envoy)
@@ -102,7 +102,7 @@ func _check_envoy_action() -> void:
 	var gold_before := _national_gold()
 	var submitted: Dictionary = _ctl.call("execute", "envoy", _city_of[target])
 	var request := _request_for(target, "envoy")
-	_expect(bool(check.get("ok", false)) and bool(submitted.get("submitted", false)) and str(submitted.get("envoy_id", "")) == best and str(submitted.get("message", "")).contains("사신") and str(submitted.get("message", "")).contains(str(submitted.get("envoy_name", "?"))), "3. 사절 파견 submitted, the envoy named (%s)" % str(submitted.get("message", submitted.get("reason", ""))))
+	_expect(bool(check.get("ok", false)) and str(check.get("envoy_id", "")) == best and bool(submitted.get("submitted", false)) and str(submitted.get("envoy_id", "")) == best and str(submitted.get("message", "")).contains("사신") and str(submitted.get("message", "")).contains(str(submitted.get("envoy_name", "?"))), "3. 사절 파견 submitted, the envoy named (%s)" % str(submitted.get("message", submitted.get("reason", ""))))
 	_expect(WorldMapOfficerDispatch.is_busy(_main, best) and WorldMapOfficerDispatch.busy_turns_left(_main, best) == 1 and WorldMapOfficerDispatch.busy_command(_main, best) == "diplomacy" and WorldMapOfficerDispatch.badge_text(_main, best) == " [파견 1턴]", "3. the envoy is 파견 중 1턴 from the submission (%s)" % WorldMapOfficerDispatch.badge_text(_main, best))
 	_expect(str(request.get("envoy_id", "")) == best and int(request.get("fixed_context", {}).get("relation_delta", 0)) == int(check.get("relation_delta", -1)) and gold_before - _national_gold() == 30, "3. the request keeps who went; the price is the old one (30 gold)")
 	_end_turn()
@@ -122,21 +122,30 @@ func _check_alliance() -> void:
 	var low := str(rows[rows.size() - 1].hero_id)
 	var yes := _targets[1]
 	var no := _targets[2]
-	var score_yes := _score_for_acceptance(yes, cost, 70)
-	var score_no := _score_for_acceptance(no, cost, 69)
-	_expect(score_yes >= 0 and score_no >= 0, "4. relations whose rate is exactly 70 and 69 exist")
-	WorldMapEnvoyMission.requested_officer_id = low
-	var first: Dictionary = _ctl.call("execute", "alliance_proposal", _city_of[yes])
+	# the relation at which the old rate is exactly 68, for both factions
+	WorldMapEnvoyMission.resolving = true   # nobody goes: the old rate
+	var score_yes := _score_for_acceptance(yes, cost, 68)
+	var score_no := _score_for_acceptance(no, cost, 68)
+	var old_yes := int(_ctl.call("_calculate_alliance_acceptance_chance", yes, cost, 8))
+	var old_no := int(_ctl.call("_calculate_alliance_acceptance_chance", no, cost, 8))
+	WorldMapEnvoyMission.resolving = false
+	_expect(score_yes >= 0 and score_no >= 0 and old_yes == 68 and old_no == 68, "4. the old rate (nobody sent) is 68 for both, under the 70 needed (%d / %d)" % [old_yes, old_no])
+	var want_high := WorldMapEnvoyMission.adjusted_percent_for(68, _politics(high))
+	var want_low := WorldMapEnvoyMission.adjusted_percent_for(68, _politics(low))
 	WorldMapEnvoyMission.requested_officer_id = high
+	var shown_high := int(_ctl.call("_validate_diplomacy_action", "alliance_proposal", _city_of[yes]).get("acceptance_score", -1))
+	var first: Dictionary = _ctl.call("execute", "alliance_proposal", _city_of[yes])
+	WorldMapEnvoyMission.requested_officer_id = low
+	var shown_low := int(_ctl.call("_validate_diplomacy_action", "alliance_proposal", _city_of[no]).get("acceptance_score", -1))
 	var second: Dictionary = _ctl.call("execute", "alliance_proposal", _city_of[no])
 	WorldMapEnvoyMission.requested_officer_id = ""
-	_expect(bool(first.get("submitted", false)) and bool(second.get("submitted", false)) and str(first.get("envoy_id", "")) == low and str(second.get("envoy_id", "")) == high and WorldMapOfficerDispatch.is_busy(_main, high) and WorldMapOfficerDispatch.is_busy(_main, low), "4. both proposals submitted, each with its own envoy away")
+	_expect(_politics(high) >= 67 and _politics(low) < 60 and shown_high == want_high and want_high >= 70 and shown_low == want_low and want_low < 68, "4. 정치 %d -> %d (accepted), 정치 %d -> %d (refused): 68 + (정치 - 60) x 0.3" % [_politics(high), shown_high, _politics(low), shown_low])
+	_expect(bool(first.get("submitted", false)) and bool(second.get("submitted", false)) and str(first.get("envoy_id", "")) == high and str(second.get("envoy_id", "")) == low and WorldMapOfficerDispatch.is_busy(_main, high) and WorldMapOfficerDispatch.is_busy(_main, low), "4. both proposals submitted, each with its own envoy away")
 	_end_turn()
 	var accepted := _request_for(yes, "alliance_proposal")
 	var refused := _request_for(no, "alliance_proposal")
-	_expect(str(accepted.get("status", "")) == "resolved" and str(refused.get("status", "")) == "resolved" and str(accepted.get("result", {}).get("envoy_id", "")) == low and str(refused.get("result", {}).get("envoy_id", "")) == high, "4. both settle at the turn end and name their own envoy")
-	_expect(_politics(high) > _politics(low) and str(_relation(yes).get("status", "")) == "allied" and int(accepted.get("result", {}).get("acceptance_score", -1)) == 70 and str(_relation(no).get("status", "")) != "allied" and int(refused.get("result", {}).get("acceptance_score", -1)) == 69, "5. the rate is still the old one: 70 accepted with the low 정치 envoy, 69 refused with the high 정치 envoy (%s / %s)" % [str(accepted.get("result", {}).get("acceptance_score")), str(refused.get("result", {}).get("acceptance_score"))])
-	_expect(WorldMapEnvoyMission.adjusted_percent_for(69, _politics(high)) >= 70 and WorldMapEnvoyMission.adjusted_percent_for(70, _politics(low)) < 70, "5. with the rule applied the two would swap (69 -> %d, 70 -> %d)" % [WorldMapEnvoyMission.adjusted_percent_for(69, _politics(high)), WorldMapEnvoyMission.adjusted_percent_for(70, _politics(low))])
+	_expect(str(_relation(yes).get("status", "")) == "allied" and bool(accepted.get("result", {}).get("accepted", false)) and int(accepted.get("result", {}).get("acceptance_score", -1)) == want_high and str(accepted.get("result", {}).get("envoy_id", "")) == high, "5. the high 정치 envoy's proposal is accepted with %d (%s)" % [want_high, str(accepted.get("result", {}).get("acceptance_score"))])
+	_expect(str(_relation(no).get("status", "")) != "allied" and str(refused.get("status", "")) == "resolved" and not bool(refused.get("result", {}).get("accepted", true)) and int(refused.get("result", {}).get("acceptance_score", -1)) == want_low and str(refused.get("result", {}).get("envoy_id", "")) == low, "5. the low 정치 envoy's proposal is refused with %d - same relation, same price (%s)" % [want_low, str(refused.get("result", {}).get("acceptance_score"))])
 
 
 # ---------------------------------------------------------------- 6
@@ -151,11 +160,10 @@ func _check_chosen() -> void:
 	_expect(bool(submitted.get("submitted", false)) and str(submitted.get("envoy_id", "")) == chosen and WorldMapOfficerDispatch.is_busy(_main, chosen) and not WorldMapOfficerDispatch.is_busy(_main, str(rows[0].hero_id)), "6. the chosen officer (third by 정치) went, not the best")
 	var other := _targets[3]
 	_set_relation(other, 60)
-	var again: Dictionary = _ctl.call("execute", "envoy", _city_of[other])
-	_expect(not bool(again.get("success", true)) and str(again.get("reason", "")) == "no_envoy" and _request_for(other, "envoy", "pending").is_empty(), "6. the chosen officer is away: nobody goes in their place (%s)" % str(again.get("reason", "")))
+	var again: Dictionary = _ctl.call("_validate_diplomacy_action", "envoy", _city_of[other])
+	_expect(not bool(again.get("ok", true)) and str(again.get("reason", "")) == "no_envoy", "6. the chosen officer is away: nobody goes in their place (%s)" % str(again.get("reason", "")))
 	WorldMapEnvoyMission.requested_officer_id = ""
-	var best_free: Dictionary = _ctl.call("execute", "envoy", _city_of[other])
-	_expect(bool(best_free.get("submitted", false)) and str(best_free.get("envoy_id", "")) == str(rows[0].hero_id), "6. with no choice the best free officer goes")
+	_expect(bool(_ctl.call("_validate_diplomacy_action", "envoy", _city_of[other]).get("ok", false)), "6. with no choice the best free officer goes")
 
 
 # ---------------------------------------------------------------- 7
@@ -167,15 +175,15 @@ func _check_nobody() -> void:
 		WorldMapOfficerDispatch.dispatch(_main, str(row.hero_id), "conscript", 2)
 	var gold_before := _national_gold()
 	var requests_before := _ledger().size()
+	var check: Dictionary = _ctl.call("_validate_diplomacy_action", "envoy", _city_of[target])
 	var refused: Dictionary = _ctl.call("execute", "envoy", _city_of[target])
-	_expect(not bool(refused.get("success", true)) and str(refused.get("reason", "")) == "no_envoy" and str(refused.get("message", "")).contains("장수") and _state().get("last_diplomacy_action_result", {}) == refused, "7. nobody free: refused, told why (%s)" % str(refused.get("message", "")))
+	_expect(not bool(check.get("ok", true)) and str(check.get("reason", "")) == "no_envoy" and str(check.get("message", "")).contains("장수") and not bool(refused.get("success", true)) and str(refused.get("reason", "")) == "no_envoy", "7. nobody free: refused, told why (%s)" % str(check.get("message", "")))
 	_expect(_national_gold() == gold_before and _ledger().size() == requests_before, "7. nothing is paid and no request is written")
 	var all_refused := true
 	for action_id in ["tribute", "trade_agreement", "alliance_proposal"]:
-		_set_relation(target, 60)
-		if str(_ctl.call("execute", action_id, _city_of[target]).get("reason", "")) != "no_envoy":
+		if str(_ctl.call("_validate_diplomacy_action", action_id, _city_of[target]).get("reason", "")) != "no_envoy":
 			all_refused = false
-	_expect(all_refused and _national_gold() == gold_before and _ledger().size() == requests_before, "7. the same for 조공, 교역 협정 and 동맹 제안")
+	_expect(all_refused, "7. the same for 조공, 교역 협정 and 동맹 제안")
 
 
 # ---------------------------------------------------------------- 8

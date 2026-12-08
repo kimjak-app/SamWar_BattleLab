@@ -81,6 +81,7 @@ var _current_city_id := ""
 var _governor_portrait_texture_rect: TextureRect = null
 var _garrison_card: PanelContainer = null
 var _garrison_list_container: VBoxContainer = null
+var _enemy_intel_is_old := false   # Queue 65b: the shown foreign city's report is older than intel_fresh_turns
 var _ronin_button: Button = null   # Queue 66: "재야 장수 N명" under the garrison list (any city that has ronin)
 var _hero_transfer_panel: PanelContainer = null
 var _hero_transfer_hero_option: OptionButton = null
@@ -232,6 +233,7 @@ func show_city(city_marker: WorldMapCityMarker) -> void:
 	_current_city_id = city_marker.city_id
 	_refresh_ronin_button()
 	var city_data := _get_city_hud_entry(city_marker.city_id)
+	_enemy_intel_is_old = false
 	if _is_foreign_city_for_info_panel(city_marker, city_data):
 		_show_enemy_city_with_intel_filter(city_marker, city_data)
 		return
@@ -566,6 +568,11 @@ func _show_enemy_city_with_intel_filter(city_marker: WorldMapCityMarker, city_da
 	var fields := _get_enemy_city_intel_fields(city_intel)
 	var payload := _get_enemy_city_intel_payload(city_intel)
 	var revealed_fields := _get_enemy_intel_revealed_field_ids(fields, payload)
+	# Queue 65b: the three right-side slots (governor, loyalty, garrison) show a report only while it is fresh.
+	_enemy_intel_is_old = not city_intel.is_empty() and is_enemy_intel_stale(city_intel)
+	var slot_fields: Array[String] = []
+	if not _enemy_intel_is_old:
+		slot_fields = fields
 	_apply_selected_city_summary_slim_visibility()
 	eyebrow_label.text = ""
 	city_name_label.text = _get_city_display_name(city_marker.city_id, city_marker.display_name)
@@ -577,18 +584,21 @@ func _show_enemy_city_with_intel_filter(city_marker: WorldMapCityMarker, city_da
 	neighbor_label.text = ""
 	route_type_label.text = ""
 	status_text_label.text = ""
-	loyalty_label.text = _format_enemy_loyalty_line(fields, payload)
-	loyalty_bar.value = int(payload.get("loyalty", 0)) if fields.has("loyalty") and payload.has("loyalty") else 0
+	loyalty_label.text = _format_enemy_loyalty_line(slot_fields, payload)
+	loyalty_bar.value = int(payload.get("loyalty", 0)) if slot_fields.has("loyalty") and payload.has("loyalty") else 0
 	_ensure_stability_card()
 	if _revolt_risk_label != null:
 		_revolt_risk_label.text = _format_enemy_public_support_line(fields, payload)
 	_setup_governor_assign_option({}, "")
-	_update_enemy_governor_card(fields, payload)
+	_update_enemy_governor_card(slot_fields, payload)
 	selected_hero_chip_label.text = "주둔 무장"
 	selected_hero_chip_label.visible = true
 	garrison_label.text = ""
 	garrison_label.visible = false
-	_set_garrison_locked("주둔 무장: %s" % _format_enemy_locked_suffix(revealed_fields))
+	if _has_enemy_intel_payload_for_field(slot_fields, payload, "heroes"):
+		_refresh_enemy_garrison_list(payload.get("heroes", []) as Array)
+	else:
+		_set_garrison_locked("주둔 무장: %s" % _format_enemy_locked_suffix(revealed_fields))
 	_hero_transfer_open = false
 	_refresh_hero_transfer_panel({})
 	if _hero_transfer_panel != null:
@@ -609,7 +619,17 @@ func _show_enemy_city_with_intel_filter(city_marker: WorldMapCityMarker, city_da
 	show()
 
 
+## Queue 65b (Kim F6 12-08): one source for everything this window shows of a foreign city - the spy presenter's
+## entry, which is what the 첩보 tab reads (the saved report, or the debug reveal's read-time entry). The copy handed
+## in by set_enemy_city_intel is used only by a panel that stands alone (no world map above it).
 func _get_enemy_city_intel(city_id: String) -> Dictionary:
+	var world_map: Node = get_parent()
+	while world_map != null and not world_map.has_method("_ensure_spy_presenter"):
+		world_map = world_map.get_parent()
+	if world_map != null:
+		var presenter: Variant = world_map.call("_ensure_spy_presenter")
+		if presenter != null and presenter.has_method("get_city_intel_entry"):
+			return (presenter.call("get_city_intel_entry", city_id) as Dictionary).duplicate(true)
 	var raw_intel: Variant = _enemy_city_intel.get(city_id, {})
 	if raw_intel is Dictionary:
 		return (raw_intel as Dictionary).duplicate(true)
@@ -754,6 +774,8 @@ func _get_enemy_intel_locked_field_labels(fields: Array[String]) -> Array[String
 
 
 func _format_enemy_locked_suffix(revealed_fields: Array[String]) -> String:
+	if _enemy_intel_is_old:   # Queue 65b: a report older than intel_fresh_turns
+		return "오래된 정보 · 추가 정탐 필요"
 	return "추가 정탐 필요" if not revealed_fields.is_empty() else "정탐 필요"
 
 
@@ -777,6 +799,8 @@ func _update_enemy_governor_card(fields: Array[String], payload: Dictionary) -> 
 	governor_label.visible = true
 	governor_assign_option.disabled = true
 	governor_policy_option.disabled = true
+	governor_assign_option.visible = false   # Queue 65b: nothing to choose in somebody else's city
+	governor_policy_option.visible = false
 	if _has_enemy_intel_payload_for_field(fields, payload, "governor"):
 		var governor_id := str(payload.get("governor", ""))
 		var governor_data := _get_hero_entry(governor_id)
@@ -791,6 +815,36 @@ func _update_enemy_governor_card(fields: Array[String], payload: Dictionary) -> 
 	governor_name_label.text = locked_suffix
 	governor_stats_label.text = "능력: %s" % locked_suffix
 	governor_policy_description_label.text = "잠김 정보: 태수 / 정책"
+
+
+## Queue 65b: the officers a spy report saw (payload "heroes": hero_id, name, status, stats), one row each - apart
+## from the "재야 장수 N명" line, which is its own button.
+func _refresh_enemy_garrison_list(observed_heroes: Array) -> void:
+	_ensure_garrison_list_container()
+	if _garrison_list_container == null:
+		return
+	_clear_children(_garrison_list_container)
+	var count_label := Label.new()
+	count_label.name = "ObservedGarrisonCount"
+	count_label.text = "확인된 장수 %d명" % observed_heroes.size()
+	count_label.add_theme_font_size_override("font_size", 11)
+	_garrison_list_container.add_child(count_label)
+	for row_variant in observed_heroes:
+		if not row_variant is Dictionary:
+			continue
+		var observed := row_variant as Dictionary
+		var hero_id := str(observed.get("hero_id", ""))
+		var hero_data := _get_hero_entry(hero_id).duplicate(true)
+		if hero_data.is_empty():
+			hero_data = {"name": str(observed.get("display_name", hero_id))}
+		# Only what the report saw: the four stats of that turn (no loyalty), the governor mark.
+		var stats: Variant = observed.get("stats", observed.get("observed_stats", {}))
+		var stats_text := "능력: -"
+		if stats is Dictionary and not (stats as Dictionary).is_empty():
+			stats_text = "지휘 %d / 무력 %d / 지력 %d / 정치 %d" % [int(stats.get("leadership", 0)), int(stats.get("martial", 0)), int(stats.get("intelligence", 0)), int(stats.get("politics", 0))]
+		if str(observed.get("role", "")) == "governor":
+			stats_text = "태수 · %s" % stats_text
+		_garrison_list_container.add_child(_make_garrison_hero_row(hero_id, hero_data, stats_text))
 
 
 func _set_garrison_locked(message: String) -> void:
@@ -924,6 +978,8 @@ func _update_governor_card(governor_id: String, governor_data: Dictionary, polic
 	governor_policy_description_label.text = _format_governor_policy_description(policy_id, policy_data)
 	_select_option_by_metadata(governor_policy_option, policy_id)
 	governor_policy_option.disabled = governor_id.is_empty()
+	governor_assign_option.visible = true   # Queue 65b: hidden while a foreign city is shown
+	governor_policy_option.visible = true
 
 
 func _apply_selected_city_layout_order() -> void:
@@ -1339,7 +1395,7 @@ func _refresh_garrison_list(hero_ids: Array) -> void:
 		_garrison_list_container.add_child(_make_garrison_hero_row(str(hero_id), hero_data))
 
 
-func _make_garrison_hero_row(hero_id: String, hero_data: Dictionary) -> Control:
+func _make_garrison_hero_row(hero_id: String, hero_data: Dictionary, stats_text: String = "") -> Control:
 	var card := PanelContainer.new()
 	card.name = "GarrisonHero_%s" % hero_id
 	var margin := MarginContainer.new()
@@ -1370,7 +1426,8 @@ func _make_garrison_hero_row(hero_id: String, hero_data: Dictionary) -> Control:
 	name_label.text = _get_hero_display_name(hero_data, "알 수 없는 장수")
 	name_label.add_theme_font_size_override("font_size", 12)
 	var stats_label := Label.new()
-	stats_label.text = _format_hero_stats(hero_data)
+	stats_label.name = "StatsLabel"
+	stats_label.text = stats_text if not stats_text.is_empty() else _format_hero_stats(hero_data)
 	stats_label.add_theme_font_size_override("font_size", 10)
 	stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	copy.add_child(name_label)

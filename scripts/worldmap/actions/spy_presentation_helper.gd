@@ -54,6 +54,11 @@ func get_city_intel_entry(city_id: String) -> Dictionary:
 		var debug_entry: Variant = debug_intel_provider.call(city_id)
 		if debug_entry is Dictionary and not (debug_entry as Dictionary).is_empty():
 			return debug_entry as Dictionary
+	return get_saved_city_intel_entry(city_id)
+
+
+## Queue 65b: what the player really knows (the saved registry), never the debug reveal. Rules read this one.
+func get_saved_city_intel_entry(city_id: String) -> Dictionary:
 	var state: Dictionary = _host.get("_player_state")
 	var registry: Dictionary = _controller.call("normalize_city_intel_registry", state.get("city_intel", {}))
 	var raw: Variant = registry.get(city_id, {})

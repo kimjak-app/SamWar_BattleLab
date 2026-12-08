@@ -173,7 +173,7 @@ static func carry_of(worldmap: Node, key: String) -> float:
 	return float((carry as Dictionary).get(key, 0.0)) if carry is Dictionary else 0.0
 
 
-## The officers who may sit (main's own rule: the capital's officers with a chancellor aptitude), 지력 high first.
+## The officers who may sit (main's own rule; queue 65b: every free officer stationed in the capital), 지력 high first.
 static func candidates(worldmap: Node) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	if worldmap == null or not worldmap.has_method("_get_player_chancellor_candidate_hero_ids"):
@@ -210,6 +210,36 @@ static func summary_text(worldmap: Node) -> String:
 	if effective_id(worldmap, turn) != hero_id:
 		text += " · 다음 턴부터 적용"
 	return text
+
+
+## Queue 65b: " → 재상 속도로 4턴" after main's "(남은 6턴)" of a running research ("" when the seat changes nothing).
+static func research_estimate_suffix(worldmap: Node, active: Dictionary) -> String:
+	var tech_id := str(active.get("tech_id", ""))
+	var hero_id := chancellor_id(worldmap)
+	if worldmap == null or tech_id.is_empty() or hero_id.is_empty():
+		return ""
+	var remaining := maxi(1, int(active.get("remaining_turns", active.get("duration_turns", 1))))
+	var speed := multiplier(worldmap.call("_get_hero_entry", hero_id), field_of_tech(tech_id))
+	var estimate := estimated_turns(remaining, speed, carry_of(worldmap, _carry_key_of(worldmap, tech_id)))
+	return " → 재상 속도로 %d턴" % estimate if estimate < remaining else ""
+
+
+## The carry key of a running research: the national one, else the player's city that runs this tech.
+static func _carry_key_of(worldmap: Node, tech_id: String) -> String:
+	var national: Variant = _state(worldmap).get("national_tech_research", {})
+	var active: Variant = (national as Dictionary).get(WorldMapDomesticTechResearchService.ACTIVE_KEY) if national is Dictionary else null
+	if active is Dictionary and str((active as Dictionary).get("tech_id", "")) == tech_id:
+		return "national:%s" % tech_id
+	var cities: Variant = worldmap.get("_city_runtime_states")
+	if cities is Dictionary:
+		for city_id in worldmap.call("_get_player_city_ids_for_national_stock_mvp"):
+			var city: Variant = (cities as Dictionary).get(str(city_id))
+			var city_tech: Variant = (city as Dictionary).get("city_tech") if city is Dictionary else null
+			var research: Variant = (city_tech as Dictionary).get(WorldMapDomesticTechResearchService.RESEARCH_KEY) if city_tech is Dictionary else null
+			var city_active: Variant = (research as Dictionary).get(WorldMapDomesticTechResearchService.ACTIVE_KEY) if research is Dictionary else null
+			if city_active is Dictionary and str((city_active as Dictionary).get("tech_id", "")) == tech_id:
+				return "city:%s:%s" % [str(city_id), tech_id]
+	return ""
 
 
 ## "남은 6턴 → 재상 4턴" for the national research that is running ("" when none).

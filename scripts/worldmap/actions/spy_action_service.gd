@@ -336,6 +336,13 @@ func _can_gather_spy_info(target_city_id: String) -> Dictionary:
 	var visibility := _get_modified_spy_visibility_level_mvp(target_city_id, political_aptitude)
 	var base_success_chance := WorldMapSpyMission.success_percent(officer)
 	var base_detection_chance := _calculate_spy_detection_chance(target_city_id)
+	# Queue 65b (Kim F6 12-08): a full report (the officers were seen) also names the governor and the city's loyalty,
+	# which the city window's right side shows. A report the enemy cut down (no officers / estimated) stays as it is.
+	var report_fields: Array = (visibility.get("fields", []) as Array).duplicate()
+	if not bool(visibility.get("estimated", false)) and report_fields.has("heroes"):
+		for field in ["loyalty", "governor"]:
+			if not report_fields.has(field):
+				report_fields.append(field)
 	return {
 		"ok": true,
 		"political_aptitude": political_aptitude,
@@ -344,7 +351,7 @@ func _can_gather_spy_info(target_city_id: String) -> Dictionary:
 		"escape_chance": WorldMapSpyMission.escape_percent(officer),
 		"success_chance": clampi(_get_modified_spy_success_chance_mvp(target_city_id, base_success_chance, SPY_ACTION_GATHER_INFO), WorldMapSpyMission.success_percent_for(-1000), WorldMapSpyMission.success_percent_for(1000)),
 		"detection_chance": _get_modified_spy_detection_chance_mvp(target_city_id, base_detection_chance),
-		"fields": visibility.get("fields", []),
+		"fields": report_fields,
 		"estimated": bool(visibility.get("estimated", false)),
 	}
 

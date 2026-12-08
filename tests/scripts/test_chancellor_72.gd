@@ -258,7 +258,7 @@ func _check_window() -> void:
 	(slot.find_child("ChancellorChangeButton", true, false) as Button).pressed.emit()
 	var ids: Array[String] = picker.call("get_row_ids")
 	var texts: Array[String] = picker.call("get_row_texts")
-	_expect((picker as Control).visible and ids == [SCHOLAR, ADMIRAL, "kwon_yul"] and str(picker.get("command_id")) == "chancellor" and texts[0].contains("97") and WorldMapChancellor.chancellor_id(_main) == "", "10. the list: the capital's candidates, 지력 high first %s" % str(texts))
+	_expect((picker as Control).visible and ids == [SCHOLAR, ADMIRAL, "gwak_jae_u", "kwon_yul", "go_gyeong_myeong", "kim_deok_ryeong"] and str(picker.get("command_id")) == "chancellor" and texts[0].contains("97") and WorldMapChancellor.chancellor_id(_main) == "", "10. the list: every officer of the capital (queue 65b: no aptitude needed), 지력 high first %s" % str(texts))
 	_expect(bool(picker.call("select", ADMIRAL)) and WorldMapChancellor.chancellor_id(_main) == ADMIRAL, "10. choosing a row seats that officer")
 	for i in 3:
 		await process_frame

@@ -6,9 +6,8 @@ extends RefCounted
 ##   an existing success rate p (0..100) becomes clamp(p + (정치 - politics_pivot) x politics_weight, chance_min, chance_max)
 ##   Today the only rate is the 동맹 제안 acceptance score; 사절 파견 / 조공 / 교역 협정 / 관계 회복 always
 ##   succeed, so for them only the envoy is chosen and sent.
-##   The 동맹 rate itself lives in diplomacy_action_service.gd, which the extraction guards freeze: applying
-##   adjusted_percent there waits for an approved re-pin (approval request of queue 71). Until then the rule and its
-##   bounds are here and tested, and every action already needs and sends its envoy (the request ledger asks).
+##   This branch applies the rule to the 동맹 rate in diplomacy_action_service.gd (calculate_alliance_acceptance_chance)
+##   and puts the envoy into the validation; the extraction guards freeze those files, so it waits for a re-pin.
 ## Numbers: data/worldmap/officer_actions_tuning.json "diplomacy" (임시). The envoy is any free officer of the
 ## player's cities, 정치 high first; a window sets requested_officer_id, without one the best goes.
 ## A request waits for the turn end with its envoy already away: while the ledger settles it, `resolving` is on and
@@ -52,6 +51,14 @@ static func officer_id(worldmap: Node) -> String:
 	if not requested_officer_id.is_empty():
 		return requested_officer_id if rows.any(func(row: Dictionary) -> bool: return str(row.hero_id) == requested_officer_id) else ""
 	return str(rows[0].hero_id)
+
+
+## Queue 65b: who goes, for the status line of main's 외교 card ("사신 정도전(정치 97)").
+static func officer_status_text(worldmap: Node) -> String:
+	var hero_id := officer_id(worldmap)
+	if hero_id.is_empty():
+		return "사신 없음"
+	return "사신 %s(정치 %d)" % [str(worldmap.call("_format_hero_name_by_id", hero_id, hero_id)), politics_of(worldmap, hero_id)]
 
 
 ## False where there is no world map behind the caller (a bare service in a unit test) and while a request settles.

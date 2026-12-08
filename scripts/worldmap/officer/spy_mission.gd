@@ -77,6 +77,14 @@ static func officer_id(worldmap: Node) -> String:
 	return str(rows[0].hero_id)
 
 
+## Queue 65b: who goes, for the status line of main's 첩보 card ("정탐 장수 정도전(지력 95)").
+static func officer_status_text(worldmap: Node) -> String:
+	var hero_id := officer_id(worldmap)
+	if hero_id.is_empty():
+		return "정탐 장수 없음"
+	return "정탐 장수 %s(지력 %d)" % [str(worldmap.call("_format_hero_name_by_id", hero_id, hero_id)), WorldMapOfficerDispatch.stat(worldmap.call("_get_hero_entry", hero_id), "intelligence")]
+
+
 ## What happens to the officer after the roll. {outcome: returned / escaped / wounded, busy_turns, escape_chance, escape_roll}
 static func settle_officer(worldmap: Node, hero_id: String, success: bool, escape_roll: int = -1) -> Dictionary:
 	var hero: Dictionary = worldmap.call("_get_hero_entry", hero_id)
