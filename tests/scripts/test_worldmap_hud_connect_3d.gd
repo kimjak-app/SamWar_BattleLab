@@ -377,7 +377,8 @@ func _check_unclaimed() -> void:
 		if variant != "intel window open":
 			_expect(_detail.is_visible_in_tree() and _storage_text().contains(WorldMapUnclaimedCityRules.OWNER_LABEL), "9. %s: city window %s" % [variant, _storage_text().replace("\n", " / ")])
 		var panel: Control = controller.get("_panel") if controller != null else null
-		_expect(panel == null or not panel.visible, "9. %s: unclaimed city -> action menu closed" % variant)
+		# Queue 73b: 상주 is next to 한성 - a sortie target. The menu opens with the battle button alone.
+		_expect(panel != null and panel.visible and (controller.get("_battle_button") as Button).visible and not (controller.get("_spy_button") as Button).visible and not (controller.get("_diplomacy_button") as Button).visible and not (controller.get("_trade_button") as Button).visible, "9. %s: unclaimed sortie target -> action menu with the battle button alone" % variant)
 		var before := _stock(OWN_CITY)
 		controller.call("_on_contextual_action_pressed", "spy")
 		_main.call("_on_spy_action_pressed", "public_support_disrupt")
