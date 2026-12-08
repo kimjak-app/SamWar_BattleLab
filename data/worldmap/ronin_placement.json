@@ -341,54 +341,54 @@
 			"name": "내호아",
 			"roster_faction": "수",
 			"group": "대륙",
-			"rule": 2,
-			"city_id": "changsha",
-			"city_name": "장사"
+			"rule": 3,
+			"city_id": "changan",
+			"city_name": "장안"
 		},
 		{
 			"hero_id": "wei_zheng",
 			"name": "위징",
 			"roster_faction": "당",
 			"group": "대륙",
-			"rule": 2,
-			"city_id": "changsha",
-			"city_name": "장사"
+			"rule": 3,
+			"city_id": "changan",
+			"city_name": "장안"
 		},
 		{
 			"hero_id": "qin_shubao",
 			"name": "진숙보",
 			"roster_faction": "당",
 			"group": "대륙",
-			"rule": 2,
-			"city_id": "changsha",
-			"city_name": "장사"
+			"rule": 3,
+			"city_id": "changan",
+			"city_name": "장안"
 		},
 		{
 			"hero_id": "wei_xu",
 			"name": "위속",
 			"roster_faction": "여포",
 			"group": "대륙",
-			"rule": 2,
-			"city_id": "changsha",
-			"city_name": "장사"
+			"rule": 3,
+			"city_id": "puyang",
+			"city_name": "복양"
 		},
 		{
 			"hero_id": "song_xian",
 			"name": "송헌",
 			"roster_faction": "여포",
 			"group": "대륙",
-			"rule": 2,
-			"city_id": "changsha",
-			"city_name": "장사"
+			"rule": 3,
+			"city_id": "puyang",
+			"city_name": "복양"
 		},
 		{
 			"hero_id": "chen_gui",
 			"name": "진규",
 			"roster_faction": "여포",
 			"group": "대륙",
-			"rule": 2,
-			"city_id": "changsha",
-			"city_name": "장사"
+			"rule": 3,
+			"city_id": "puyang",
+			"city_name": "복양"
 		},
 		{
 			"hero_id": "liu_bing_zhong",
@@ -413,27 +413,27 @@
 			"name": "이광",
 			"roster_faction": "농서",
 			"group": "대륙",
-			"rule": 2,
-			"city_id": "changsha",
-			"city_name": "장사"
+			"rule": 3,
+			"city_id": "longxi",
+			"city_name": "농서"
 		},
 		{
 			"hero_id": "li_ling",
 			"name": "이능",
 			"roster_faction": "농서",
 			"group": "대륙",
-			"rule": 2,
-			"city_id": "changsha",
-			"city_name": "장사"
+			"rule": 3,
+			"city_id": "longxi",
+			"city_name": "농서"
 		},
 		{
 			"hero_id": "li_guangli",
 			"name": "이광리",
 			"roster_faction": "농서",
 			"group": "대륙",
-			"rule": 2,
-			"city_id": "changsha",
-			"city_name": "장사"
+			"rule": 3,
+			"city_id": "longxi",
+			"city_name": "농서"
 		},
 		{
 			"hero_id": "g255_200",

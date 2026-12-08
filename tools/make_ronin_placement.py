@@ -5,7 +5,13 @@
 
 Rule (임시, data/worldmap/officer_actions_tuning.json "ronin"):
   1. the roster faction owns a city now -> that faction's base city (its first city in placement A)
-  2. otherwise -> the unclaimed cities of the same region group, in name order, one after another
+  2. otherwise -> the unclaimed cities of the same region group, in name order, one after another; a city that
+     already holds city_cap (3) ronin is passed over (0 = no cap)
+  3. (queue 77) when every unclaimed city of the group is full -> any city of the group, owned or not, below the cap:
+     first the cities listed for the officer's roster faction in "near_cities" (the nearest in era / faction, in
+     that order), then every city of the group in name order
+  The cap counts every ronin of a city, but it only steers rules 2 and 3: a rule-1 officer stays at the base city
+  of the faction whatever the count is.
 The officers: data/heroes/source/roster_ronin_66_20261208.json (48) and the three who left their garrison in
 queue 60 (EXTRA). Nothing here is hand-placed.
 """
@@ -47,6 +53,23 @@ def build() -> str:
     for hero_id, name, faction in EXTRA:
         assert faction in faction_id_by_name, f"{name}: {faction} owns no city"
         officers.append((hero_id, name, faction, group_of_city_region[cities[base_city[faction_id_by_name[faction]]["city_id"]][1]]))
+    cap = int(rule.get("city_cap", 0))
+    near = rule.get("near_cities", {})
+    for faction, city_ids in near.items():
+        for city_id in city_ids:
+            assert city_id in cities, f"near_cities {faction}: unknown city {city_id}"
+    every: dict[str, list[tuple[str, str]]] = {group: [] for group in rule["region_groups"]}
+    for city_id, (name, region) in cities.items():
+        every[group_of_city_region[region]].append((name, city_id))
+    for group in every:
+        every[group].sort()
+    count: dict[str, int] = {}
+    # the faction-base officers first: they are where they are, and they count against the cap of rules 2 and 3
+    for _hero_id, _name, faction, _group in officers:
+        faction_id = faction_id_by_name.get(faction, "")
+        if faction_id:
+            count[base_city[faction_id]["city_id"]] = count.get(base_city[faction_id]["city_id"], 0) + 1
+    has_room = lambda city_id: cap <= 0 or count.get(city_id, 0) < cap
     turn = {group: 0 for group in unclaimed}
     rows = []
     for hero_id, name, faction, group in officers:
@@ -56,9 +79,21 @@ def build() -> str:
             rows.append({"hero_id": hero_id, "name": name, "roster_faction": faction, "group": group, "rule": 1, "city_id": city["city_id"], "city_name": city["name"]})
             continue
         assert unclaimed[group], f"{name}: no unclaimed city in {group}"
-        city_name, city_id = unclaimed[group][turn[group] % len(unclaimed[group])]
-        turn[group] += 1
-        rows.append({"hero_id": hero_id, "name": name, "roster_faction": faction, "group": group, "rule": 2, "city_id": city_id, "city_name": city_name})
+        placed = None
+        for _step in range(len(unclaimed[group])):   # rule 2: the next unclaimed city with room
+            city_name, city_id = unclaimed[group][turn[group] % len(unclaimed[group])]
+            turn[group] += 1
+            if has_room(city_id):
+                placed = (2, city_id, city_name)
+                break
+        if placed is None:                           # rule 3: the nearest city of the group, then name order
+            wanted = [city_id for city_id in near.get(faction, []) if group_of_city_region[cities[city_id][1]] == group]
+            wanted += [city_id for _name, city_id in every[group] if city_id not in wanted]
+            city_id = next((candidate for candidate in wanted if has_room(candidate)), None)
+            assert city_id is not None, f"{name}: every city of {group} is full"
+            placed = (3, city_id, cities[city_id][0])
+        count[placed[1]] = count.get(placed[1], 0) + 1
+        rows.append({"hero_id": hero_id, "name": name, "roster_faction": faction, "group": group, "rule": placed[0], "city_id": placed[1], "city_name": placed[2]})
     assert len({row["hero_id"] for row in rows}) == len(rows)
     doc = {
         "_note": "임시 규칙 — 아크니멀스 뒤 김작 점검. tools/make_ronin_placement.py 가 만든 파일이다(손으로 고치지 않는다).",

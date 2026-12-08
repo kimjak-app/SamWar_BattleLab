@@ -1,14 +1,14 @@
 extends SceneTree
 
 # Queue 74 [AI_OFFICERS_74]: AI factions use the officer commands (재상 / 등용 / 모병). Real WorldMap.tscn, new game as
-# 조선, fixed seed 74.
+# 조선, fixed seed 9 (74 until queue 77 moved ronin into 농서 / 복양: 촉 and 장각 now ask too, so the rolls shifted).
 #  1. numbers: officer_actions_tuning.json "ai" (임시): at most 2 commands a faction and turn; 등용 needs gold >= cost x 3
 #  2. choosing: the highest sum of the command's stats; a tie goes to the lower id
 #  3. 재상: every AI faction already has a seat from the existing game (aptitude seeding), so nothing is added; a
 #     seat this queue filled is kept only while that officer is still with the faction
 #  4. 등용 conditions: the ronin is in the city, same region group, not waiting, the garrison is not full, and the
 #     city's gold is at least 150 (149 no, 150 yes)
-#  5. the step in the enemy turn (seed 74): 도요토미 at 오사카 sends the 지력+정치 best officer, pays 50 gold from the
+#  5. the step in the enemy turn (seed 9): 도요토미 at 오사카 sends the 지력+정치 best officer, pays 50 gold from the
 #     city, the ronin joins; 모리 at 히로시마 fails and the ronin waits 3 turns; the officers are dispatched
 #  6. 모병: where the existing AI reinforcement raised troops, the 지휘+무력 best free officer leads it and the troops
 #     raised become round(raised x score / 150); not the chancellor, not the officer already sent to 등용
@@ -113,7 +113,7 @@ func _check_step() -> void:
 	var osaka_gold := _gold("osaka")
 	var hiroshima_gold := _gold("hiroshima")
 	var osaka_heroes := (_main.call("_get_city_stationed_hero_ids_for_battle_context", "osaka") as Array).size()
-	WorldMapAiOfficerTurn.set_seed(_main, 74)
+	WorldMapAiOfficerTurn.set_seed(_main, 9)
 	_state()["pending_invasion_event"] = {}
 	var turn := _turn()
 	var turn_controller = _main.call("_ensure_turn_controller")
@@ -127,7 +127,7 @@ func _check_step() -> void:
 	_expect(str(first.get("command", "")) == "recruit" and str(first.get("officer_id", "")) == recruiter and recruiter == "toyotomi_hideyoshi" and str(first.get("city_id", "")) == "osaka" and str(first.get("ronin_id", "")) == "wakisaka_yasuharu",
 		"5. 도요토미 sends its 지력+정치 best officer (%s) to ask 와키자카 at 오사카 %s" % [recruiter, str(first)])
 	_expect(is_equal_approx(float(first.get("chance", 0.0)), WorldMapRecruit.chance_for(_main.call("_get_hero_entry", recruiter))) and is_equal_approx(float(first.get("chance", 0.0)), 0.673), "5. the chance is the player's 등용 chance for that officer (%.3f)" % float(first.get("chance", 0.0)))
-	_expect(str(first.get("outcome", "")) == "joined" and float(first.get("roll", 1.0)) < float(first.get("chance", 0.0)), "5. seed 74: the roll %.3f is under the chance -> joined" % float(first.get("roll", 1.0)))
+	_expect(str(first.get("outcome", "")) == "joined" and float(first.get("roll", 1.0)) < float(first.get("chance", 0.0)), "5. seed 9: the roll %.3f is under the chance -> joined" % float(first.get("roll", 1.0)))
 	_expect(osaka_gold - _gold("osaka") == WorldMapRecruit.gold_cost() and WorldMapRecruit.gold_cost() == 50, "5. 오사카 paid 50 gold (%d -> %d)" % [osaka_gold, _gold("osaka")])
 	_expect(not WorldMapRonin.is_ronin(_main, "wakisaka_yasuharu") and (_main.call("_get_city_stationed_hero_ids_for_battle_context", "osaka") as Array).has("wakisaka_yasuharu") and (_main.call("_get_city_stationed_hero_ids_for_battle_context", "osaka") as Array).size() == osaka_heroes + 1,
 		"5. 와키자카 is no longer a ronin and is stationed at 오사카")
@@ -139,9 +139,13 @@ func _check_step() -> void:
 		"5. the ronin stays, waits %d turns, and the gold is spent all the same" % WorldMapRecruit.cooldown_left(_main, "mori_motokiyo"))
 	var blocked: Array = []
 	for row in rows:
+		if str(row.command) == "recruit":
+			print("[AI_OFFICERS_74] recruit %s %s -> %s chance %.3f roll %.3f %s" % [str(row.faction_id), str(row.city_id), str(row.ronin_id), float(row.chance), float(row.roll), str(row.outcome)])
 		if str(row.command) == "recruit" and not ["toyotomi", "mori"].has(str(row.faction_id)):
 			blocked.append(row.faction_id)
-	_expect(blocked.is_empty(), "5. no other faction could ask (garrison full or another region) %s" % str(blocked))
+	# queue 77: 이광 … wait in 농서 (촉) and 위속 … in 복양 (장각), so those two factions ask as well; with seed 9 both fail
+	_expect(blocked == ["shu", "zhang_jiao"] and WorldMapRonin.city_of(_main, "li_guang") == "longxi" and WorldMapRonin.city_of(_main, "wei_xu") == "puyang",
+		"5. besides 도요토미 and 모리 only 촉 (농서) and 장각 (복양) could ask, and both failed; the rest: garrison full or another region %s" % str(blocked))
 	# 6. 모병
 	var wrong: Array = []
 	var conscripts := 0
@@ -189,7 +193,7 @@ func _check_step() -> void:
 	_state()["pending_invasion_event"] = {}
 	_main.call("_clear_pending_invasion_event_mvp")
 	var turn_result: Dictionary = _state().get("last_turn_resolution_result", {})
-	_expect(str(turn_result.get("ai_officer_summary", "")) == str(result.get("summary", "?")) and str(result.get("summary", "")) == "AI 세력 장수 명령: 등용 2(성공 1) · 모병 %d" % conscripts, "9. the turn result carries the summary: %s" % str(turn_result.get("ai_officer_summary", "")))
+	_expect(str(turn_result.get("ai_officer_summary", "")) == str(result.get("summary", "?")) and str(result.get("summary", "")) == "AI 세력 장수 명령: 등용 4(성공 1) · 모병 %d" % conscripts, "9. the turn result carries the summary: %s" % str(turn_result.get("ai_officer_summary", "")))
 
 
 # ---------------------------------------------------------------- 7

@@ -99,7 +99,7 @@ func _check_placement() -> void:
 			continue
 		var owner := str(_main.call("_get_city_owner_id_for_battle_context", city_id))
 		var owned := not owner.is_empty() and owner != "neutral" and owner != "none"
-		if (int(row.rule) == 1) != owned:
+		if (int(row.rule) == 1 and not owned) or (int(row.rule) == 2 and owned):   # rule 3 (queue 77): owned or not
 			wrong.append("%s: rule %d in %s (owner '%s')" % [str(row.hero_id), int(row.rule), city_id, owner])
 	_expect(wrong.is_empty(), "2. rule 1 = a faction's city, rule 2 = an empty city %s" % str(wrong.slice(0, 8)))
 	var state := WorldMapRonin.state(_main)
