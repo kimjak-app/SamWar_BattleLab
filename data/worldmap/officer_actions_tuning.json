@@ -49,7 +49,7 @@
 		}
 	},
 	"recruit": {
-		"_rule": "임시값(큐 68). 확률 = clamp(base + (지력+정치)/stat_divisor × stat_weight, min, max). 보내는 장수의 능력치. 금 gold_cost, 실패하면 fail_cooldown_turns 턴 동안 그 재야는 다시 등용 불가. require_same_region_group 1 = 성의 지역 무리와 재야 출신 지역 무리가 같아야 한다. respect_garrison_cap 1 = 그 성의 주둔 장수(등용 중 포함)가 주둔 상한에 차 있으면 등용할 수 없다.",
+		"_rule": "임시값(큐 68). 확률 = clamp(base + (지력+정치)/stat_divisor × stat_weight, min, max). 보내는 장수의 능력치. 금 gold_cost, 실패하면 fail_cooldown_turns 턴 동안 그 재야는 다시 등용 불가. require_same_region_group 1 = 성의 지역 무리와 재야 출신 지역 무리가 같아야 한다. region_exempt_factions = 그 검사를 받지 않는 출신 세력(큐 78, 김작 12-08 11:52: 발해 2명은 한반도 출신인데 대륙 성에서 기다린다). respect_garrison_cap 1 = 그 성의 주둔 장수(등용 중 포함)가 주둔 상한에 차 있으면 등용할 수 없다. 큐 78부터 0: 등용은 주둔 상한을 보지 않고, 상한을 넘어 들어온 장수는 그대로 주둔한다(AI 등용도 같은 값).",
 		"base": 0.1,
 		"stat_divisor": 200,
 		"stat_weight": 0.6,
@@ -58,7 +58,8 @@
 		"gold_cost": 50,
 		"fail_cooldown_turns": 3,
 		"require_same_region_group": 1,
-		"respect_garrison_cap": 1
+		"region_exempt_factions": ["발해"],
+		"respect_garrison_cap": 0
 	},
 	"conscript": {
 		"_rule": "임시값(큐 69). 늘어나는 병력 = round(모병 기본량 × (지휘+무력) / score_divisor). 인구 감소 = 늘어난 병력 × population_per_troop, 인구가 모자라면 가능한 만큼만. 금·식량 비용은 기본량 기준 그대로.",

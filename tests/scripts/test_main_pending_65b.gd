@@ -277,6 +277,7 @@ func _check_foreign_city_window() -> void:
 	var service: Object = spy.get("_service")
 	var real_loyalty := int(_main.call("_get_city_loyalty_value", _main.call("_get_city_hud_entry", ENEMY_CITY)))
 	var real_officers: Array = _main.call("_get_city_stationed_hero_ids_for_battle_context", ENEMY_CITY)
+	var seen_count := real_officers.size()   # 6 as the game starts; 고려 may have taken a ronin on by now (queue 78)
 	# before
 	_main.call("_on_city_marker_selected", marker)
 	await process_frame
@@ -293,7 +294,7 @@ func _check_foreign_city_window() -> void:
 	var governor_name := str(_main.call("_format_hero_name_by_id", ENEMY_GOVERNOR, ENEMY_GOVERNOR))
 	_expect(_label(panel, "governor_name_label") == governor_name and _label(panel, "governor_policy_description_label") == "공개 정보: 태수 확인", "9. after: the governor slot names %s (%s)" % [governor_name, _label(panel, "governor_name_label")])
 	_expect(_label(panel, "loyalty_label").begins_with("충성도 %d · " % real_loyalty) and int((panel.get("loyalty_bar") as Range).value) == real_loyalty, "9. after: 충성도 %d (%s)" % [real_loyalty, _label(panel, "loyalty_label")])
-	_expect(real_officers.size() == 6 and rows.size() == 7 and rows[0] == "확인된 장수 6명" and rows.has("GarrisonHero_%s" % ENEMY_GOVERNOR), "9. after: the garrison slot lists the 6 officers seen (%s)" % str(rows))
+	_expect(seen_count >= 6 and rows.size() == seen_count + 1 and rows[0] == "확인된 장수 %d명" % seen_count and rows.has("GarrisonHero_%s" % ENEMY_GOVERNOR), "9. after: the garrison slot lists the %d officers seen (%s)" % [seen_count, str(rows)])
 	var governor_row: Node = (panel.get("_garrison_list_container") as Node).get_node_or_null("GarrisonHero_%s" % ENEMY_GOVERNOR)
 	var stats_label: Node = governor_row.find_child("StatsLabel", true, false) if governor_row != null else null
 	var hero: Dictionary = _main.call("_get_hero_entry", ENEMY_GOVERNOR)
@@ -304,7 +305,7 @@ func _check_foreign_city_window() -> void:
 	# an own city: the dropdown and the policy are back
 	_main.call("_on_city_marker_selected", own_marker)
 	await process_frame
-	_expect((panel.get("governor_assign_option") as Control).visible and (panel.get("governor_policy_option") as Control).visible and not _garrison(panel).has("확인된 장수 6명"), "9. an own city: the governor dropdown and the policy are back")
+	_expect((panel.get("governor_assign_option") as Control).visible and (panel.get("governor_policy_option") as Control).visible and not _garrison(panel).has("확인된 장수 %d명" % seen_count), "9. an own city: the governor dropdown and the policy are back")
 	# 30 turns later
 	var registry: Dictionary = _state().get("city_intel", {})
 	var seen := int((registry.get(ENEMY_CITY, {}) as Dictionary).get("turn", 0))
@@ -313,7 +314,7 @@ func _check_foreign_city_window() -> void:
 	_state()["turn_number"] = seen + fresh - 1
 	_main.call("_on_city_marker_selected", marker)
 	await process_frame
-	_expect(_label(panel, "governor_name_label") == governor_name and _garrison(panel).size() == 7, "9. %d turns old: still shown" % (fresh - 1))
+	_expect(_label(panel, "governor_name_label") == governor_name and _garrison(panel).size() == seen_count + 1, "9. %d turns old: still shown" % (fresh - 1))
 	_state()["turn_number"] = seen + fresh
 	_main.call("_on_city_marker_selected", marker)
 	await process_frame
@@ -327,7 +328,7 @@ func _check_foreign_city_window() -> void:
 	presenter.set("debug_intel_provider", func(city_id: String) -> Dictionary: return revealed if city_id == ENEMY_CITY else {})
 	_main.call("_on_city_marker_selected", marker)
 	await process_frame
-	var reveal_ok := _label(panel, "governor_name_label") == governor_name and _label(panel, "loyalty_label").begins_with("충성도 %d · " % real_loyalty) and _garrison(panel).size() == 7
+	var reveal_ok := _label(panel, "governor_name_label") == governor_name and _label(panel, "loyalty_label").begins_with("충성도 %d · " % real_loyalty) and _garrison(panel).size() == seen_count + 1
 	presenter.set("debug_intel_provider", provider_before)
 	_expect(reveal_ok and (_state().get("city_intel", {}) as Dictionary).is_empty(), "9. the debug reveal shows governor, loyalty and officers on the same path; nothing is saved")
 	_main.call("_on_city_marker_selected", marker)

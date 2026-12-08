@@ -75,6 +75,18 @@ static func ronin_group(ronin_id: String) -> String:
 	return str(WorldMapRonin.row(ronin_id).get("group", ""))
 
 
+## Whether the ronin's home region group lets it be asked from this city. The roster factions named in
+## "region_exempt_factions" are not checked (queue 78: 발해's officers are 한반도 officers waiting in a 대륙 city).
+static func region_ok(city_id: String, ronin_id: String) -> bool:
+	if rule("require_same_region_group", 1.0) <= 0.0:
+		return true
+	var block: Variant = WorldMapOfficerDispatch.tuning().get("recruit", {})
+	var exempt: Variant = (block as Dictionary).get("region_exempt_factions", []) if block is Dictionary else []
+	if exempt is Array and (exempt as Array).has(str(WorldMapRonin.row(ronin_id).get("roster_faction", ""))):
+		return true
+	return not city_group(city_id).is_empty() and city_group(city_id) == ronin_group(ronin_id)
+
+
 static func garrison_cap(city_id: String) -> int:
 	if _garrison_cap.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLACEMENT_PATH))
@@ -137,7 +149,7 @@ static func check(worldmap: Node, city_id: String, ronin_id: String) -> Dictiona
 		reason = "not_own_city"
 	elif WorldMapRonin.city_of(worldmap, ronin_id) != city_id:
 		reason = "not_here"
-	elif rule("require_same_region_group", 1.0) > 0.0 and (city_group(city_id).is_empty() or city_group(city_id) != ronin_group(ronin_id)):
+	elif not region_ok(city_id, ronin_id):
 		reason = "region"
 	elif not pending_for(worldmap, ronin_id).is_empty():
 		reason = "pending"

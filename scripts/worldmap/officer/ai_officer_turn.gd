@@ -244,7 +244,7 @@ static func _seat_chancellor(worldmap: Node, faction_id: String, rows: Array[Dic
 static func recruit_block_reason(worldmap: Node, city_id: String, ronin_id: String) -> String:
 	if WorldMapRonin.city_of(worldmap, ronin_id) != city_id:
 		return "not_here"
-	if WorldMapRecruit.rule("require_same_region_group", 1.0) > 0.0 and (WorldMapRecruit.city_group(city_id).is_empty() or WorldMapRecruit.city_group(city_id) != WorldMapRecruit.ronin_group(ronin_id)):
+	if not WorldMapRecruit.region_ok(city_id, ronin_id):
 		return "region"
 	if WorldMapRecruit.cooldown_left(worldmap, ronin_id) > 0:
 		return "cooldown"

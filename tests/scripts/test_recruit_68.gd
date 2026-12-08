@@ -43,8 +43,12 @@ func _run() -> void:
 		_finish()
 		return
 	_ronin = WorldMapRonin.ids_in_city(_main, CITY)
-	# as the game starts 한성 is full (6 of 6): 등용 is blocked until there is room (reported, Drive 승인요청)
-	_expect(_stationed().size() == CAP and str(WorldMapRecruit.check(_main, CITY, _ronin[0]).reason) == "garrison_full", "0. a new game: 한성's garrison is full, so 등용 is blocked there (stationed %d / cap %d)" % [_stationed().size(), CAP])
+	# as the game starts 한성 is full (6 of 6). Queue 78 (김작 12-08 11:52): 등용 does not look at the cap any more
+	# (respect_garrison_cap 0); the switch itself still blocks at 1, which the checks below use where they say so
+	_expect(_stationed().size() == CAP and WorldMapRecruit.rule("respect_garrison_cap", 1.0) == 0.0 and bool(WorldMapRecruit.check(_main, CITY, _ronin[0]).ok), "0. a new game: 한성's garrison is full and 등용 is open all the same (stationed %d / cap %d, %s)" % [_stationed().size(), CAP, str(WorldMapRecruit.check(_main, CITY, _ronin[0]).reason)])
+	_cap_switch(1)
+	_expect(str(WorldMapRecruit.check(_main, CITY, _ronin[0]).reason) == "garrison_full", "0. with the switch at 1 a full garrison blocks 등용 (stationed %d / cap %d)" % [_stationed().size(), CAP])
+	_cap_switch(0)
 	print("[RECRUIT_68] 한성: stationed %s, ronin %s, gold %d" % [str(_stationed()), str(_ronin), WorldMapRecruit.player_gold(_main)])
 	_check_who()
 	_check_send()
@@ -91,7 +95,8 @@ func _check_who() -> void:
 	_expect(str(away.reason) == "region" and not str(away.text).is_empty(), "2. a ronin from another region group cannot be asked (%s)" % str(away))
 	state["wang_ben"] = home
 	var balhae := WorldMapRonin.ids_in_city(_main, "sanggyeong_yongcheonbu")
-	_expect(balhae.size() == 2 and WorldMapRecruit.city_group("sanggyeong_yongcheonbu") == "대륙" and WorldMapRecruit.ronin_group(balhae[0]) == "한반도", "2. (reported) 발해's 2 ronin are 한반도 officers waiting in a 대륙 city")
+	_expect(balhae.size() == 2 and WorldMapRecruit.city_group("sanggyeong_yongcheonbu") == "대륙" and WorldMapRecruit.ronin_group(balhae[0]) == "한반도", "2. 발해's 2 ronin are 한반도 officers waiting in a 대륙 city")
+	_expect(balhae.all(func(h): return WorldMapRecruit.region_ok("sanggyeong_yongcheonbu", h)) and not WorldMapRecruit.region_ok("sanggyeong_yongcheonbu", _ronin[0]), "2. queue 78: those two are not checked for the region; another 한반도 ronin still is")
 
 
 # ---------------------------------------------------------------- 3
@@ -116,7 +121,11 @@ func _check_send() -> void:
 	_expect(WorldMapRonin.is_ronin(_main, _ronin[0]) and not _stationed().has(_ronin[0]), "3. until the turn ends the ronin is still a ronin")
 	_expect(str(WorldMapRecruit.check(_main, CITY, _ronin[0]).reason) == "pending" and not bool(WorldMapRecruit.start(_main, CITY, _ronin[0], str(officers[1].hero_id)).ok) and WorldMapRecruit.player_gold(_main) == gold - 50, "3. the same ronin cannot be asked twice (no gold taken)")
 	# the garrison cap counts the waiting request too: stationed + pending = the cap -> blocked
-	_expect(_stationed().size() + 1 == CAP and str(WorldMapRecruit.check(_main, CITY, _ronin[1]).reason) == "garrison_full" and not bool(WorldMapRecruit.start(_main, CITY, _ronin[1], str(officers[1].hero_id)).ok), "3. a full garrison (stationed %d + 1 waiting = %d) blocks the next one" % [_stationed().size(), CAP])
+	_expect(_stationed().size() + 1 == CAP and bool(WorldMapRecruit.check(_main, CITY, _ronin[1]).ok), "3. stationed %d + 1 waiting = the cap %d: the next one can be asked all the same" % [_stationed().size(), CAP])
+	_cap_switch(1)
+	var blocked_start := WorldMapRecruit.start(_main, CITY, _ronin[1], str(officers[1].hero_id))
+	_cap_switch(0)
+	_expect(_stationed().size() + 1 == CAP and str(blocked_start.reason) == "garrison_full" and not bool(blocked_start.ok), "3. with the switch at 1 a full garrison (stationed %d + 1 waiting = %d) blocks the next one" % [_stationed().size(), CAP])
 	_make_room(2)
 	_expect(bool(WorldMapRecruit.check(_main, CITY, _ronin[1]).ok), "3. with room again the next ronin can be asked")
 	# no gold
@@ -300,10 +309,16 @@ func _check_window() -> void:
 	list = popup.find_child("RoninList", true, false) as VBoxContainer
 	send = popup.find_child("RecruitRoninButton", true, false) as Button   # the popup's buttons are made again when it opens
 	var foreign := list.get_children().filter(func(line): return line.get_node_or_null("Recruit") != null)
-	_expect(list.get_child_count() == 4 and foreign.is_empty() and not send.visible and (popup.find_child("Body", true, false) as Label).text.contains("내 성의 재야만"), "7. another faction's city: the ronin are listed without 등용 buttons")
+	# (the AI of 신라 may have taken one of the 4 on by now: queue 78 lets a full garrison ask)
+	_expect(list.get_child_count() == WorldMapRonin.ids_in_city(_main, "gyeongju").size() and list.get_child_count() >= 1 and foreign.is_empty() and not send.visible and (popup.find_child("Body", true, false) as Label).text.contains("내 성의 재야만"), "7. another faction's city: the ronin are listed without 등용 buttons")
 
 
 # ---------------------------------------------------------------- helpers
+## respect_garrison_cap for the checks that still show what the switch does (the game ships 0 since queue 78).
+func _cap_switch(value: int) -> void:
+	(WorldMapOfficerDispatch.tuning().get("recruit", {}) as Dictionary)["respect_garrison_cap"] = value
+
+
 func _stationed() -> Array:
 	return (_main.call("_get_city_stationed_hero_ids_for_battle_context", CITY) as Array).map(func(h): return str(h))
 
