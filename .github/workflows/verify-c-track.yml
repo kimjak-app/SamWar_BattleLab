@@ -471,7 +471,8 @@ jobs:
           for test_script in "${tests[@]}"; do
             if (( index % SHARD_COUNT == SHARD )); then
               echo "===== $test_script (shard $SHARD) ====="
-              timeout 300s godot --headless --path . --script "res://$test_script"
+              # 480 s: the worldmap tests that end 30 real turns (test_chancellor_72: 282 s on 65b, over 300 s on 73b)
+              timeout 480s godot --headless --path . --script "res://$test_script"
             fi
             index=$((index + 1))
           done

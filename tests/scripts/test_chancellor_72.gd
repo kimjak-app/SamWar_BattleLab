@@ -365,6 +365,10 @@ func _round_trip() -> bool:
 func _end_turn() -> void:
 	var turn_controller = _main.call("_ensure_turn_controller")
 	_state()["pending_invasion_event"] = {}
+	# Queue 75: the AI invades from turn 6 (battles, a lost city). This test is about the chancellor alone, so the turn's
+	# invasion step is marked as already done (the game's own "one roll a turn" gate); it also keeps the 31 turn ends
+	# of this test inside the CI time limit.
+	_state()["enemy_invasion_roll_turn"] = maxi(1, int(_state().get("turn_number", 1)))
 	turn_controller.call("request_end_turn")
 	turn_controller.call("finish_enemy_turn")
 	_state()["pending_invasion_event"] = {}

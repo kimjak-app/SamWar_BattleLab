@@ -143,32 +143,48 @@ static func defence_of(main: Node, city_id: String) -> int:
 
 
 ## The officers of a city that can leave on an expedition: stationed, not captured / dispatched, not the chancellor.
-static func free_officer_ids(main: Node, city_id: String) -> Array[String]:
+## memo: one list of invasions asks the same faction seat and the same source city many times (a seat lookup reads
+## every officer of the faction), so the answers of one pass are kept in it. null = no memory.
+static func free_officer_ids(main: Node, city_id: String, memo_variant: Variant = null) -> Array[String]:
+	var memo: Dictionary = memo_variant if memo_variant is Dictionary else {}
+	var key := "free:" + city_id
+	if memo.has(key):
+		return memo[key]
 	var owner_id := _owner(main, city_id)
-	var seat := WorldMapAiOfficerTurn.chancellor_id(main, owner_id) if not owner_id.is_empty() else ""
+	var seat_key := "seat:" + owner_id
+	if not memo.has(seat_key):
+		memo[seat_key] = WorldMapAiOfficerTurn.chancellor_id(main, owner_id) if not owner_id.is_empty() else ""
+	var seat := str(memo[seat_key])
 	var result: Array[String] = []
 	for hero_id_variant in main.call("_get_t03_eligible_city_hero_ids", city_id):
 		var hero_id := str(hero_id_variant)
 		if hero_id != seat and not WorldMapOfficerDispatch.is_busy(main, hero_id):
 			result.append(hero_id)
+	memo[key] = result
 	return result
 
 
 ## The officers that go: the free ones in the city's own order, all but leave_officers of them.
-static func expedition_officer_ids(main: Node, city_id: String) -> Array[String]:
-	var free := free_officer_ids(main, city_id)
+static func expedition_officer_ids(main: Node, city_id: String, memo: Variant = null) -> Array[String]:
+	var free := free_officer_ids(main, city_id, memo)
 	return free.slice(0, maxi(0, free.size() - leave_officers()))
 
 
 ## Troops the city would send now: all but one, cut down to what its food carries and its officers can lead.
-static func expedition_troops(main: Node, city_id: String) -> int:
-	var officers := expedition_officer_ids(main, city_id)
-	if officers.is_empty():
-		return 0
-	main.call("_ensure_city_supply_resource_defaults", city_id)
-	var by_food := int(floor(float(int(main.call("_get_t03_city_food_total", city_id))) / maxf(0.000001, food_per_troop()))) if food_per_troop() > 0.0 else 2147483647
-	var limit := mini(maxi(0, _troops(main, city_id) - 1), by_food)
-	return int(main.call("_sum_troop_allocation", main.call("_build_command_limit_troop_allocation_for_heroes", officers, limit, city_id)))
+static func expedition_troops(main: Node, city_id: String, memo_variant: Variant = null) -> int:
+	var memo: Dictionary = memo_variant if memo_variant is Dictionary else {}
+	var key := "expedition:" + city_id
+	if memo.has(key):
+		return int(memo[key])
+	var officers := expedition_officer_ids(main, city_id, memo)
+	var troops := 0
+	if not officers.is_empty():
+		main.call("_ensure_city_supply_resource_defaults", city_id)
+		var by_food := int(floor(float(int(main.call("_get_t03_city_food_total", city_id))) / maxf(0.000001, food_per_troop()))) if food_per_troop() > 0.0 else 2147483647
+		var limit := mini(maxi(0, _troops(main, city_id) - 1), by_food)
+		troops = int(main.call("_sum_troop_allocation", main.call("_build_command_limit_troop_allocation_for_heroes", officers, limit, city_id)))
+	memo[key] = troops
+	return troops
 
 
 ## Troops an expedition needs against a defence: ceil(defence x ratio).
@@ -185,7 +201,8 @@ static func _is_player_ally(main: Node, faction_id: String) -> bool:
 
 
 ## "" when attacker_city may invade defender_city now, else the first rule it fails (REASON_*).
-static func block_reason(main: Node, attacker_city_id: String, defender_city_id: String) -> String:
+static func block_reason(main: Node, attacker_city_id: String, defender_city_id: String, memo_variant: Variant = null) -> String:
+	var memo: Dictionary = memo_variant if memo_variant is Dictionary else {}
 	if main == null or attacker_city_id.is_empty() or defender_city_id.is_empty() or attacker_city_id == defender_city_id:
 		return REASON_PAIR
 	if not bool(main.call("_has_city_for_battle_context", attacker_city_id)) or not bool(main.call("_has_city_for_battle_context", defender_city_id)):
@@ -206,11 +223,11 @@ static func block_reason(main: Node, attacker_city_id: String, defender_city_id:
 		return REASON_TROOPS
 	if not has_strength(source_troops, defence_of(main, defender_city_id)):
 		return REASON_RATIO
-	if not has_officers(free_officer_ids(main, attacker_city_id).size()):
+	if not has_officers(free_officer_ids(main, attacker_city_id, memo).size()):
 		return REASON_OFFICERS
 	if not defender_owner.is_empty() and (main.call("_get_t03_eligible_city_hero_ids", defender_city_id) as Array).is_empty():
 		return REASON_DEFENDER
-	var deployable := expedition_troops(main, attacker_city_id)
+	var deployable := expedition_troops(main, attacker_city_id, memo)
 	if int(main.call("_get_city_supply_resource_amount", attacker_city_id, "gold")) < min_gold():
 		return REASON_GOLD
 	if deployable < expedition_needed(defence_of(main, defender_city_id)):
@@ -220,8 +237,8 @@ static func block_reason(main: Node, attacker_city_id: String, defender_city_id:
 	return REASON_OK
 
 
-static func is_pair_eligible(main: Node, attacker_city_id: String, defender_city_id: String) -> bool:
-	return block_reason(main, attacker_city_id, defender_city_id).is_empty()
+static func is_pair_eligible(main: Node, attacker_city_id: String, defender_city_id: String, memo: Variant = null) -> bool:
+	return block_reason(main, attacker_city_id, defender_city_id, memo).is_empty()
 
 
 static func _candidate(main: Node, attacker_city_id: String, defender_city_id: String) -> Dictionary:
@@ -236,7 +253,8 @@ static func _candidate(main: Node, attacker_city_id: String, defender_city_id: S
 
 
 ## The one invasion a faction would start now: its best eligible (source, target). {} = none.
-static func pick_for_faction(main: Node, faction_id: String) -> Dictionary:
+static func pick_for_faction(main: Node, faction_id: String, memo_variant: Variant = null) -> Dictionary:
+	var memo: Dictionary = memo_variant if memo_variant is Dictionary else {}
 	var best := {}
 	for attacker_city_variant in main.call("_get_enemy_owned_city_ids_for_faction", faction_id):
 		var attacker_city_id := str(attacker_city_variant)
@@ -244,7 +262,7 @@ static func pick_for_faction(main: Node, faction_id: String) -> Dictionary:
 			continue
 		for defender_city_variant in main.call("_get_city_neighbors_mvp", attacker_city_id):
 			var defender_city_id := str(defender_city_variant)
-			if not is_pair_eligible(main, attacker_city_id, defender_city_id):
+			if not is_pair_eligible(main, attacker_city_id, defender_city_id, memo):
 				continue
 			var candidate := _candidate(main, attacker_city_id, defender_city_id)
 			if best.is_empty() or is_better(candidate, best):
@@ -257,8 +275,9 @@ static func invasion_pairs(main: Node) -> Array[Dictionary]:
 	var pairs: Array[Dictionary] = []
 	if main == null or per_faction_per_turn() <= 0:
 		return pairs
+	var memo := {}
 	for faction_variant in main.call("_get_enemy_faction_ids_for_turn_mvp"):
-		var pick := pick_for_faction(main, str(faction_variant))
+		var pick := pick_for_faction(main, str(faction_variant), memo)
 		if not pick.is_empty():
 			pairs.append(pick)
 	return pairs
