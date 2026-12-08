@@ -6,7 +6,8 @@ extends SceneTree
 #     already has wood 7 keeps 7; a saved stock without the keys is closed at 0 and the seeder leaves it at 0
 #  2. new game, the real city stocks after apply_new_game: 한성 20/20/0, 평양 60/40/60, 상도 40/80/100,
 #     전주 40/20/20, an unclaimed city 0/0/0; every one of the 65 cities = its seed x 20, silk 0;
-#     gold / food / salt stock as before (the food and salt rules are not touched)
+#     gold / food / salt stock as before (the food and salt rules are not touched; queue 73b: an empty city
+#     holds the militia's stores, rice 60 / salt 6)
 #  3. 한성 governor = yi_sun_sin, its five heroes as before, 163 stationed heroes, no duplicate
 #  4. save -> load: a changed wood stock stays; a save without wood / iron / horses keys (written before queue 54)
 #     loads with 0, not with the new-game stock
@@ -118,7 +119,13 @@ func _check_new_game_stock() -> void:
 			bad.append("%s silk %s" % [city_id, storage.get("silk")])
 		# the rules that are not touched: gold = city gold, food split = city food, salt = seed x 20
 		var food := int(storage.get("rice", 0)) + int(storage.get("barley", 0)) + int(storage.get("seafood", 0))
-		if int(storage.get("gold", -1)) != int(entry.get("gold", 0)) or food != int(entry.get("food", 0)) or int(storage.get("salt", -1)) != int(seed.get("salt", 0)) * service.INITIAL_SALT_PER_RESOURCE_RATING:
+		var want_food := int(entry.get("food", 0))
+		var want_salt := int(seed.get("salt", 0)) * service.INITIAL_SALT_PER_RESOURCE_RATING
+		if str(entry.get("owner", "")).is_empty():
+			# Queue 73b: an empty city keeps the militia's own stores (임시: rice 60, salt 6), never less.
+			want_food = maxi(want_food, int(WorldMapEmptyCityMilitia.supply_floor().rice))
+			want_salt = maxi(want_salt, int(WorldMapEmptyCityMilitia.supply_floor().salt))
+		if int(storage.get("gold", -1)) != int(entry.get("gold", 0)) or food != want_food or int(storage.get("salt", -1)) != want_salt:
 			bad.append("%s gold / food / salt %s / %d / %s" % [city_id, storage.get("gold"), food, storage.get("salt")])
 	_expect(hud.size() == 65 and bad.is_empty(), "2. 65 cities: wood / iron / horses = seed x %d, silk 0, gold / food / salt as before %s" % [RATE, str(bad.slice(0, 6))])
 	_expect(nonzero > 0 and unclaimed_nonzero.is_empty(), "2. the 9 unclaimed cities start with 0 / 0 / 0 (their seeds are 0) %s" % str(unclaimed_nonzero.slice(0, 6)))

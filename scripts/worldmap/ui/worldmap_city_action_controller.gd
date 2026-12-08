@@ -130,12 +130,21 @@ func _on_city_selected(marker: Node) -> void:
 
 	_selected_marker = marker as Node2D
 	var owner_faction_id := str(marker.get("owner_faction_id"))
-	if owner_faction_id.is_empty() or owner_faction_id == _get_player_faction_id():
+	if owner_faction_id == _get_player_faction_id():
+		_hide_menu()
+		return
+	# Queue 73b: an empty city (빈 성) is a sortie target only - no spy, diplomacy or trade with nobody. The menu
+	# opens with the battle button alone when the sortie is possible, and stays closed otherwise.
+	var empty_city := WorldMapUnclaimedCityRules.is_unclaimed_owner(owner_faction_id)
+	if empty_city and not (world_map != null and world_map.has_method("_can_player_attack_city") and bool(world_map.call("_can_player_attack_city", str(marker.get("city_id"))))):
 		_hide_menu()
 		return
 
 	if _panel == null:
 		return
+	for button in [_spy_button, _diplomacy_button, _trade_button]:
+		if button != null:
+			button.visible = not empty_city
 	_panel.visible = true
 	_sync_battle_button_state()
 	_layout_menu()
@@ -220,8 +229,8 @@ func _on_contextual_action_pressed(action_type: String) -> void:
 	if world_map == null or _selected_marker == null:
 		return
 	var target_city_id := str(_selected_marker.get("city_id"))
-	if target_city_id.is_empty():
-		return
+	if target_city_id.is_empty() or WorldMapUnclaimedCityRules.is_unclaimed_owner(_selected_marker.get("owner_faction_id")):
+		return   # Queue 73b: nothing but the sortie on an empty city
 	if ["diplomacy", "spy", "trade"].has(action_type):
 		var result: Dictionary = world_map.call("open_contextual_worldmap_action", action_type, target_city_id)
 		if not bool(result.get("ok", false)):

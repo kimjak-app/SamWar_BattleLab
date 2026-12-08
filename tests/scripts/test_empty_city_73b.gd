@@ -6,6 +6,8 @@ extends SceneTree
 #     entry, not in the design list of 296, no runtime state)
 #  2. the attack window: an empty city next to a 조선 city is a target; one with no 조선 neighbour is refused for the
 #     neighbour reason; an own city is still refused ("적 도시 또는 빈 성만")
+#     the city menu on an empty sortie target shows the battle button alone (enabled); on a far empty city it stays
+#     closed; on an enemy city it shows all four again
 #  3. the battle context against an empty city: one defender "의병장" with the low tuning stats, 100 troops, no owner
 #  4. a lost attack: the city stays empty, the militia keeps what the battle left, no hero state appears for the
 #     leader; a turn end grows a cut-down militia back by 20 (never above 100) and refills its rice
@@ -18,6 +20,7 @@ const WORLDMAP_SCENE_PATH := "res://WorldMap.tscn"
 const BATTLE_SCENE_PATH := "res://scenes/battle/Battle_Main.tscn"
 const RESULT_META_KEY := "samwar_worldmap_battle_result"
 const Militia := preload("res://scripts/worldmap/military/empty_city_militia.gd")
+const CityActionController := preload("res://scripts/worldmap/ui/worldmap_city_action_controller.gd")
 
 var _checks := 0
 var _failures: Array[String] = []
@@ -59,6 +62,7 @@ func _run() -> void:
 		return
 	var source := str(_main.call("_find_player_attack_source_city", target))
 	_expect(not source.is_empty() and str(_main.call("_get_city_owner_id_for_battle_context", source)) == player_faction, "2. the sortie leaves from a 조선 city (%s -> %s)" % [source, target])
+	await _check_menu(target, far)
 	_check_context(source, target)
 
 	# ---- 4: a lost attack
@@ -135,6 +139,47 @@ func _check_new_game(empty_ids: Array[String]) -> void:
 	_expect(not HeroDesignDataRegistry.get_all_hero_ids().has(Militia.LEADER_ID) and HeroDesignDataRegistry.get_all_hero_ids().size() == HeroDesignDataRegistry.EXPECTED_HERO_COUNT, "1. the leader is not in the design list (%d heroes)" % HeroDesignDataRegistry.get_all_hero_ids().size())
 	_expect(not HeroDefinitionRegistry.HERO_DATA.has(Militia.LEADER_ID), "1. the leader is not in the hero registry")
 	_expect(not HeroDesignDataRegistry.register_battle_only_officer("yi_sun_sin", "x", {"leadership": 1}, "infantry") and int(HeroDesignDataRegistry.get_base_stats("yi_sun_sin").get("stats", {}).get("leadership", 0)) > 1, "1. a real hero can not be replaced by a battle-only officer")
+
+
+# ---------------------------------------------------------------- 2 (menu)
+func _check_menu(target: String, far: String) -> void:
+	var controller := _find_controller(_main)
+	_expect(controller != null, "2. city action controller found")
+	if controller == null:
+		return
+	var markers: Dictionary = _main.get("_city_markers_by_id")
+	var panel: Control = controller.get("_panel")
+	var extra: Array = [controller.get("_spy_button"), controller.get("_diplomacy_button"), controller.get("_trade_button")]
+	var battle: Button = controller.get("_battle_button")
+	markers[target].city_selected.emit(markers[target])
+	await process_frame
+	await process_frame
+	_expect(panel.visible and not extra.any(func(button): return (button as Button).visible) and battle.visible, "2. the menu on the empty sortie target shows the battle button alone")
+	_expect(not battle.disabled, "2. the battle button on the empty sortie target is enabled ('%s')" % battle.tooltip_text)
+	if not far.is_empty():
+		markers[far].city_selected.emit(markers[far])
+		await process_frame
+		_expect(not panel.visible, "2. the menu stays closed on an empty city that can not be reached")
+	var enemy_id := ""
+	for city_id in markers.keys():
+		if bool(_main.call("_is_city_owned_by_enemy_mvp", str(city_id))):
+			enemy_id = str(city_id)
+			break
+	if not enemy_id.is_empty():
+		markers[enemy_id].city_selected.emit(markers[enemy_id])
+		await process_frame
+		_expect(panel.visible and extra.all(func(button): return (button as Button).visible) and battle.visible, "2. the menu on an enemy city shows all four buttons again (%s)" % enemy_id)
+	controller.call("_hide_menu")
+
+
+func _find_controller(node: Node) -> Node:
+	if node.get_script() == CityActionController:
+		return node
+	for child in node.get_children():
+		var found := _find_controller(child)
+		if found != null:
+			return found
+	return null
 
 
 # ---------------------------------------------------------------- 3

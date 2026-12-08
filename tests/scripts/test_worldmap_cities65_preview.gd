@@ -111,7 +111,8 @@ func _check_roster() -> void:
 		var entry: Dictionary = _main.call("_get_city_hud_entry", city_id)
 		var want_owner := str(_placed.get(city_id, ""))
 		if want_owner.is_empty():
-			_expect(str(entry.get("owner", "x")) == "" and int(entry.get("troops", -1)) == 0, "1. new %s: owner \"\" and 0 troops" % city_id)
+			# Queue 73b: an empty city holds its militia (임시 100) instead of 0 troops.
+			_expect(str(entry.get("owner", "x")) == "" and int(entry.get("troops", -1)) == WorldMapEmptyCityMilitia.full_troops(), "1. new %s: owner \"\" and the militia troops" % city_id)
 		else:
 			_expect(str(entry.get("owner", "")) == want_owner and int(entry.get("troops", 0)) > 0, "1. new %s: placed for %s with troops" % [city_id, want_owner])
 		_expect(str(markers[city_id].owner_faction_id) == want_owner and not (markers[city_id].neighbors as Array).is_empty(), "1. new %s marker: owner %s, with 0.7 links" % [city_id, want_owner])
@@ -194,12 +195,16 @@ func _check_menu_switch() -> void:
 	markers[empty_id].city_selected.emit(markers[empty_id])
 	await process_frame
 	_expect(str(_main.get("selected_city_id")) == empty_id, "8. selection switched to the unclaimed city")
-	_expect(not panel.visible and controller.get("_selected_marker") == null, "8. menu closed on the unclaimed city")
+	# Queue 73b: 상주 is next to 한성, so the menu opens for the sortie - with the battle button alone.
+	_expect(panel.visible and controller.get("_selected_marker") == markers[empty_id], "8. the menu opens on the unclaimed city next to 한성 (sortie target)")
+	_expect(not (controller.get("_spy_button") as Button).visible and not (controller.get("_diplomacy_button") as Button).visible and not (controller.get("_trade_button") as Button).visible and (controller.get("_battle_button") as Button).visible, "8. on the unclaimed city only the battle button shows")
 	var before := JSON.stringify(_main.call("_serialize_worldmap_state"))
 	controller.call("_on_contextual_action_pressed", "spy")
-	controller.call("_on_battle_pressed")
-	_expect(JSON.stringify(_main.call("_serialize_worldmap_state")) == before, "8. no action of the previous city runs")
-	_expect(not str(_main.call("_get_player_attack_block_reason", empty_id)).is_empty(), "8. the unclaimed city cannot be attacked")
+	controller.call("_on_contextual_action_pressed", "diplomacy")
+	_expect(JSON.stringify(_main.call("_serialize_worldmap_state")) == before, "8. spy / diplomacy do nothing on the unclaimed city")
+	# Queue 73b: an empty city is a sortie target; it is refused only when no own city is next to it.
+	var empty_reason := str(_main.call("_get_player_attack_block_reason", empty_id))
+	_expect(empty_reason.is_empty() or empty_reason == "인접한 아군 도시가 없습니다.", "8. the unclaimed city is a sortie target unless no own city is next to it ('%s')" % empty_reason)
 	markers.pyeongyang.city_selected.emit(markers.pyeongyang)
 	await process_frame
 	_expect(panel.visible and controller.get("_selected_marker") == markers.pyeongyang and str(_main.get("selected_city_id")) == "pyeongyang", "8. back on 평양: menu normal")
@@ -278,8 +283,10 @@ func _check_exclusions(tag: String) -> void:
 		for action_id in ["gather_info", "public_support_disrupt", "loyalty_disrupt", "revolt_instigate", "wedge"]:
 			if bool((_main.call("_validate_spy_action", action_id, city_id) as Dictionary).get("ok", false)):
 				hits.append(["spy", action_id, city_id])
-		if str(_main.call("_get_player_attack_block_reason", city_id)).is_empty():
-			hits.append(["sortie", city_id])
+		# Queue 73b: the sortie is no longer an exclusion - an empty city is refused only for the missing neighbour.
+		var sortie_reason := str(_main.call("_get_player_attack_block_reason", city_id))
+		if not sortie_reason.is_empty() and sortie_reason != "인접한 아군 도시가 없습니다.":
+			hits.append(["sortie_reason", city_id, sortie_reason])
 	var gather: Dictionary = _main.call("_validate_spy_action", "gather_info", EMPTY_CITY)
 	_expect(str(gather.get("reason", "")) == WorldMapUnclaimedCityRules.REJECT_REASON, "%s: spy on 상주 refused as unclaimed (%s)" % [tag, str(gather.get("reason", ""))])
 	for city_id in _main.call("_get_player_city_ids_for_national_stock_mvp"):
