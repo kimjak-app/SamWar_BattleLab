@@ -596,7 +596,8 @@ func _refresh_military_line() -> void:
 		return
 	var troops := int(world_map.call("_get_city_troops_for_battle_context", city_id))
 	var last: Dictionary = (world_map.get("_player_state") as Dictionary).get("last_recruitment_result", {})
-	var line := "%s · 병력 %d · 인구 %d" % [str(world_map.call("_format_city_name_by_id", city_id, city_id)), troops, int((world_map.call("_get_city_hud_entry", city_id) as Dictionary).get("population", 0))]
+	# Queue 79: "+600/턴" (what this turn end adds; +0 on a turn the city conscripted) or "최대" at the cap
+	var line := "%s · 병력 %d · 인구 %d (%s)" % [str(world_map.call("_format_city_name_by_id", city_id, city_id)), troops, int((world_map.call("_get_city_hud_entry", city_id) as Dictionary).get("population", 0)), WorldMapPopulationRegen.label(world_map, city_id)]
 	var chosen := _officer_picker.get_selected_hero_id()
 	if not chosen.is_empty():
 		var military: Object = world_map.call("_ensure_military_controller")

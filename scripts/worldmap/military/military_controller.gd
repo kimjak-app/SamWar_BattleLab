@@ -311,6 +311,7 @@ func recruit_troops(city_id: String, amount: int) -> bool:
 	var before_population := int(plan.get("population", 0))
 	city_state["population"] = maxi(0, before_population - int(plan.get("population_cost", 0)))
 	(_host.get("_city_runtime_states") as Dictionary)[city_id] = city_state
+	WorldMapPopulationRegen.note_conscript(_host, city_id, before_population, int(city_state["population"]))   # Queue 79: no regrowth on a 모병 turn
 	var officer_id := str(plan.get("officer_id", ""))
 	WorldMapOfficerDispatch.dispatch(_host, officer_id, CONSCRIPT_COMMAND)
 	state["last_recruitment_result"] = {

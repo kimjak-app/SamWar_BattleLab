@@ -104,6 +104,12 @@
 		"min_population": 8000,
 		"redirect_when_blocked": 1
 	},
+	"population": {
+		"_rule": "임시값(큐 79, 김작 12-08 17:20 A · 클코치 초안 Drive 327). 턴 끝에 성마다(플레이어·AI·빈 성 같은 함수) 인구 회복 = round(처음 인구 × regen_rate × 민심 배수), 민심 배수 = support_base + 민심 ÷ support_divisor (민심 0 → ×0.5, 50 → ×1.0, 100 → ×1.5; 민심 값이 없는 성은 ×1.0). 상한 = 처음 인구 × (1 + 인구 정책 연구 보너스). 그 턴에 모병한 성(플레이어 모병, AI 증원·모병)은 회복 없음. 빈 성(처음 인구 1,000)도 같은 규칙. 세율과는 묶지 않는다.",
+		"regen_rate": 0.02,
+		"support_base": 0.5,
+		"support_divisor": 100
+	},
 	"ai_invasion": {
 		"_rule": "임시값(큐 75, 클코치 초안 · 김작 12-08 11:16). AI 세력은 기본 전력을 갖추면 이웃 성(빈 성 포함)으로 침공한다. 출발 성 병력 ≥ min_source_troops 그리고 ≥ 대상 수비 × strength_ratio(빈 성은 의병 정원 기준), 출정 병력 = 군량이 감당하는 만큼(군량 ÷ food_per_troop, 성 병력 − 1, 장수 통솔 한도 중 작은 값)이고 그 출정 병력만으로 대상 수비 × strength_ratio 이상이어야 한다(남은 병력은 성에 남음), 금 ≥ min_gold, 출정 가능한 장수(파견 중·재상 제외) ≥ min_officers, 그중 leave_officers명은 성에 남는다. 첫 peace_turns턴은 침공 없음, 세력당 한 턴 per_faction_per_turn회. 대상은 (수비 ÷ 내 병력)이 가장 낮은 이웃, 같으면 빈 성 먼저. turn_chance는 그 턴에 침공이 일어날 확률(1 = 항상; 클코드가 넣은 값), max_reports_per_turn은 한 턴에 영상으로 보여 주는 AI 전투 보고 수(나머지는 턴 문장에 건수만; 클코드가 넣은 값).",
 		"min_source_troops": 200,

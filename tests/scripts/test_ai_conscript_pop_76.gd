@@ -15,7 +15,8 @@ extends SceneTree
 #  6. the player is untouched: a 조선 city's population and troops do not change in the AI's step, and the player's
 #     own 모병 has no floor
 #  7. a 12-turn run of the real turn end: over all AI cities the population fell by exactly 10 x the troops the AI
-#     raised; no city raised troops below the floor; no population is negative
+#     raised, less the people who grew back at the turn ends (queue 79); no city raised troops below the floor;
+#     no population is negative
 # The 30-turn table of the report: tools/measure_ai_conscript_pop_76.gd (not in CI - 30 real turns are too long).
 
 const WORLDMAP_SCENE_PATH := "res://WorldMap.tscn"
@@ -159,6 +160,7 @@ func _check_turns(turns: int) -> void:
 	var lines: Array[String] = ["[AI_CONSCRIPT_POP_76] real turn ends (seed 76): turn | AI cities that raised troops | led by an officer | troops raised | population spent | cities below the floor | AI population total"]
 	var player_population := _population(PLAYER_CITY)
 	var total_raised := 0
+	var total_regrown := 0   # queue 79: the people the turn ends gave back to the AI's and the empty cities
 	var start_total := _ai_population_total()
 	var wrong: Array = []
 	var below_floor_raised: Array = []
@@ -201,12 +203,16 @@ func _check_turns(turns: int) -> void:
 			first_turn_rows = cities
 			_expect(_troops(PLAYER_CITY) == player_troops and _population(PLAYER_CITY) == player_population, "6. 한성 is untouched by the AI's step (troops %d, population %d)" % [_troops(PLAYER_CITY), _population(PLAYER_CITY)])
 		total_raised += raised
+		var gains: Dictionary = WorldMapPopulationRegen.ledger(_main).get("gains", {})
+		for city_id in gains:
+			if not bool(_main.call("_is_city_owned_by_player_mvp", str(city_id))):
+				total_regrown += int(gains[city_id])
 		lines.append("  %d | %d | %d | %d | %d | %d | %d" % [turn, cities, led.size(), raised, spent, blocked, _ai_population_total()])
 	print("\n".join(lines))
 	_expect(first_turn_rows >= 40, "3. on the first turn %d AI cities raised troops and paid for them" % first_turn_rows)
 	_expect(wrong.is_empty(), "3. every AI city that raised troops lost exactly raised x 10 people; officer-led ones follow the player's formula %s" % str(wrong.slice(0, 3)))
 	_expect(below_floor_raised.is_empty(), "7. no city raised troops below the floor %s" % str(below_floor_raised.slice(0, 3)))
-	_expect(start_total - _ai_population_total() == total_raised * 10 and total_raised > 0, "7. over %d turns the AI cities' population fell by exactly 10 x the %d troops raised (%d -> %d)" % [turns, total_raised, start_total, _ai_population_total()])
+	_expect(start_total - _ai_population_total() == total_raised * 10 - total_regrown and total_raised > 0, "7. over %d turns the AI cities' population fell by exactly 10 x the %d troops raised, less the %d people who grew back (queue 79) (%d -> %d)" % [turns, total_raised, total_regrown, start_total, _ai_population_total()])
 	var negative: Array = []
 	for city_id in _main.get("CITY_HUD_DATA"):
 		if _population(str(city_id)) < 0:

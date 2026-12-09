@@ -317,6 +317,7 @@ static func _conscript(worldmap: Node, faction_id: String, action: Dictionary, r
 	var after := int(city["troops"])
 	var raised := maxi(0, after - before)
 	city["population"] = maxi(0, population - raised * WorldMapMilitaryController.get_population_per_troop())
+	WorldMapPopulationRegen.note_conscript(worldmap, city_id, population, int(city["population"]))   # Queue 79: no regrowth on a 모병 turn
 	step.cities_changed = true
 	(step.population as Array).append({"faction_id": faction_id, "city_id": city_id, "blocked": false, "amount": raised, "population_before": population, "population_after": int(city["population"])})
 	if officer.is_empty():

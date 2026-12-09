@@ -176,6 +176,7 @@ static func apply_new_game(main: Node) -> bool:
 	main.set("_hero_runtime_states", hero_states)
 	main.set("_player_state", player_state)
 	WorldMapEmptyCityMilitia.seed_cities(main)   # Queue 73b: every empty city starts with its militia
+	WorldMapPopulationRegen.start_new_game(main)   # Queue 79: the placed populations are the initial ones
 	print("[PLACEMENT_A] cities=%d factions=%d legacy_heroes=%d" % [placement.city_order.size(), placement.faction_ids.size(), hero_states.size()])
 	return true
 
@@ -184,6 +185,11 @@ static func apply_new_game(main: Node) -> bool:
 ## are put back. Owner, troops, garrison and the stock (resource_stock, queue 47: the saved stock wins over the start
 ## values) come from the save and are not touched. Does nothing for an old (pre-A) save.
 static func restore_static_values(main: Node) -> void:
+	_restore_static_values(main)
+	WorldMapPopulationRegen.restore_after_load(main)   # Queue 79: the saved populations (the city payload has none)
+
+
+static func _restore_static_values(main: Node) -> void:
 	var player_state: Dictionary = main.get("_player_state")
 	if str(player_state.get("world_placement_id", "")) != PLACEMENT_ID:
 		return

@@ -174,6 +174,7 @@ func finish_enemy_turn() -> void:
 	var officer_results := _resolve_officer_actions(source_turn)
 	if get_parent() != null:
 		WorldMapEmptyCityMilitia.apply_turn_end(get_parent())   # Queue 73b: empty-city militia grows back
+		WorldMapPopulationRegen.apply_turn_end(get_parent(), source_turn)   # Queue 79: every city's population grows back
 	advance_world_turn()
 	set_phase(PHASE_PLAYER)
 	_do("evaluate_outcome")

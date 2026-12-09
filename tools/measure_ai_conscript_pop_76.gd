@@ -5,6 +5,7 @@ extends SceneTree
 #   godot --headless --path . --script res://tools/measure_ai_conscript_pop_76.gd
 #   AI_MIN_POPULATION=4000 godot ...   (tries another ai_conscript.min_population without touching the tuning file)
 #   AI_REDIRECT=0 (ai_conscript.redirect_when_blocked off), AI_SIM_TURNS=30 (default)
+#   POP_REGEN_RATE=0.03 (queue 79: tries another population.regen_rate; 0 = no regrowth, the queue 76 table)
 # Output: "[AI_POP_76] ..." lines: one a turn, one a faction, and a summary.
 
 const WORLDMAP_SCENE_PATH := "res://WorldMap.tscn"
@@ -39,7 +40,12 @@ func _run() -> void:
 		var block2: Dictionary = tuning2.get("ai_conscript", {})
 		block2["redirect_when_blocked"] = int(OS.get_environment("AI_REDIRECT"))
 		tuning2["ai_conscript"] = block2
-	print("[AI_POP_76] min_population=%d redirect=%s population_per_troop=%d turns=%d" % [WorldMapAiOfficerTurn.min_population(), str(WorldMapAiOfficerTurn.redirect_when_blocked()), WorldMapMilitaryController.get_population_per_troop(), turns])
+	if not OS.get_environment("POP_REGEN_RATE").is_empty():
+		var tuning3 := WorldMapOfficerDispatch.tuning()
+		var block3: Dictionary = tuning3.get("population", {})
+		block3["regen_rate"] = float(OS.get_environment("POP_REGEN_RATE"))
+		tuning3["population"] = block3
+	print("[AI_POP_76] min_population=%d redirect=%s population_per_troop=%d turns=%d regen_rate=%s" % [WorldMapAiOfficerTurn.min_population(), str(WorldMapAiOfficerTurn.redirect_when_blocked()), WorldMapMilitaryController.get_population_per_troop(), turns, str(WorldMapPopulationRegen.regen_rate())])
 	var player := str(main.call("_get_current_player_faction_id"))
 	var stats := {}          # faction -> {pop_min, pop_max, troops_min, troops_max, first_blocked, blocked_turns, raised}
 	_sample(main, player, stats, 0)
@@ -78,7 +84,11 @@ func _run() -> void:
 		blocked_by_turn.append(stalled_factions.size())
 		_sample(main, player, stats, turn)
 		var invasion := WorldMapAiInvasionPolicy.last_result(main)
-		print("[AI_POP_76] turn %d: %d ms, raised %d troops, population -%d, factions with a city below the floor %d, factions that raised nothing %d, invasions %d" % [turn, Time.get_ticks_msec() - started, raised, spent, blocked_factions.size(), stalled_factions.size(), (invasion.get("automatic", []) as Array).size() if int(invasion.get("turn", 0)) == turn else 0])
+		var regrown := 0   # queue 79: the people the turn end gave back, over every city
+		var gains: Dictionary = WorldMapPopulationRegen.ledger(main).get("gains", {})
+		for city_id in gains:
+			regrown += int(gains[city_id])
+		print("[AI_POP_76] turn %d: %d ms, raised %d troops, population -%d +%d (%d cities grew), factions with a city below the floor %d, factions that raised nothing %d, invasions %d" % [turn, Time.get_ticks_msec() - started, raised, spent, regrown, gains.size(), blocked_factions.size(), stalled_factions.size(), (invasion.get("automatic", []) as Array).size() if int(invasion.get("turn", 0)) == turn else 0])
 	var ids: Array = stats.keys()
 	ids.sort()
 	var stopped_by_20 := 0
