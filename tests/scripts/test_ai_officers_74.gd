@@ -97,14 +97,15 @@ func _check_seats() -> void:
 # ---------------------------------------------------------------- 4
 func _check_recruit_conditions() -> void:
 	_expect(WorldMapAiOfficerTurn.recruit_block_reason(_main, "osaka", "wakisaka_yasuharu").is_empty() and WorldMapAiOfficerTurn.recruit_block_reason(_main, "hiroshima", "mori_motokiyo").is_empty(), "4. 오사카 (4 of 5, gold 900) and 히로시마 (3 of 5) can ask their ronin")
-	# queue 78: 등용 does not look at the garrison cap any more (respect_garrison_cap 0); the switch still works at 1
+	# queue 80: the AI's 등용 keeps to the garrison cap (ai_respect_garrison_cap 1; the player's switch stays 0 since queue 78)
 	var recruit_rule: Dictionary = WorldMapOfficerDispatch.tuning().get("recruit", {})
-	_expect(int(recruit_rule.get("respect_garrison_cap", -1)) == 0 and WorldMapAiOfficerTurn.recruit_block_reason(_main, "sabi", "do_chim").is_empty(), "4. 사비 is full (5 of 5) and can ask all the same: '%s'" % WorldMapAiOfficerTurn.recruit_block_reason(_main, "sabi", "do_chim"))
-	recruit_rule["respect_garrison_cap"] = 1
-	_expect(WorldMapAiOfficerTurn.recruit_block_reason(_main, "sabi", "do_chim") == "garrison_full", "4. with the switch at 1 사비 is blocked: %s" % WorldMapAiOfficerTurn.recruit_block_reason(_main, "sabi", "do_chim"))
-	recruit_rule["respect_garrison_cap"] = 0
+	_expect(int(recruit_rule.get("respect_garrison_cap", -1)) == 0 and int(recruit_rule.get("ai_respect_garrison_cap", -1)) == 1 and WorldMapAiOfficerTurn.recruit_block_reason(_main, "sabi", "do_chim") == "garrison_full", "4. 사비 is full (5 of 5) and cannot ask: '%s'" % WorldMapAiOfficerTurn.recruit_block_reason(_main, "sabi", "do_chim"))
+	recruit_rule["ai_respect_garrison_cap"] = 0
+	_expect(WorldMapAiOfficerTurn.recruit_block_reason(_main, "sabi", "do_chim").is_empty(), "4. with the AI's switch at 0 사비 can ask: '%s'" % WorldMapAiOfficerTurn.recruit_block_reason(_main, "sabi", "do_chim"))
 	# queue 78: 발해's two (한반도 officers in a 대륙 city) are not checked for the region; the others are
-	_expect(WorldMapAiOfficerTurn.recruit_block_reason(_main, "sanggyeong_yongcheonbu", "dae_gwang_hyeon").is_empty(), "4. 발해 can ask 대광현 in 상경 용천부: '%s'" % WorldMapAiOfficerTurn.recruit_block_reason(_main, "sanggyeong_yongcheonbu", "dae_gwang_hyeon"))
+	_expect(WorldMapAiOfficerTurn.recruit_block_reason(_main, "sanggyeong_yongcheonbu", "dae_gwang_hyeon").is_empty(), "4. 발해 can ask 대광현 in 상경 용천부 (the region rule; the AI's cap switch at 0): '%s'" % WorldMapAiOfficerTurn.recruit_block_reason(_main, "sanggyeong_yongcheonbu", "dae_gwang_hyeon"))
+	recruit_rule["ai_respect_garrison_cap"] = 1
+	_expect(WorldMapAiOfficerTurn.recruit_block_reason(_main, "sanggyeong_yongcheonbu", "dae_gwang_hyeon") == "garrison_full", "4. with the cap 상경 용천부 (full) cannot ask: '%s'" % WorldMapAiOfficerTurn.recruit_block_reason(_main, "sanggyeong_yongcheonbu", "dae_gwang_hyeon"))
 	var ronin_state := WorldMapRonin.state(_main)
 	var wang_home := str(ronin_state["wang_ben"])
 	ronin_state["wang_ben"] = "osaka"
@@ -175,8 +176,9 @@ func _check_step() -> void:
 	var askers := asked.keys()
 	expected_askers.sort()
 	askers.sort()
-	# queue 77 / 78: a faction asks when a ronin waits in one of its cities (the cap is not looked at; 발해 too)
-	_expect(askers == expected_askers and asked.has("shu") and asked.has("zhang_jiao") and asked.has("balhae") and asked.has("baekje_faction") and blocked.size() == askers.size() - 2,
+	# queue 77 / 80: a faction asks when a ronin waits in one of its cities that is below its garrison cap
+	# (사비 and 상경 용천부 are full: 백제 and 발해 do not ask)
+	_expect(askers == expected_askers and asked.has("shu") and asked.has("zhang_jiao") and not asked.has("balhae") and not asked.has("baekje_faction") and blocked.size() == askers.size() - 2,
 		"5. every faction with a ronin it can ask sent one officer, and no other faction did %s (expected %s)" % [str(askers), str(expected_askers)])
 	_recruits = askers.size()
 	_recruits_joined = joined

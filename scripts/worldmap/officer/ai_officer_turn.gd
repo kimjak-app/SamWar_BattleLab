@@ -7,8 +7,9 @@ extends RefCounted
 ##   1. 재상: an empty seat gets the faction's officer with the highest 지력. A seat the existing game already filled
 ##      (faction_chancellors, the aptitude seeding) counts as filled and is left alone.
 ##   2. 등용: in an own city with a ronin, when that city's gold >= gold cost x recruit_gold_factor, the city's free
-##      officer with the highest 지력 + 정치 asks one ronin. Same chance, cost, waiting time, region rule and garrison cap
-##      as the player's 등용 (WorldMapRecruit). The answer is drawn at once (the AI has no "next turn" window).
+##      officer with the highest 지력 + 정치 asks one ronin. Same chance, cost, waiting time and region rule as the
+##      player's 등용 (WorldMapRecruit). The garrison cap: the AI keeps to it (recruit.ai_respect_garrison_cap 1,
+##      queue 80), the player does not (recruit.respect_garrison_cap 0, queue 78). The answer is drawn at once (the AI has no "next turn" window).
 ##   3. 모병: where the existing AI reinforcement raised troops this turn, that city's free officer with the highest
 ##      지휘 + 무력 leads it: the raised troops become round(raised x score / score_divisor), the player's 모병 rule.
 ##      Without a free officer the existing reinforcement stays as it was.
@@ -61,6 +62,12 @@ static func most_populous_city(worldmap: Node, faction_id: String, except_city_i
 			best_city = city_id
 			best_population = population
 	return best_city
+
+
+## Queue 80 (김작 12-08 19:01, Drive 327): the AI's 등용 keeps to the city's garrison cap; the player's does not
+## (recruit.respect_garrison_cap 0 since queue 78).
+static func ai_respects_garrison_cap() -> bool:
+	return WorldMapRecruit.rule("ai_respect_garrison_cap", 1.0) > 0.0
 
 
 static func recruit_gold_needed() -> int:
@@ -240,7 +247,7 @@ static func _seat_chancellor(worldmap: Node, faction_id: String, rows: Array[Dic
 
 
 ## Why this ronin cannot be asked from this AI city now ("" = can). The player's rules, without the ownership and
-## national gold lines (the AI pays from the city's own gold).
+## national gold lines (the AI pays from the city's own gold), and with the AI's own garrison cap switch (queue 80).
 static func recruit_block_reason(worldmap: Node, city_id: String, ronin_id: String) -> String:
 	if WorldMapRonin.city_of(worldmap, ronin_id) != city_id:
 		return "not_here"
@@ -248,7 +255,7 @@ static func recruit_block_reason(worldmap: Node, city_id: String, ronin_id: Stri
 		return "region"
 	if WorldMapRecruit.cooldown_left(worldmap, ronin_id) > 0:
 		return "cooldown"
-	if WorldMapRecruit.rule("respect_garrison_cap", 1.0) > 0.0 and (worldmap.call("_get_city_stationed_hero_ids_for_battle_context", city_id) as Array).size() >= WorldMapRecruit.garrison_cap(city_id):
+	if ai_respects_garrison_cap() and (worldmap.call("_get_city_stationed_hero_ids_for_battle_context", city_id) as Array).size() >= WorldMapRecruit.garrison_cap(city_id):
 		return "garrison_full"
 	if int(worldmap.call("_get_city_supply_resource_amount", city_id, "gold")) < recruit_gold_needed():
 		return "gold"

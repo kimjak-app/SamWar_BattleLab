@@ -10,6 +10,8 @@ extends SceneTree
 #     without the list the two of 발해 are refused again (so it is the list that lets them through)
 #  5. AI: a full AI city can ask (사비 5 of 5), 발해 asks its own ronin, and after the enemy turn the AI cities that
 #     took one on hold more officers than their cap
+#     Queue 80 gave the AI its own switch (recruit.ai_respect_garrison_cap, shipped 1: the AI keeps to the cap).
+#     This test sets it to 0 after reading the numbers: it shows queue 78's rule; test_ai_recruit_cap_80 shows the shipped one.
 
 const WORLDMAP_SCENE_PATH := "res://WorldMap.tscn"
 const CITY := "hanseong"
@@ -53,6 +55,8 @@ func _rule() -> Dictionary:
 # ---------------------------------------------------------------- 1
 func _check_numbers() -> void:
 	_expect(WorldMapRecruit.rule("respect_garrison_cap", 1.0) == 0.0 and WorldMapRecruit.rule("require_same_region_group", 0.0) == 1.0, "1. respect_garrison_cap 0, require_same_region_group 1")
+	_expect(WorldMapRecruit.rule("ai_respect_garrison_cap", 0.0) == 1.0, "1. ai_respect_garrison_cap ships 1 (queue 80)")
+	_rule()["ai_respect_garrison_cap"] = 0   # from here on queue 78's rule for the AI: the cap is not looked at
 	_expect(_rule().get("region_exempt_factions", []) == ["발해"], "1. region_exempt_factions is [발해] %s" % str(_rule().get("region_exempt_factions", [])))
 	_expect(BALHAE.all(func(h): return str(WorldMapRonin.row(h).get("roster_faction", "")) == "발해") and WorldMapRonin.rows().filter(func(row): return str(row.roster_faction) == "발해").size() == 2, "1. the list covers exactly 대광현 and 정효공주")
 
@@ -101,8 +105,10 @@ func _check_ai_conditions() -> void:
 	var sabi := (_main.call("_get_city_stationed_hero_ids_for_battle_context", "sabi") as Array).size()
 	_expect(sabi == WorldMapRecruit.garrison_cap("sabi") and WorldMapAiOfficerTurn.recruit_block_reason(_main, "sabi", "do_chim").is_empty(), "5. 사비 is full (%d of %d) and 백제 can ask 도침" % [sabi, WorldMapRecruit.garrison_cap("sabi")])
 	_rule()["respect_garrison_cap"] = 1
-	_expect(WorldMapAiOfficerTurn.recruit_block_reason(_main, "sabi", "do_chim") == "garrison_full" and str(WorldMapRecruit.check(_main, CITY, _ronin[0]).reason) == "garrison_full", "5. with the switch at 1 both rules block a full garrison again")
+	_rule()["ai_respect_garrison_cap"] = 1
+	_expect(WorldMapAiOfficerTurn.recruit_block_reason(_main, "sabi", "do_chim") == "garrison_full" and str(WorldMapRecruit.check(_main, CITY, _ronin[0]).reason) == "garrison_full", "5. with the switches at 1 both rules block a full garrison again")
 	_rule()["respect_garrison_cap"] = 0
+	_rule()["ai_respect_garrison_cap"] = 0
 
 
 # ---------------------------------------------------------------- 2, 3, 5
