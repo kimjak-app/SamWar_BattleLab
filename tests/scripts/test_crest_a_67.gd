@@ -3,6 +3,7 @@ extends SceneTree
 # Queue 67 [CREST_A_67]: faction crests - the two data files and the first four pictures.
 #  1. files: crest_catalog.json lists the neutral crest + 4, every picture exists at both sizes (256 / 64, the neutral
 #     one 128), is the file the catalog's sha256 names, and is a white silhouette on a transparent background
+#     (queue 82: the four are the redrawn single sheets - RGBA, at most 200 KB each, same paths and ids)
 #  2. assignment: 조선(player) / 고구려 / 신라 / 백제 have their own crest; every other faction of the palette, an
 #     unknown faction and an unclaimed city ("") get the neutral crest; a row that names a crest the catalog does not
 #     list falls back to the neutral crest
@@ -47,6 +48,10 @@ func _run() -> void:
 			var texture := WorldMapCrestCatalog.texture(str(crest_id), small)
 			if image == null or image.get_width() != want or image.get_height() != want or texture == null or texture.get_width() != want:
 				bad.append("%s: size %s" % [crest_id, path])
+				continue
+			# Queue 82: the four redrawn crests are RGBA files of at most 200 KB.
+			if crest_id != NEUTRAL and (image.get_format() != Image.FORMAT_RGBA8 or FileAccess.get_file_as_bytes(path).size() > 200 * 1024):
+				bad.append("%s: format %d or %d bytes %s" % [crest_id, image.get_format(), FileAccess.get_file_as_bytes(path).size(), path])
 				continue
 			var why := _silhouette(image)
 			if not why.is_empty():

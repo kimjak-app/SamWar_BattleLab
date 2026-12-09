@@ -14,33 +14,33 @@
 			"name": "조선 · 굽은 솔과 달",
 			"image": "res://assets/worldmap/crests/crest_joseon_pine_moon.png",
 			"image_small": "res://assets/worldmap/crests/crest_joseon_pine_moon_64.png",
-			"source": "Drive EASTWAR_세력문양/161_채비서_세력문양_4종정교화.png 에서 잘라 냄(창작 시안, 큐 67)",
-			"sha256": "dd607be8d8e19dddc54b7bf58bbcf737da8a369ead678f266111197cb193b649",
-			"sha256_small": "6bebd0f2e3f299d265e665089e2482b81b9cf2b9a74be7528cb34438f217ff27"
+			"source": "Drive EASTWAR_세력문양/게임용/crest_joseon_pine_moon.png (채비서 낱장 512×512, 큐 82)를 256·64로 줄임. 원본은 저장소에 없다.",
+			"sha256": "a0a2175a98ee855f40422585555aba128f052cb38ba8f548b7754ddc73a74af2",
+			"sha256_small": "27fc4b54efbdb70cb512bc7eaf4be4560b0c44e47652b77a583d12c60b8698cb"
 		},
 		"goguryeo_samjogo": {
 			"name": "고구려 · 세 발의 새",
 			"image": "res://assets/worldmap/crests/crest_goguryeo_samjogo.png",
 			"image_small": "res://assets/worldmap/crests/crest_goguryeo_samjogo_64.png",
-			"source": "Drive EASTWAR_세력문양/161_채비서_세력문양_4종정교화.png 에서 잘라 냄(창작 시안, 큐 67)",
-			"sha256": "a1f064c1ddad911f07b5a0882b8a8bdd5a7612276bb1d430e062c14a45a0e770",
-			"sha256_small": "b1f6513538d983c6c0f1e37a2c01c364bb9c882afc857035bbf062cafc32db2c"
+			"source": "Drive EASTWAR_세력문양/게임용/crest_goguryeo_samjogo.png (채비서 낱장 512×512, 큐 82)를 256·64로 줄임. 원본은 저장소에 없다.",
+			"sha256": "58bc3d4219050d9cdfcb272dcdb24efe966870a5c61cedc7c0f0ead14f08801a",
+			"sha256_small": "daea899d1536ee56543e22f73a952bd109ce8c0d9446adff1edf6e49ac66dde8"
 		},
 		"silla_crown": {
 			"name": "신라 · 세 갈래 금관",
 			"image": "res://assets/worldmap/crests/crest_silla_crown.png",
 			"image_small": "res://assets/worldmap/crests/crest_silla_crown_64.png",
-			"source": "Drive EASTWAR_세력문양/161_채비서_세력문양_4종정교화.png 에서 잘라 냄(창작 시안, 큐 67)",
-			"sha256": "f97af744098482324ef14cc43701250d05bd3c87d8f8c0d85891622a9b4e3b6d",
-			"sha256_small": "87b58fcb99452c9da147b78cd107cfd691afb05adf2f592e7a2872f5dc9df113"
+			"source": "Drive EASTWAR_세력문양/게임용/crest_silla_crown.png (채비서 낱장 512×512, 큐 82)를 256·64로 줄임. 원본은 저장소에 없다.",
+			"sha256": "0bd368f37e5ab215c217e7ac28385232c7aec3622220ce605c9b88b3edf21799",
+			"sha256_small": "b54ca6f1ad0a834efdee1e704e74dcd5bb72baf37a1f3eec736a98f575d67748"
 		},
 		"baekje_lotus": {
 			"name": "백제 · 세 잎 연꽃",
 			"image": "res://assets/worldmap/crests/crest_baekje_lotus.png",
 			"image_small": "res://assets/worldmap/crests/crest_baekje_lotus_64.png",
-			"source": "Drive EASTWAR_세력문양/161_채비서_세력문양_4종정교화.png 에서 잘라 냄(창작 시안, 큐 67)",
-			"sha256": "b2a1303cf2a67fba62b7a5312b603c5dbefd7c1049ccd69d88c9ce4b331635be",
-			"sha256_small": "75150dc6c55e87f146b21c8cd0598877655ad7c27e6eeee77ed20082b2ad89ec"
+			"source": "Drive EASTWAR_세력문양/게임용/crest_baekje_lotus.png (채비서 낱장 512×512, 큐 82)를 256·64로 줄임. 원본은 저장소에 없다.",
+			"sha256": "2548bd286d71c96175a043c4fb030f26366500b44e690ae43deaee47c37fe2f7",
+			"sha256_small": "c0fe389acc6df6e37dada58fb2865fd62d0ad649053435457b7ac293e23bb987"
 		}
 	}
 }
