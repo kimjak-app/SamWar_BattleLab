@@ -21,6 +21,17 @@ func settle(lab, b) -> void:
 		if b.current_phase in ["ally_turn", "facing_select"] or not lab.battle_result.is_empty(): break
 	for i in range(3): await process_frame
 
+func camera_rest() -> void:
+	# Queue 81: at each ally turn the shell glides the camera to the active unit (camera_tween, 0.35 s of wall time).
+	# A click on a point projected while it glides lands where that point was, not where the cell is three frames
+	# later: on a slow run the target click missed its cell, the unit never moved, and the arrows never opened.
+	# So: wait until this turn's glide has started and ended, then two frames for the lab camera to take the focus.
+	for i in range(3000):
+		var gliding: bool = is_instance_valid(h.shell.camera_tween) and h.shell.camera_tween.is_running()
+		if not gliding and h.shell.centred_turn == h.shell.camera_turn_key(): break
+		await process_frame
+	for i in range(2): await process_frame
+
 func push(at: Vector2, kind: String) -> void:
 	var e: InputEvent
 	if kind == "move":
@@ -56,17 +67,20 @@ func run() -> void:
 		await settle(lab, b)
 		var unit = b.active_unit_state
 		# Move to a cell whose four neighbours are on the board and empty-or-not (only on-board matters for the arrows).
+		await camera_rest()
 		await click_at(project(lab, unit.grid_cell))
 		var target = null
 		for c in lab.queries.query(unit.unit_id, unit.grid_cell).get("reachable", {}).keys():
 			if c != unit.grid_cell and b.all_battle_unit_states.all(func(x): return x.grid_cell != c) and DIRS.all(func(d): return lab.board.valid(c + OFFSETS[d])):
 				target = c
 				break
+		await camera_rest()
 		await click_at(project(lab, target))
 		var waited := 0
 		while not (b.current_phase == "facing_select" and panel.arrows.visible) and waited < 3000:
 			await process_frame
 			waited += 1
+		h.expect(b.current_phase == "facing_select" and panel.arrows.visible and unit.grid_cell == target, "yaw %.2f: the unit moved to %s and the facing arrows are open (phase %s, unit at %s)" % [YAWS[yaw_index], target, b.current_phase, unit.grid_cell])
 		lab.yaw = YAWS[yaw_index]
 		lab.zoom = 45.0
 		for i in range(3): await process_frame
