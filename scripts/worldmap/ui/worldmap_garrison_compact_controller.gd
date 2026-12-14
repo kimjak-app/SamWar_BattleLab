@@ -2,7 +2,10 @@ class_name WorldMapGarrisonCompactController
 extends Node
 
 const GARRISON_CARD_PATH := "WorldMapUI/CityInfoPanel/MarginContainer/Content/GarrisonCard"
-const COMPACT_GARRISON_HEIGHT := 96.0
+const GARRISON_COLUMNS := 3
+const GARRISON_ROW_HEIGHT := 78.0
+const GARRISON_ROW_GAP := 7
+const GARRISON_VISIBLE_ROWS := 2
 
 @onready var world_map: Node = get_parent()
 
@@ -43,7 +46,7 @@ func _ensure_view() -> void:
 
 	_compact_scroll = ScrollContainer.new()
 	_compact_scroll.name = "CompactGarrisonScroll"
-	_compact_scroll.custom_minimum_size = Vector2(0.0, COMPACT_GARRISON_HEIGHT)
+	_compact_scroll.custom_minimum_size = Vector2(0.0, GARRISON_ROW_HEIGHT)
 	_compact_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_compact_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_compact_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -51,10 +54,10 @@ func _ensure_view() -> void:
 
 	_compact_grid = GridContainer.new()
 	_compact_grid.name = "CompactGarrisonGrid"
-	_compact_grid.columns = 3
+	_compact_grid.columns = GARRISON_COLUMNS
 	_compact_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_compact_grid.add_theme_constant_override("h_separation", 8)
-	_compact_grid.add_theme_constant_override("v_separation", 7)
+	_compact_grid.add_theme_constant_override("v_separation", GARRISON_ROW_GAP)
 	_compact_scroll.add_child(_compact_grid)
 
 
@@ -88,9 +91,13 @@ func _refresh_if_needed(force: bool = false) -> void:
 	if force or new_signature != _signature:
 		_signature = new_signature
 		for child in _compact_grid.get_children():
+			_compact_grid.remove_child(child)
 			child.queue_free()
 		for row in rows:
 			_build_cell(row)
+		var visible_rows := clampi(ceili(float(rows.size()) / GARRISON_COLUMNS), 1, GARRISON_VISIBLE_ROWS)
+		_compact_scroll.custom_minimum_size.y = visible_rows * GARRISON_ROW_HEIGHT + (visible_rows - 1) * GARRISON_ROW_GAP
+		_compact_scroll.scroll_vertical = 0
 
 	if original_scroll != null:
 		original_scroll.visible = false
@@ -104,8 +111,10 @@ func _build_cell(source_row: Node) -> void:
 	if name_source == null:
 		return
 	var cell := VBoxContainer.new()
-	cell.custom_minimum_size = Vector2(70.0, 78.0)
+	cell.custom_minimum_size = Vector2(70.0, GARRISON_ROW_HEIGHT)
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cell.mouse_filter = Control.MOUSE_FILTER_PASS
+	cell.tooltip_text = name_source.text.strip_edges()
 	cell.alignment = BoxContainer.ALIGNMENT_CENTER
 	cell.add_theme_constant_override("separation", 2)
 
@@ -121,6 +130,7 @@ func _build_cell(source_row: Node) -> void:
 	var name_label := Label.new()
 	name_label.text = name_source.text.strip_edges()
 	name_label.add_theme_font_size_override("font_size", 10)
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	cell.add_child(name_label)

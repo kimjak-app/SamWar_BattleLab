@@ -81,6 +81,7 @@ func _run() -> void:
 		var marker: Node = markers[OWN_CITY]
 		marker.emit_signal("city_selected", marker)
 		await _settle(4)
+		_check_ui163_frame_and_garrison(tag, main, left, right)
 		# 8 (addendum 8): the click only selects; the "성 내부 보기" button in the right city panel opens the picture
 		_expect(not bool(ctl.call("is_open")), "%s: 한성 click does not open the picture" % tag)
 		var view_button: Button = ctl.call("get_view_button")
@@ -223,6 +224,34 @@ func _check_replaced(label: String, sub: Control, router) -> void:
 		return
 	var rect := sub.get_global_rect()
 	_expect(absf(rect.position.y - slot.position.y) <= 1.0 and absf(rect.end.x - slot.end.x) <= 1.0, "%s: sub-window in the menu window's place %s (slot %s)" % [label, str(rect), str(slot)])
+
+
+func _check_ui163_frame_and_garrison(tag: String, main: Node, left: Control, right: Control) -> void:
+	var center := main.get_node_or_null("WorldMapUI/CityDetailPanel") as Control
+	var frame := preload("res://assets/worldmap/ui/ui163/lacquer_panel.tres")
+	for panel in [left, right, center]:
+		_expect(panel != null and panel.get_theme_stylebox(&"panel") == frame,
+			"%s: %s uses the same lacquer frame" % [tag, str(panel.name) if panel != null else "missing panel"])
+	var scroll := right.find_child("CompactGarrisonScroll", true, false) as ScrollContainer
+	var grid := scroll.get_node_or_null("CompactGarrisonGrid") as GridContainer if scroll != null else null
+	_expect(grid != null and grid.columns == 3 and grid.get_child_count() == 6, "%s: Hanseong shows six garrison slots across three columns" % tag)
+	if grid != null and grid.get_child_count() == 6:
+		var first := grid.get_child(0) as Control
+		var last := grid.get_child(5) as Control
+		_expect(first != null and last != null and not last.tooltip_text.is_empty() and not (last is BaseButton),
+			"%s: long names can be read without making the roster selectable" % tag)
+		if first != null and last != null:
+			var body := right.get_node("MarginContainer") as ScrollContainer
+			_expect(last.position.y > first.position.y and scroll.get_global_rect().grow(1.0).encloses(last.get_global_rect())
+				and body.get_global_rect().grow(1.0).encloses(last.get_global_rect()),
+				"%s: the second garrison row is completely visible" % tag)
+			if tag == "1280x720":
+				var compass := main.find_child("TurnEndCompass", true, false) as Control
+				_expect(compass != null and not right.get_global_rect().intersects(compass.get_global_rect()),
+					"%s: the scrollable city body does not cover the compass" % tag)
+				var governor := body.get_node("Content/GovernorCard") as Control
+				_expect(governor != null and governor.is_visible_in_tree() and body.get_v_scroll_bar().visible,
+					"%s: governor details remain available in the scrollable city body" % tag)
 
 
 ## Addendum 7: a map click outside every window still reaches the map (unhandled input), and the turn button is the

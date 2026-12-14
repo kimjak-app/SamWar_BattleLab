@@ -29,6 +29,14 @@
 [ext_resource type="Script" uid="uid://dgk4ismn34a1n" path="res://scripts/worldmap/ui/worldmap_left_panel_grip_controller.gd" id="29_left_panel_grip"]
 [ext_resource type="Script" uid="uid://d1ai70c1jgf4g" path="res://scripts/worldmap/ui/worldmap_debug_cheats_controller.gd" id="30_debug_cheats"]
 
+[ext_resource type="StyleBox" path="res://assets/worldmap/ui/ui163/lacquer_panel.tres" id="ui163_lacquer"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ui163_scroll_insets"]
+content_margin_left = 14.0
+content_margin_top = 12.0
+content_margin_right = 10.0
+content_margin_bottom = 12.0
+
 [sub_resource type="AtlasTexture" id="AtlasTexture_worldmap_v2_a1"]
 atlas = ExtResource("2_worldmap_v2_master")
 region = Rect2(0, 0, 2048, 1152)
@@ -1338,7 +1346,7 @@ offset_left = 10.0
 offset_top = 10.0
 offset_right = 330.0
 offset_bottom = 580.0
-theme_override_styles/panel = SubResource("StyleBoxFlat_city_info_panel")
+theme_override_styles/panel = ExtResource("ui163_lacquer")
 
 [node name="MarginContainer" type="MarginContainer" parent="WorldMapUI/LeftWorldStatusPanel" unique_id=1171476385]
 layout_mode = 2
@@ -1741,7 +1749,7 @@ offset_left = 572.0
 offset_top = 10.0
 offset_right = 812.0
 offset_bottom = 434.0
-theme_override_styles/panel = SubResource("StyleBoxFlat_city_info_panel")
+theme_override_styles/panel = ExtResource("ui163_lacquer")
 
 [node name="MarginContainer" type="MarginContainer" parent="WorldMapUI/CityDetailPanel" unique_id=1476225625]
 layout_mode = 2
@@ -1883,18 +1891,19 @@ offset_left = 834.0
 offset_top = 10.0
 offset_right = 1142.0
 offset_bottom = 552.0
-theme_override_styles/panel = SubResource("StyleBoxFlat_city_info_panel")
+theme_override_styles/panel = ExtResource("ui163_lacquer")
 script = ExtResource("13_city_info_panel")
 
-[node name="MarginContainer" type="MarginContainer" parent="WorldMapUI/CityInfoPanel" unique_id=2037877639]
+[node name="MarginContainer" type="ScrollContainer" parent="WorldMapUI/CityInfoPanel" unique_id=2037877639]
 layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 12
+follow_focus = true
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+theme_override_styles/panel = SubResource("StyleBoxEmpty_ui163_scroll_insets")
 
 [node name="Content" type="VBoxContainer" parent="WorldMapUI/CityInfoPanel/MarginContainer" unique_id=1271758552]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
 [node name="EyebrowLabel" type="Label" parent="WorldMapUI/CityInfoPanel/MarginContainer/Content" unique_id=2014566409]

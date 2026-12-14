@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" width="112" height="112">
+  <defs>
+    <linearGradient id="lacquer" x1="0" y1="0" x2="0.92" y2="1">
+      <stop stop-color="#1d2a2f"/><stop offset=".54" stop-color="#142026"/><stop offset="1" stop-color="#121b20"/>
+    </linearGradient>
+    <linearGradient id="bronze" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#a88150"/><stop offset=".47" stop-color="#6a5236"/>
+      <stop offset=".74" stop-color="#9b774b"/><stop offset="1" stop-color="#5b432e"/>
+    </linearGradient>
+    <g id="top">
+      <path d="M8 28V9h13 M10 22v-8l4-3h6 M14 23c6-1 6-7 12-7 5 0 7 5 3 6-5 2-6-4-2-5 5-2 9 3 13 3" fill="none" stroke="#967247" stroke-width="1" opacity=".62"/>
+      <path d="M10 27c5 0 8 0 13-2 4-2 6 0 9 0m-14-9c2-4 7-7 11-5 2 1 2 3 0 4" fill="none" stroke="#ad884f" stroke-width=".7" opacity=".6"/>
+    </g>
+    <g id="base"><path d="M8 92v10h14 M10 94v6h5l2-2h5" fill="none" stroke="#9c7849" stroke-width=".9" opacity=".64"/></g>
+  </defs>
+  <path d="M0 6 6 0h100l6 6v100l-6 6H6l-6-6Z" fill="#0d1519"/>
+  <path d="m1.5 6.5 5-5h99l5 5v99l-5 5h-99l-5-5Z" fill="url(#lacquer)" stroke="url(#bronze)" stroke-width="1.2"/>
+  <path d="M4 8 8 4h96l4 4v96l-4 4H8l-4-4Z" fill="none" stroke="#876340" stroke-width=".7" opacity=".72"/>
+  <use href="#top"/><use href="#top" transform="translate(112 0) scale(-1 1)"/>
+  <use href="#base"/><use href="#base" transform="translate(112 0) scale(-1 1)"/>
+</svg>

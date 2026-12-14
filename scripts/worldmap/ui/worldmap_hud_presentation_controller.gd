@@ -10,6 +10,9 @@ const HUD_TOP_MARGIN_RATIO := 0.144
 const HUD_MIN_SIDE_MARGIN := 24.0
 const HUD_MIN_TOP_MARGIN := 96.0
 const EDGE_PADDING := 8.0
+const COMPACT_CITY_MAX_HEIGHT := 760.0
+const COMPACT_CITY_TOP := 59.0
+const CITY_COMPASS_GAP := 8.0
 
 const LEFT_HIDDEN_CHILDREN := [
 	"EyebrowLabel",
@@ -127,7 +130,10 @@ func _compact_right_panel() -> void:
 	var keep_names := {
 		"TechBadgeSection_Right": true,
 	}
-	var garrison_index := garrison.get_index()
+	var governor_card := content.get_node_or_null("GovernorCard")
+	# Above the overflow boundary, the compact viewport may promote the roster.
+	# Governor and city detail cards must remain available in the scroll body.
+	var garrison_index := maxi(garrison.get_index(), governor_card.get_index()) if governor_card != null else garrison.get_index()
 	for child in content.get_children():
 		if not child is CanvasItem:
 			continue
@@ -177,12 +183,47 @@ func request_layout_refresh() -> void:
 	_compact_left_panel()
 	_compact_right_panel()
 	_fit_panel(_left_panel, LEFT_PANEL_WIDTH)
+	_fit_city_body()
 	_fit_panel(_right_panel, RIGHT_PANEL_WIDTH)
 	_apply_positions()
 
 
 func request_default_hud_layout() -> void:
 	request_layout_refresh()
+
+
+func _fit_city_body() -> void:
+	var viewport := get_viewport()
+	var body := _right_panel.get_node_or_null("MarginContainer") as ScrollContainer
+	if viewport == null or body == null:
+		return
+	var content := body.get_node_or_null("Content") as VBoxContainer
+	if content == null:
+		return
+	var compact := viewport.get_visible_rect().size.y <= COMPACT_CITY_MAX_HEIGHT
+	var roster := content.get_node_or_null("GarrisonCard")
+	var anchor := content.get_node_or_null("DescriptionLabel" if compact else "GovernorCard")
+	if roster != null and anchor != null:
+		var offset := 0 if roster.get_index() < anchor.get_index() else 1
+		var target_index := anchor.get_index() + offset
+		if roster.get_index() != target_index:
+			content.move_child(roster, target_index)
+	var start := COMPACT_CITY_TOP if compact else _get_default_position(_right_panel, false).y
+	var end := _city_panel_bottom()
+	var margins := body.get_theme_stylebox(&"panel").get_minimum_size().y
+	var frame_margins := _right_panel.get_theme_stylebox(&"panel").get_minimum_size().y
+	body.custom_minimum_size.y = minf(content.get_combined_minimum_size().y + margins,
+		maxf(96.0, end - start - frame_margins))
+
+
+func _city_panel_bottom() -> float:
+	var viewport_height := get_viewport().get_visible_rect().size.y
+	var bottom := viewport_height - EDGE_PADDING
+	if viewport_height <= COMPACT_CITY_MAX_HEIGHT:
+		var compass := world_map.get_node_or_null("WorldMapUI/TurnEndCompass") as Control
+		if compass != null and compass.is_visible_in_tree():
+			bottom = minf(bottom, compass.get_global_rect().position.y - CITY_COMPASS_GAP)
+	return bottom
 
 
 func _fit_panel(panel: PanelContainer, width: float) -> void:
@@ -211,6 +252,8 @@ func _get_default_position(panel: Control, is_left: bool) -> Vector2:
 	var viewport_size := viewport.get_visible_rect().size
 	var side_margin := maxf(HUD_MIN_SIDE_MARGIN, viewport_size.x * HUD_SIDE_MARGIN_RATIO)
 	var top_margin := maxf(HUD_MIN_TOP_MARGIN, viewport_size.y * HUD_TOP_MARGIN_RATIO)
+	if not is_left and viewport_size.y <= COMPACT_CITY_MAX_HEIGHT:
+		top_margin = COMPACT_CITY_TOP
 	if is_left:
 		return Vector2(side_margin, top_margin)
 	return Vector2(maxf(side_margin, viewport_size.x - side_margin - panel.size.x), top_margin)
@@ -221,9 +264,10 @@ func _clamp_position(panel: Control, value: Vector2) -> Vector2:
 	if viewport == null:
 		return value
 	var viewport_size := viewport.get_visible_rect().size
+	var bottom := _city_panel_bottom() if panel == _right_panel else viewport_size.y - EDGE_PADDING
 	return Vector2(
 		clampf(value.x, EDGE_PADDING, maxf(EDGE_PADDING, viewport_size.x - panel.size.x - EDGE_PADDING)),
-		clampf(value.y, EDGE_PADDING, maxf(EDGE_PADDING, viewport_size.y - panel.size.y - EDGE_PADDING))
+		clampf(value.y, EDGE_PADDING, maxf(EDGE_PADDING, bottom - panel.size.y))
 	)
 
 
@@ -235,6 +279,9 @@ func _set_top_left_anchors(control: Control) -> void:
 
 
 func _on_city_selected(_marker: Node) -> void:
+	var body := _right_panel.get_node_or_null("MarginContainer") as ScrollContainer if _right_panel != null else null
+	if body != null:
+		body.scroll_vertical = 0
 	call_deferred("request_layout_refresh")
 
 

@@ -27,6 +27,7 @@ extends Control
 const CITY_DETAIL_MENUS := [&"diplomacy", &"intel", &"trade"]
 const POPUP_MENUS := [&"system", &"military", &"personnel", &"info", &"ronin"]
 const PANEL_GAP := 12.0
+const UI163_PANEL := preload("res://assets/worldmap/ui/ui163/lacquer_panel.tres")
 const DETAIL_PANEL_PATH := "WorldMapUI/CityDetailPanel"
 const LEFT_PANEL_PATH := "WorldMapUI/LeftWorldStatusPanel"
 const RIGHT_PANEL_PATH := "WorldMapUI/CityInfoPanel"
@@ -327,12 +328,25 @@ func _layout_center() -> void:
 	if detail != null and detail.is_visible_in_tree():
 		_fit_center_window(detail, _ensure_scroll(detail, DETAIL_CONTENT_NAME), slot, minf(detail.size.x, slot.size.x))
 	if order != null:
+		_use_common_trade_frame(order)
 		order.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		var width := minf(SUB_WINDOW_WIDTH, slot.size.x)
 		order.custom_minimum_size = Vector2(width, 0.0)
 		_fit_center_window(order, _ensure_scroll(order, _sub_window_content_name(order)), slot, width)
 	if _popup != null and _popup.visible:
 		_place_popup()
+
+
+func _use_common_trade_frame(panel: Control) -> void:
+	# This layout runs each frame. Swap only the original flat frame, keeping the
+	# order/transfer controls, existing content margins, and layout signals intact.
+	var current := panel.get_theme_stylebox(&"panel")
+	if current is StyleBoxTexture and current.texture == UI163_PANEL.texture:
+		return
+	var frame := UI163_PANEL.duplicate() as StyleBoxTexture
+	for side: int in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		frame.set_content_margin(side, current.get_margin(side))
+	panel.add_theme_stylebox_override(&"panel", frame)
 
 
 ## Top right of the centre slot, `width` wide (never below the content's own minimum), as tall as the content up to the
@@ -441,11 +455,7 @@ func _build_popup() -> void:
 	_popup.visible = false
 	_popup.mouse_filter = Control.MOUSE_FILTER_STOP
 	_popup.custom_minimum_size = Vector2(320.0, 0.0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.055, 0.045, 0.94)
-	style.border_color = Color(0.78, 0.62, 0.32, 0.9)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
+	var style := UI163_PANEL.duplicate() as StyleBoxTexture
 	style.set_content_margin_all(14)
 	_popup.add_theme_stylebox_override("panel", style)
 	add_child(_popup)
