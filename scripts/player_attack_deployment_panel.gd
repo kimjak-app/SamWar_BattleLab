@@ -4,6 +4,7 @@ extends PanelContainer
 signal deployment_confirmed(deployment: Dictionary)
 signal deployment_cancelled()
 
+const UI163_PANEL := preload("res://assets/worldmap/ui/ui163/lacquer_panel.tres")
 const SupplyCalculator := preload("res://scripts/t02/expedition_supply_calculator.gd")
 
 var _payload: Dictionary = {}
@@ -11,16 +12,13 @@ var _hero_controls: Dictionary = {}
 
 var _title_label: Label
 var _city_label: Label
-var _troop_label: Label
-var _resource_label: Label
 var _allocation_summary_label: Label
 var _hero_list: VBoxContainer
-var _supply_label: Label
+var _cargo_row: HBoxContainer
 var _food_type_option: OptionButton
 var _gold_spin: SpinBox
 var _food_spin: SpinBox
 var _salt_spin: SpinBox
-var _warning_label: Label
 var _button_hint_label: Label
 var _confirm_button: Button
 var _cancel_button: Button
@@ -29,10 +27,12 @@ var _confirm_dialog: ConfirmationDialog
 
 func _ready() -> void:
 	visible = false
-	custom_minimum_size = Vector2(780.0, 700.0)
-	size = Vector2(780.0, 700.0)
-	position = Vector2(390.0, 80.0)
+	custom_minimum_size = Vector2(560.0, 390.0)
+	size = custom_minimum_size
+	position = Vector2(12.0, 12.0)
 	z_index = 320
+	add_theme_stylebox_override("panel", UI163_PANEL)
+	get_viewport().size_changed.connect(_clamp_to_viewport)
 	_build_layout()
 
 
@@ -73,12 +73,6 @@ func _build_layout() -> void:
 	_city_label.add_theme_font_size_override("font_size", 16)
 	content.add_child(_city_label)
 
-	_troop_label = Label.new()
-	content.add_child(_troop_label)
-
-	_resource_label = Label.new()
-	_resource_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	content.add_child(_resource_label)
 
 	_allocation_summary_label = Label.new()
 	_allocation_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -91,36 +85,30 @@ func _build_layout() -> void:
 	content.add_child(hero_title)
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(692.0, 230.0)
+	scroll.custom_minimum_size = Vector2(0.0, 144.0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_child(scroll)
 
 	_hero_list = VBoxContainer.new()
+	_hero_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hero_list.add_theme_constant_override("separation", 6)
 	scroll.add_child(_hero_list)
 
-	_supply_label = Label.new()
-	_supply_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	content.add_child(_supply_label)
-
-	var cargo_row := HBoxContainer.new()
-	cargo_row.add_theme_constant_override("separation", 6)
-	content.add_child(cargo_row)
+	_cargo_row = HBoxContainer.new()
+	_cargo_row.add_theme_constant_override("separation", 6)
+	content.add_child(_cargo_row)
 	_food_type_option = OptionButton.new()
 	for food_type in SupplyCalculator.FOOD_TYPES:
 		_food_type_option.add_item(_food_type_label(food_type))
 	_food_type_option.item_selected.connect(_on_food_type_changed)
-	cargo_row.add_child(_food_type_option)
+	_cargo_row.add_child(_food_type_option)
 	_gold_spin = _make_cargo_spin("금 ")
 	_food_spin = _make_cargo_spin("식량 ")
 	_salt_spin = _make_cargo_spin("소금 ")
 	for spin in [_gold_spin, _food_spin, _salt_spin]:
-		cargo_row.add_child(spin)
+		_cargo_row.add_child(spin)
 
-	_warning_label = Label.new()
-	_warning_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_warning_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.42, 1.0))
-	content.add_child(_warning_label)
 
 	_button_hint_label = Label.new()
 	_button_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -133,6 +121,7 @@ func _build_layout() -> void:
 
 	_confirm_button = Button.new()
 	_confirm_button.text = "출정"
+	_confirm_button.add_theme_color_override("font_color", Color(0.96, 0.88, 0.62))
 	_confirm_button.custom_minimum_size = Vector2(132.0, 34.0)
 	_confirm_button.pressed.connect(_on_confirm_pressed)
 	button_row.add_child(_confirm_button)
@@ -151,6 +140,7 @@ func _build_layout() -> void:
 
 func _populate() -> void:
 	for child in _hero_list.get_children():
+		_hero_list.remove_child(child)
 		child.queue_free()
 	_hero_controls.clear()
 
@@ -166,37 +156,12 @@ func _populate() -> void:
 			str(_payload.get("target_city_name", "침공 도시")),
 			str(_payload.get("source_city_name", "방어 도시")),
 		]
-		_troop_label.text = "침공군: %s · 방어 도시: %s\n방어 도시 주둔 병력: %d · 최대 방어 배정: %d" % [
-			str(_payload.get("target_city_name", "침공 도시")),
-			str(_payload.get("source_city_name", "방어 도시")),
-			int(_payload.get("source_troops", 0)),
-			int(_payload.get("max_deployable_troops", 0)),
-		]
 	else:
 		_city_label.text = "%s → %s" % [
 			str(_payload.get("source_city_name", "출발 도시")),
 			str(_payload.get("target_city_name", "대상 도시")),
 		]
-		_troop_label.text = "출발 도시: %s · 공격 대상: %s\n주둔 병력: %d · 최대 출정: %d" % [
-			str(_payload.get("source_city_name", "출발 도시")),
-			str(_payload.get("target_city_name", "대상 도시")),
-			int(_payload.get("source_troops", 0)),
-			int(_payload.get("max_deployable_troops", 0)),
-		]
-	if is_defense:
-		_resource_label.text = "방어전은 현재 보급 비용을 추가 차감하지 않습니다."
-	else:
-		_resource_label.text = "보유 보급: 쌀 %d · 보리 %d · 수산물 %d · 금 %d · 소금 %d" % [
-			int(_payload.get("rice_available", 0)),
-			int(_payload.get("barley_available", 0)),
-			int(_payload.get("seafood_available", 0)),
-			int(_payload.get("gold_available", 0)),
-			int(_payload.get("salt_available", 0)),
-		]
-	_food_type_option.visible = not is_defense
-	_gold_spin.visible = not is_defense
-	_food_spin.visible = not is_defense
-	_salt_spin.visible = not is_defense
+	_cargo_row.visible = not is_defense
 	if not is_defense:
 		_food_type_option.select(0)
 		_gold_spin.max_value = float(maxi(0, int(_payload.get("gold_available", 0))))
@@ -223,41 +188,22 @@ func _add_hero_row(hero: Dictionary, default_selected: bool) -> void:
 	row.add_child(check)
 
 	var name_label := Label.new()
-	name_label.custom_minimum_size.x = 154.0
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.text = str(hero.get("display_name", hero_id))
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.tooltip_text = "%s | 무 %d, 지 %d, 통 %d | 지휘 한도 %d명" % [
+		name_label.text, int(hero.get("war", 0)), int(hero.get("intelligence", 0)),
+		int(hero.get("leadership", hero.get("command", 0))), int(hero.get("command_limit", 0)),
+	]
 	row.add_child(name_label)
 
-	var state_label := Label.new()
-	state_label.custom_minimum_size.x = 74.0
-	state_label.text = _format_state_badge_for_row(str(hero.get("state_badge", "")))
-	var state_color := Color(0.72, 0.88, 0.72, 1.0)
-	if state_label.text != "정상":
-		state_color = Color(1.0, 0.78, 0.38, 1.0)
-	state_label.add_theme_color_override("font_color", state_color)
-	row.add_child(state_label)
-
-	var stat_label := Label.new()
-	stat_label.custom_minimum_size.x = 100.0
-	stat_label.text = "무 %d / 지 %d / 통 %d" % [
-		int(hero.get("war", 0)),
-		int(hero.get("intelligence", 0)),
-		int(hero.get("leadership", hero.get("command", 0))),
-	]
-	stat_label.clip_text = true
-	stat_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	row.add_child(stat_label)
-
-	var command_label := Label.new()
-	command_label.custom_minimum_size.x = 126.0
-	command_label.text = "%s %d명" % [
-		str(hero.get("command_label", "군관")),
-		maxi(0, int(hero.get("command_limit", 0))),
-	]
-	command_label.clip_text = true
-	command_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	row.add_child(command_label)
+	var status := _format_state_badge_for_row(str(hero.get("state_badge", "")))
+	if status != "정상":
+		var state_label := Label.new()
+		state_label.text = status
+		state_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.38))
+		row.add_child(state_label)
 
 	var hero_command_limit := maxi(0, int(hero.get("command_limit", _payload.get("max_deployable_troops", 0))))
 	var max_for_hero := mini(hero_command_limit, maxi(0, int(_payload.get("max_deployable_troops", 0))))
@@ -305,7 +251,8 @@ func _make_cargo_spin(prefix_text: String) -> SpinBox:
 	spin.max_value = 0.0
 	spin.step = 1.0
 	spin.prefix = prefix_text
-	spin.custom_minimum_size.x = 142.0
+	spin.custom_minimum_size.x = 110.0
+	spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spin.value_changed.connect(_on_cargo_value_changed)
 	return spin
 
@@ -343,11 +290,9 @@ func _refresh_state() -> void:
 	var total_troops := int(deployment.get("total_assigned_troops", 0))
 	var source_troops := int(_payload.get("source_troops", 0))
 	var max_deployable := int(_payload.get("max_deployable_troops", 0))
-	var remaining_troops := source_troops - total_troops
 	var food_type := _selected_food_type()
 	var loaded_gold := int(_gold_spin.value) if _gold_spin != null else 0
 	var loaded_food := int(_food_spin.value) if _food_spin != null else 0
-	var loaded_salt := int(_salt_spin.value) if _salt_spin != null else 0
 	var minimum_gold := SupplyCalculator.minimum_gold(total_troops)
 	var minimum_food := SupplyCalculator.minimum_food(total_troops)
 	var warnings: Array[String] = []
@@ -383,42 +328,14 @@ func _refresh_state() -> void:
 		var current_limits := SupplyCalculator.deployment_limits(max_deployable, loaded_gold, loaded_food, max_deployable)
 		if total_troops > int(current_limits.get("maximum", 0)):
 			warnings.append("현재 적재한 금·식량 기준 출전 가능 상한을 초과했습니다.")
-	var allocation_label := "총 출정 병력"
-	if _is_defense_deployment():
-		allocation_label = "방어 배정 병력"
-	_allocation_summary_label.text = "%s: %d\n잔여 주둔 병력: %d" % [allocation_label, total_troops, remaining_troops]
-	if _is_defense_deployment():
-		_supply_label.text = "방어 배정은 보급 비용을 추가로 소모하지 않습니다."
-		_warning_label.text = ""
-	else:
-		var limits := SupplyCalculator.deployment_limits(max_deployable, loaded_gold, loaded_food, max_deployable)
-		var prediction := SupplyCalculator.predict_supply(total_troops, loaded_food, loaded_salt)
-		var duration := "%d턴" % int(prediction.get("sustained_turns", 0))
-		if bool(prediction.get("reaches_turn_limit", false)):
-			duration = "30턴 이상 (예상 식량 잔여 %d)" % int(prediction.get("food_remaining", 0))
-		_supply_label.text = "병력 상한: 주둔 %d / 금 %d / 1턴 식량 %d / 최종 %d\n최소 금 %d · 적재 금 %d · 출정 후 %d\n%s 적재 %d · 출정 후 %d · 현재 소비 %d/턴 · 예상 유지 %s\n소금 적재 %d · 출정 후 %d · 소비 %d/턴 (소진 후 식량 +10%%)\n현재 병력 수가 유지된다는 가정의 예상치입니다. 실제 전투 손실에 따라 소비량은 달라질 수 있습니다." % [
-			int(limits.get("garrison", 0)), int(limits.get("gold", 0)), int(limits.get("food", 0)), int(limits.get("maximum", 0)),
-			minimum_gold, loaded_gold, int(_payload.get("gold_available", 0)) - loaded_gold,
-			_food_type_label(food_type), loaded_food, int(_payload.get("%s_available" % food_type, 0)) - loaded_food,
-			SupplyCalculator.food_per_turn(total_troops, loaded_salt >= SupplyCalculator.salt_per_turn(total_troops)), duration,
-			loaded_salt, int(_payload.get("salt_available", 0)) - loaded_salt, SupplyCalculator.salt_per_turn(total_troops),
-		]
-		_warning_label.text = "승리하면 남은 금·식량·소금은 점령 도시 창고로 이전됩니다.\n패배하거나 30턴 제한으로 철수하면 적재한 금·식량·소금은 모두 상실됩니다."
-	if not warnings.is_empty():
-		_warning_label.text += "\n출정 불가: %s" % " · ".join(warnings)
-	if warnings.is_empty():
-		var action_label := "출정"
-		if _is_defense_deployment():
-			action_label = "방어"
-		_button_hint_label.text = "%s 가능: %s 병력 %d명" % [
-			action_label,
-			str(_payload.get("target_city_name", "대상 도시")),
-			total_troops,
-		]
-		_button_hint_label.add_theme_color_override("font_color", Color(0.72, 0.92, 0.72, 1.0))
-	else:
-		_button_hint_label.text = "출정 불가: %s" % warnings[0]
-		_button_hint_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.42, 1.0))
+	_allocation_summary_label.text = "장수 %d명, 배정 %d명 / 최대 %d명" % [selected_count, total_troops, max_deployable]
+	if not _is_defense_deployment():
+		_gold_spin.tooltip_text = "최소 %d / 보유 %d" % [minimum_gold, int(_gold_spin.max_value)]
+		_food_spin.tooltip_text = "%s 최소 %d / 보유 %d" % [_food_type_label(food_type), minimum_food, int(_food_spin.max_value)]
+		_salt_spin.tooltip_text = "보유 %d" % int(_salt_spin.max_value)
+	_button_hint_label.visible = not warnings.is_empty()
+	_button_hint_label.text = warnings[0] if not warnings.is_empty() else ""
+	_button_hint_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.42, 1.0))
 	_confirm_button.disabled = not warnings.is_empty()
 
 
@@ -449,11 +366,10 @@ func _format_state_badge_for_row(raw_badge: String) -> String:
 
 func _clamp_to_viewport() -> void:
 	var viewport_size := get_viewport_rect().size
-	var target_size := custom_minimum_size
+	var target_size := size
 	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return
-	position.x = clampf(position.x, 12.0, maxf(12.0, viewport_size.x - target_size.x - 12.0))
-	position.y = clampf(position.y, 12.0, maxf(12.0, viewport_size.y - target_size.y - 12.0))
+	position = ((viewport_size - target_size) * 0.5).floor().max(Vector2(12.0, 12.0))
 
 
 func _collect_deployment() -> Dictionary:
@@ -529,7 +445,7 @@ func _on_confirm_pressed() -> void:
 	if _is_defense_deployment():
 		deployment_confirmed.emit(deployment)
 		return
-	_confirm_dialog.dialog_text = "패배 시 금 %d, %s %d, 소금 %d을 모두 잃습니다.\n출정하시겠습니까?" % [
+	_confirm_dialog.dialog_text = "금 %d, %s %d, 소금 %d\n승리하면 남은 보급은 점령 도시로 옮겨집니다. 패배하거나 30턴 제한으로 철수하면 잃습니다.\n출정하시겠습니까?" % [
 		int(deployment.get("attacker_carried_gold", 0)),
 		_food_type_label(str(deployment.get("attacker_food_type", "rice"))),
 		int(deployment.get("attacker_food_amount", 0)),
