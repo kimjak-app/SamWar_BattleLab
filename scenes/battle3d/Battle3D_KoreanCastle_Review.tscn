@@ -1,0 +1,4 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/battle3d/korean_castle_review_shell.gd" id="1"]
+[node name="Battle3D_KoreanCastle_Review" type="Node"]
+script = ExtResource("1")

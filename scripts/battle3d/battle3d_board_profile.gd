@@ -14,6 +14,7 @@ extends RefCounted
 
 const DEFAULT := "default18x10"
 const PC20 := "pc20"
+const KOREAN_CASTLE_REVIEW := "pc20_korean_castle_review"
 const ENV_KEY := "EASTWAR_BATTLE_BOARD"
 const ARG_KEY := "--board"
 const PROFILES := {
@@ -22,6 +23,12 @@ const PROFILES := {
 		"terrain_path": "res://assets/battle3d/terrain_types.json",
 		"blocked_types": ["forest"],
 		"zoom_max": 42.0,
+	},
+	KOREAN_CASTLE_REVIEW: {
+		"play_cells": Vector2i(20, 20),
+		"terrain_path": "res://assets/battle3d/terrain_types_pc20_korean_castle_review.json",
+		"blocked_types": ["forest", "river", "mountain", "castle_wall", "castle_keep"],
+		"zoom_max": 60.0,
 	},
 	PC20: {
 		"play_cells": Vector2i(20, 20),

@@ -11,6 +11,11 @@ extends Node
 
 # T1: cells no unit may enter (a unit already standing on one may leave it); empty unless a caller sets them.
 var blocked_cells: Dictionary = {} # Vector2i -> true
+# Empty on every shipped board. An isolated scenario can permit a gate only to its owner.
+var side_restricted_cells: Dictionary = {}
+
+func is_blocked_for_side(cell: Vector2i, side: String) -> bool:
+	return is_blocked(cell) or (side_restricted_cells.has(cell) and str(side_restricted_cells[cell]) != side)
 
 
 func get_board_top_left() -> Vector2:

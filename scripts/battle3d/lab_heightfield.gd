@@ -29,6 +29,14 @@ func _init() -> void:
 	river_center=float(data.board.river_center)
 	ford_row=int(data.board.ford_row)
 	ford_z=(ford_row+.5)*CELL
+	var flat: Dictionary = terrain_data.get("castle_review_flatten", {})
+	if not flat.is_empty():
+		for z in range(data.heights.size()):
+			for x in range(data.heights[z].size()):
+				var wx: float = x * float(data.step)
+				var wz: float = z * float(data.step)
+				var distance := maxf(maxf(float(flat.x_min) - wx, wx - float(flat.x_max)), maxf(float(flat.z_min) - wz, wz - float(flat.z_max)))
+				data.heights[z][x] = lerpf(float(flat.height), float(data.heights[z][x]), smoothstep(0.0, float(flat.feather), distance))
 
 func valid(c: Vector2i) -> bool:
 	# A cell of the play area (an engine cell): moves, ranges, facing, clicks.
