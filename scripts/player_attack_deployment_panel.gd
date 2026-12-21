@@ -5,6 +5,7 @@ signal deployment_confirmed(deployment: Dictionary)
 signal deployment_cancelled()
 
 const UI163_PANEL := preload("res://assets/worldmap/ui/ui163/lacquer_panel.tres")
+const QuantityDialog := preload("res://scripts/deployment_quantity_dialog.gd")
 const SupplyCalculator := preload("res://scripts/t02/expedition_supply_calculator.gd")
 
 var _payload: Dictionary = {}
@@ -23,6 +24,10 @@ var _button_hint_label: Label
 var _confirm_button: Button
 var _cancel_button: Button
 var _confirm_dialog: ConfirmationDialog
+var _quantity_dialog: ConfirmationDialog
+var _quantity_target: SpinBox
+var _quantity_button: Button
+var _unapplied_food_amount := -1
 
 
 func _ready() -> void:
@@ -37,6 +42,8 @@ func _ready() -> void:
 
 
 func open(payload: Dictionary) -> void:
+	_reset_quantity_editor()
+	_confirm_dialog.hide()
 	_payload = payload.duplicate(true)
 	visible = true
 	_clamp_to_viewport()
@@ -45,6 +52,8 @@ func open(payload: Dictionary) -> void:
 
 
 func close() -> void:
+	_reset_quantity_editor()
+	_confirm_dialog.hide()
 	visible = false
 	_payload = {}
 	_hero_controls.clear()
@@ -106,8 +115,10 @@ func _build_layout() -> void:
 	_gold_spin = _make_cargo_spin("금 ")
 	_food_spin = _make_cargo_spin("식량 ")
 	_salt_spin = _make_cargo_spin("소금 ")
-	for spin in [_gold_spin, _food_spin, _salt_spin]:
-		_cargo_row.add_child(spin)
+	for spin: SpinBox in [_gold_spin, _food_spin, _salt_spin]:
+		_add_quantity_field(_cargo_row, spin)
+		if spin == _food_spin:
+			spin.set_meta("quantity_role", "food")
 
 
 	_button_hint_label = Label.new()
@@ -137,6 +148,11 @@ func _build_layout() -> void:
 	_confirm_dialog.confirmed.connect(_emit_confirmed_deployment)
 	add_child(_confirm_dialog)
 
+	_quantity_dialog = QuantityDialog.new()
+	_quantity_dialog.connect("quantity_applied", _apply_quantity)
+	_quantity_dialog.visibility_changed.connect(_on_quantity_visibility_changed)
+	add_child(_quantity_dialog)
+
 
 func _populate() -> void:
 	for child in _hero_list.get_children():
@@ -162,11 +178,16 @@ func _populate() -> void:
 			str(_payload.get("target_city_name", "대상 도시")),
 		]
 	_cargo_row.visible = not is_defense
+	_unapplied_food_amount = -1
+	for spin: SpinBox in [_gold_spin, _food_spin, _salt_spin]:
+		spin.set_value_no_signal(0.0)
 	if not is_defense:
 		_food_type_option.select(0)
 		_gold_spin.max_value = float(maxi(0, int(_payload.get("gold_available", 0))))
 		_salt_spin.max_value = float(maxi(0, int(_payload.get("salt_available", 0))))
 		_update_food_spin_limit()
+	for spin: SpinBox in [_gold_spin, _food_spin, _salt_spin]:
+		_sync_quantity_field(spin)
 
 	var heroes: Array = _payload.get("heroes", [])
 	for index in range(heroes.size()):
@@ -210,7 +231,7 @@ func _add_hero_row(hero: Dictionary, default_selected: bool) -> void:
 	var spin := SpinBox.new()
 	spin.min_value = 0.0
 	spin.max_value = float(max_for_hero)
-	spin.step = 10.0
+	spin.step = 1.0
 	spin.prefix = "병력 "
 	spin.custom_minimum_size.x = 118.0
 	spin.value = 0.0
@@ -218,7 +239,7 @@ func _add_hero_row(hero: Dictionary, default_selected: bool) -> void:
 		spin.value = 1.0
 	spin.editable = default_selected and max_for_hero > 0
 	spin.value_changed.connect(_on_troop_value_changed.bind(hero_id))
-	row.add_child(spin)
+	_add_quantity_field(row, spin, name_label.text)
 
 	_hero_controls[hero_id] = {
 		"check": check,
@@ -238,6 +259,7 @@ func _on_selection_changed(selected: bool, hero_id: String) -> void:
 				spin.value = 1.0
 		elif not selected:
 			spin.value = 0.0
+		_sync_quantity_field(spin)
 	_refresh_state()
 
 
@@ -257,8 +279,85 @@ func _make_cargo_spin(prefix_text: String) -> SpinBox:
 	return spin
 
 
+func _add_quantity_field(parent: Container, spin: SpinBox, hero_name: String = "") -> void:
+	spin.hide()
+	parent.add_child(spin)
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(110.0, 32.0)
+	button.size_flags_horizontal = spin.size_flags_horizontal
+	button.add_theme_color_override("font_color", Color(0.96, 0.88, 0.62))
+	parent.add_child(button)
+	spin.set_meta("quantity_button", button)
+	var label := spin.prefix.strip_edges()
+	if not hero_name.is_empty():
+		label = "%s %s" % [hero_name, label]
+	button.pressed.connect(_open_quantity.bind(spin, label, button))
+	spin.value_changed.connect(func(_value: float) -> void: _sync_quantity_field(spin))
+	_sync_quantity_field(spin)
+
+
+func _sync_quantity_field(spin: SpinBox) -> void:
+	var button := spin.get_meta("quantity_button", null) as Button
+	if button == null:
+		return
+	var pending := spin == _food_spin and _unapplied_food_amount >= 0
+	var shown := _unapplied_food_amount if pending else int(spin.value)
+	button.text = "%s %d%s" % [spin.prefix.strip_edges(), shown, " !" if pending else ""]
+	button.disabled = not spin.editable or spin.max_value <= 0.0
+	button.tooltip_text = "수량 입력 · 최대 %d" % int(spin.max_value)
+
+
+func _open_quantity(spin: SpinBox, label: String, button: Button) -> void:
+	if button.disabled:
+		return
+	_quantity_target = spin
+	_quantity_button = button
+	var current := _unapplied_food_amount if spin == _food_spin and _unapplied_food_amount >= 0 else int(spin.value)
+	var title := _food_type_label(_selected_food_type()) if spin == _food_spin else label
+	_quantity_dialog.call("edit_amount", title, current, int(spin.max_value))
+
+
+func _apply_quantity(amount: int) -> void:
+	if not is_instance_valid(_quantity_target) or _payload.is_empty():
+		return
+	if not _quantity_target.editable or amount < 0 or amount > int(_quantity_target.max_value):
+		return
+	if _quantity_target == _food_spin:
+		_unapplied_food_amount = -1
+	_quantity_target.value = float(amount)
+	_sync_quantity_field(_quantity_target)
+	_refresh_state()
+
+
+func _reset_quantity_editor() -> void:
+	_quantity_target = null
+	_quantity_button = null
+	if is_instance_valid(_quantity_dialog):
+		_quantity_dialog.hide()
+
+
+func _on_quantity_visibility_changed() -> void:
+	if _quantity_dialog.visible:
+		return
+	var former_button := _quantity_button
+	_quantity_target = null
+	_quantity_button = null
+	if is_instance_valid(former_button) and former_button.is_visible_in_tree():
+		_restore_quantity_focus.call_deferred(former_button)
+
+
+func _restore_quantity_focus(button: Button) -> void:
+	if is_instance_valid(button) and button.is_inside_tree() and button.is_visible_in_tree() and not button.disabled:
+		button.grab_focus()
+
+
 func _on_food_type_changed(_index: int) -> void:
+	var requested := _unapplied_food_amount if _unapplied_food_amount >= 0 else int(_food_spin.value)
 	_update_food_spin_limit()
+	_unapplied_food_amount = requested if requested > int(_food_spin.max_value) else -1
+	if _unapplied_food_amount < 0:
+		_food_spin.value = float(requested)
+	_sync_quantity_field(_food_spin)
 	_refresh_state()
 
 
@@ -296,6 +395,10 @@ func _refresh_state() -> void:
 	var minimum_gold := SupplyCalculator.minimum_gold(total_troops)
 	var minimum_food := SupplyCalculator.minimum_food(total_troops)
 	var warnings: Array[String] = []
+	if not _is_defense_deployment() and _unapplied_food_amount >= 0:
+		warnings.append("%s 보유량은 %d입니다. 식량 수량을 다시 적용해 주세요." % [
+			_food_type_label(food_type), int(_food_spin.max_value),
+		])
 	if selected_count <= 0:
 		if _is_defense_deployment():
 			warnings.append("방어할 장수를 1명 이상 선택해야 합니다.")
@@ -455,7 +558,11 @@ func _on_confirm_pressed() -> void:
 
 
 func _emit_confirmed_deployment() -> void:
-	deployment_confirmed.emit(_collect_deployment())
+	if _payload.is_empty():
+		return
+	_refresh_state()
+	if not _confirm_button.disabled:
+		deployment_confirmed.emit(_collect_deployment())
 
 
 func _on_cancel_pressed() -> void:
