@@ -19,6 +19,8 @@ signal city_selected(city_id: String, region_index: int)   # v2.2: left click (c
 @export var castle_screen_scale := 0.0                       # v2.4: >0 = castle scale ≈ this × camera distance (km), clamped below
 @export var castle_min_scale := 1.0
 @export var castle_max_scale := 14.0
+@export var castle_model_scale := 1.85  # 614 review: original GLB child scale, independent of camera root scaling
+@export var castle_model_brightness := 1.7
 @export var show_region_labels := true                       # v2.4: map_config "region_labels" (painterly region names)
 @export var show_rivers := true
 @export var show_roads := true
@@ -48,6 +50,8 @@ var rules: Dictionary
 var faction_color := {}       # faction_id -> Color
 var cities := {}              # city_id -> Dictionary (live copy of rule data)
 var marker_xz := {}           # city_id -> Vector2 (display position, symbolic; independent of regions)
+const CASTLE_MODEL_DIR := "res://worldmap3d/models/castles/"
+var _castle_model_materials := {}  # shared per imported material; no per-city duplication
 var marker_def := {}          # city_id -> Dictionary from markers.json
 var banners := {}             # city_id -> WorldMapCityBanner
 var markers := {}             # city_id -> Node3D (castle placeholder or custom scene)
@@ -404,16 +408,57 @@ func _build_sea_routes() -> void:
 	else:
 		sea_route_node = _ribbon_node("SeaRoutes", mesh, sea_route_mat)
 
+## 614 step 1: these are symbolic world-map models, never battle fortifications.
+## Use the existing city data, not the proposed (unapproved) city grade table.
+func castle_model_path(c: Dictionary) -> String:
+	var style := str(c.get("building_style", ""))
+	var grade := int(c.get("grade", 0))
+	if style not in ["kr", "cn", "jp"] or grade < 1 or grade > 3:
+		return ""
+	return CASTLE_MODEL_DIR + "castle_%s_%d.glb" % [style, grade]
+
+func _apply_castle_materials(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh:
+			for i in mi.mesh.get_surface_count():
+				var source := mi.get_active_material(i) as StandardMaterial3D
+				if source == null:
+					continue
+				var key := source.get_instance_id()
+				if not _castle_model_materials.has(key):
+					var material := source.duplicate() as StandardMaterial3D
+					var base := material.albedo_color
+					material.albedo_color = Color(base.r * castle_model_brightness, base.g * castle_model_brightness, base.b * castle_model_brightness, base.a)
+					_castle_model_materials[key] = material
+				mi.set_surface_override_material(i, _castle_model_materials[key])
+	for child in node.get_children():
+		_apply_castle_materials(child)
+
 func _make_marker(cid: String, c: Dictionary, col: Color) -> Node3D:
 	var path: String = marker_def.get(cid, {}).get("marker_scene", "")
 	var node: Node3D
 	if path != "" and ResourceLoader.exists(path):
-		node = (load(path) as PackedScene).instantiate()
+		var custom := load(path) as PackedScene
+		if custom:
+			node = custom.instantiate() as Node3D
 	elif marker_scene_default:
-		node = marker_scene_default.instantiate()
-	else:
+		node = marker_scene_default.instantiate() as Node3D
+	if node == null:
+		var model_path := castle_model_path(c)
+		if model_path != "" and ResourceLoader.exists(model_path):
+			var model := load(model_path) as PackedScene
+			if model:
+				var child := model.instantiate() as Node3D
+				if child:
+					node = Node3D.new()
+					node.set_meta("castle_model_path", model_path)
+					child.scale = child.scale * castle_model_scale
+					_apply_castle_materials(child)
+					node.add_child(child)
+	if node == null:
 		var cm := WorldMapCastleMarker.new()
-		cm.build(int(c.get("grade", 2)), col)
+		cm.build(clampi(int(c.get("grade", 2)), 1, 3), col)
 		node = cm
 	if node.has_method("set_faction_color"):
 		node.set_faction_color(col)
