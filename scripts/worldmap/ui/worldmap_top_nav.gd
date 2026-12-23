@@ -78,6 +78,15 @@ func _ready() -> void:
 		menu_router.name = "HudMenuRouter"
 		add_child(menu_router)
 		menu_router.install(self, production_world_map)
+		var hud623 := preload("res://scripts/worldmap/ui/worldmap_hud_623.gd").new()
+		hud623.name = "Hud623"
+		hud623.world_map = production_world_map
+		hud623.nav = self
+		hud623.left = production_world_map.get_node("WorldMapUI/LeftWorldStatusPanel")
+		hud623.right = production_world_map.get_node("WorldMapUI/CityInfoPanel")
+		hud623.detail = production_world_map.get_node("WorldMapUI/CityDetailPanel")
+		add_child(hud623)
+		move_child(hud623, menu_router.get_index())
 
 
 func _build_top_bar() -> void:

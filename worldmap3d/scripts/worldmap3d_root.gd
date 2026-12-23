@@ -182,9 +182,9 @@ func _build_environment() -> void:
 	env.ssr_enabled = false
 	env.sdfgi_enabled = false
 	env.adjustment_enabled = true
-	env.adjustment_brightness = 1.0
-	env.adjustment_saturation = 1.06
-	env.adjustment_contrast = 1.10
+	env.adjustment_brightness = 0.98
+	env.adjustment_saturation = 0.80
+	env.adjustment_contrast = 1.05
 	var we := WorldEnvironment.new()
 	we.environment = env
 	we.name = "WorldEnvironment"

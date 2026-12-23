@@ -48,6 +48,8 @@ func handle_unhandled_input(event: InputEvent) -> bool:
 		return true
 	if _cam3d == null:
 		return false
+	if _hud_modal_open():
+		return true
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -135,5 +137,11 @@ func get_world_rect() -> Rect2:
 	return Rect2(-_cam3d.map_half, _cam3d.map_half * 2.0)
 
 
+func _hud_modal_open() -> bool:
+	if not is_instance_valid(_viewport_owner): return false
+	var hud := _viewport_owner.get_node_or_null("TopNavCanvas/TopNav/Hud623")
+	return hud != null and bool(hud.get("active")) and bool(hud.get("_modal_open"))
+
+
 func _is_keyboard_camera_blocked() -> bool:
-	return input_blocked or super()
+	return input_blocked or _hud_modal_open() or super()
