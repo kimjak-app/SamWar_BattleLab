@@ -55,12 +55,12 @@ theme_override_constants/separation = 18
 [node name="Title" type="Label" parent="Panel/Margin/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 34
-text = "한반도 MVP — 시작 세력 선택"
+text = "나라를 고르세요"
 horizontal_alignment = 1
 
 [node name="Description" type="Label" parent="Panel/Margin/VBox"]
 layout_mode = 2
-text = "수도와 시작 장수는 기존 WorldMap registry 데이터에서 초기화됩니다. 선택하지 않은 세력은 AI가 됩니다."
+text = "선택한 나라를 직접 다스립니다. 나머지 나라는 스스로 움직입니다."
 autowrap_mode = 2
 horizontal_alignment = 1
 

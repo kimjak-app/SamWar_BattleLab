@@ -1,6 +1,9 @@
 class_name WorldMapHudMenuRouter
 extends Control
 
+signal menu_closing(menu_id: StringName)
+signal city_selection_observed(marker: Node)
+
 ## Queue 41 (3D HUD connection): the top menu opens the world map's existing windows instead of new UI.
 ##   diplomacy / intel -> CityDetailPanel on its "외교·첩보" tab (diplomacy / spy sub-tab, the real action cards)
 ##   trade             -> CityDetailPanel "무역 · 타국무역" tab (+ the manual trade order window for an own city)
@@ -114,6 +117,8 @@ func route(menu_id: StringName) -> StringName:
 
 ## Closes every centre window, also CityDetailPanel shown by a city click (queue 43: one centre window at a time).
 func close_all() -> void:
+	if open_menu != &"":
+		menu_closing.emit(open_menu)
 	if CITY_DETAIL_MENUS.has(open_menu):
 		for sub in TRADE_SUB_WINDOWS:
 			if world_map.has_method(sub[2]):
@@ -434,6 +439,7 @@ func _connect_city_markers() -> void:
 ## A city click shows that city in CityDetailPanel (storage etc.); an open diplomacy / intel / trade tab keeps its tab
 ## and follows the new target. A system / military popup refreshes for the new city.
 func _on_city_selected(_marker: Node) -> void:
+	city_selection_observed.emit(_marker)
 	if open_menu == &"ronin":   # Queue 66: the list belongs to the city it was opened for
 		close_all()
 	if POPUP_MENUS.has(open_menu):

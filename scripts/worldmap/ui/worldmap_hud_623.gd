@@ -54,6 +54,22 @@ var sortie_hint: Label
 var _selected_screen: Variant = null
 var _modal_open := false
 var _input_shield: Control
+var _side_menu := false
+var _target_hint := ""
+# UI-session only: never add temporary menu target metadata to game saves.
+var _temporary_origin := ""
+var _temporary_target := ""
+var _temporary_menu: StringName = &""
+var _temporary_selection_emitting := false
+var nation_window: Control
+var _nation_was_open := false
+var nation_map_overlay: Control
+var nation_map_labels := {}
+var _nation_terrain_mat: ShaderMaterial
+var _nation_border_slot := 0.0
+var _nation_hidden_nodes: Dictionary = {}
+var _nation_map_layout_key := []
+var _nation_screen_owners: Dictionary = {}
 var _logical_size := Vector2(1920,1080)
 var _layout_scale := 1.0
 var _anchor_right: Dictionary = {}
@@ -68,7 +84,16 @@ func _ready() -> void:
 	process_priority = 3000
 	_crests = JSON.parse_string(FileAccess.get_file_as_string(ART+"crests.json"))
 	_build()
-	_input_shield=Control.new()
+	if nav.menu_router != null:
+		nav.menu_router.menu_closing.connect(_on_menu_closing)
+		nav.menu_router.city_selection_observed.connect(_on_city_selection_observed)
+	nation_window=preload("res://scripts/worldmap/ui/worldmap_nation_window_640.gd").new()
+	nation_window.hud=self; nation_window.world_map=world_map
+	add_child(nation_window)
+	nation_map_overlay=Control.new();nation_map_overlay.name="NationMapOverlay";nation_map_overlay.mouse_filter=MOUSE_FILTER_IGNORE
+	add_child(nation_map_overlay);move_child(nation_map_overlay,nation_window.get_index());nation_map_overlay.hide()
+	_input_shield=MarkerShield.new()
+	_input_shield.hud = self
 	_input_shield.mouse_filter=MOUSE_FILTER_STOP
 	_input_shield.mouse_force_pass_scroll_events=false
 	_input_shield.visible=false
@@ -144,6 +169,15 @@ func _box(bg: Color, radius: int) -> StyleBoxFlat:
 	s.set_border_width_all(1)
 	s.set_corner_radius_all(radius)
 	return s
+class MarkerShield extends Control:
+	var hud: Control
+	func _has_point(point: Vector2) -> bool:
+		if hud != null and hud._side_menu:
+			var screen_point := get_global_transform() * point
+			for marker in hud.city_labels.values():
+				if marker.visible and marker.get_global_rect().has_point(screen_point):
+					return false
+		return Rect2(Vector2.ZERO,size).has_point(point)
 class CircleButton extends Button:
 	func _has_point(point: Vector2) -> bool:
 		return point.distance_to(size*0.5) <= size.x*0.5
@@ -223,6 +257,9 @@ func _button_visual(b: Button) -> void:
 	shadow.position=b.position+(b.size-shadow.size)*.5
 	shadow.modulate.a=.5 if b.disabled else (.8 if down else 1.0)
 func _draw() -> void:
+	if legacy_mode=="nation":
+		draw_rect(Rect2(0,0,820,195),Color(.018,.044,.057,.93))
+		draw_polygon(PackedVector2Array([Vector2(820,0),Vector2(1115,0),Vector2(1115,195),Vector2(820,195)]),PackedColorArray([Color(.018,.044,.057,.93),Color(.018,.044,.057,0),Color(.018,.044,.057,0),Color(.018,.044,.057,.93)]))
 	# Soft upper bar transition; menu and lower text backing only.
 	for i in range(80):
 		var a := float(i)/79.0
@@ -232,7 +269,7 @@ func _draw() -> void:
 	draw_line(Vector2(560,51),Vector2(_logical_size.x,51),Color(.73,.60,.34,.8),1.5,true)
 	draw_polygon(PackedVector2Array([Vector2(1190,52),Vector2(_logical_size.x,52),Vector2(_logical_size.x,205),Vector2(1190,205)]),PackedColorArray([Color(0,0,0,0),Color(.02,.045,.055,.55),Color(0,0,0,0),Color(0,0,0,0)]))
 	draw_polygon(PackedVector2Array([Vector2(0,_logical_size.y-200),Vector2(1300,_logical_size.y-200),Vector2(1300,_logical_size.y),Vector2(0,_logical_size.y)]),PackedColorArray([Color(0,0,0,0),Color(0,0,0,0),Color(0,0,0,0),Color(.012,.035,.045,.64)]))
-	if not hit_city.is_empty():
+	if not hit_city.is_empty() and legacy_mode!="nation":
 		draw_line(Vector2(425,_logical_size.y-101),Vector2(1040,_logical_size.y-101),GOLD,1.5,true)
 	if _selected_screen != null:
 		var points := PackedVector2Array()
@@ -328,8 +365,35 @@ func _resource_icon(id: String, at: Vector2, diameter: float) -> void:
 	add_child(t)
 func _menu(id: String) -> void:
 	_scheme_mode = false
+	_target_hint = ""
+	# Restore an auto target BEFORE opening another menu, not one frame later.
+	# A press on the same menu is a close; the router handles that synchronously.
+	if nav.menu_router.open_menu in [&"diplomacy",&"intel"] and nav.menu_router.open_menu != StringName(id):
+		nav.menu_router.close_all()
+	if id in ["diplomacy","intel"] and nav.menu_router.open_menu != StringName(id):
+		var selected := str(world_map.get("selected_city_id"))
+		var entry: Dictionary = world_map.call("_get_city_hud_entry", selected)
+		if _owner(entry).is_empty() or bool(world_map.call("_is_city_owned_by_player_mvp",selected)):
+			var candidates: Array = []
+			var sources: Array = world_map.get("_city_markers_by_id").keys()
+			if sources.has(selected):
+				sources.erase(selected)
+				sources.push_front(selected)
+			for source in sources:
+				if not bool(world_map.call("_is_city_owned_by_player_mvp",str(source))): continue
+				for target in world_map.call("_get_city_neighbors_mvp",str(source)):
+					var target_entry: Dictionary = world_map.call("_get_city_hud_entry",str(target))
+					if not _owner(target_entry).is_empty() and not bool(world_map.call("_is_city_owned_by_player_mvp",str(target))) and not candidates.has(target):
+						candidates.append(target)
+			if candidates.is_empty() or selected.is_empty() or not world_map.get("_city_markers_by_id").has(selected):
+				_target_hint = "외국 성을 지도에서 선택하세요."
+			else:
+				_temporary_origin=selected
+				_temporary_target=str(candidates[0])
+				_temporary_menu=StringName(id)
+				_emit_temporary_selection(_temporary_target)
 	if id == "nation":
-		legacy_mode = "" if legacy_mode=="nation" else "nation"
+		legacy_mode = "" if legacy_mode in ["nation","nation_legacy"] else "nation"
 		if nav.menu_router != null: nav.menu_router.close_all()
 	elif id == "personnel":
 		legacy_mode = "" if legacy_mode=="city" else "city"
@@ -337,6 +401,35 @@ func _menu(id: String) -> void:
 	else:
 		legacy_mode = ""
 		nav.call("_on_menu_pressed",StringName(id))
+func _clear_temporary_selection() -> void:
+	_temporary_origin="";_temporary_target="";_temporary_menu=&""
+func _emit_temporary_selection(cid: String) -> void:
+	var marker = world_map.get("_city_markers_by_id").get(cid)
+	if marker==null:return
+	# No sortie click interpretation: this is a presentation-only menu target.
+	_temporary_selection_emitting=true
+	marker.city_selected.emit(marker)
+	_temporary_selection_emitting=false
+func _on_city_selection_observed(_marker: Node) -> void:
+	if not _temporary_selection_emitting:
+		# In particular clicking the SAME auto-selected emblem explicitly adopts it.
+		_clear_temporary_selection()
+		_target_hint=""
+func _on_menu_closing(id: StringName) -> void:
+	if id!=_temporary_menu or _temporary_origin.is_empty():return
+	var origin:=_temporary_origin
+	var selected:=str(world_map.get("selected_city_id"))
+	var target:=_temporary_target
+	_clear_temporary_selection()
+	if selected==target: _emit_temporary_selection(origin)
+
+func _close_nation_window() -> void:
+	if legacy_mode in ["nation","nation_legacy"]: legacy_mode=""
+func _open_legacy_nation() -> void:
+	legacy_mode="nation_legacy"
+func _input(event: InputEvent) -> void:
+	if active and legacy_mode=="nation_legacy" and event.is_action_pressed("ui_cancel"):
+		_close_nation_window();get_viewport().set_input_as_handled()
 func _command(i: int) -> void:
 	var marker = world_map.get("selected_city_marker")
 	if marker == null: return
@@ -349,7 +442,7 @@ func _command(i: int) -> void:
 		else:
 			world_map.call("_on_city_info_attack_requested",cid)
 	elif own and i==1:
-		_menu("personnel")
+		_menu("techtree")
 	elif own and i==2:
 		_menu("personnel")
 	elif (own and i==3) or (not own and i==2):
@@ -377,9 +470,13 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(world_map): return
 	host = world_map.get_node_or_null("WorldMap3DHost")
 	active = host != null and bool(host.get("active"))
+	if active:
+		var loaded = host.get("adapter").root3d if host.get("adapter") != null else null
+		active = loaded != null and "region_labels" in loaded
 	visible = active
 	if not active:
 		if _was_active:
+			nation_window.hide();nation_map_overlay.hide();_clear_nation_border();_restore_nation_map_nodes();legacy_mode="";_nation_was_open=false
 			var original_compass := world_map.get_node_or_null("WorldMapUI/TurnEndCompass") as Control
 			if original_compass != null: original_compass.call("_layout_compass"); original_compass.scale=Vector2.ONE; original_compass.visible=true
 			world_map.get_node("WorldMapUI").layer=_original_ui_layer
@@ -396,8 +493,14 @@ func _process(delta: float) -> void:
 	_was_active = true
 	# Legacy controls stay available on request; only presentation hidden.
 	nav.get_node("TopMenuBar").visible = false
-	left.visible = legacy_mode=="nation"
-	right.visible = legacy_mode=="city"
+	left.visible = legacy_mode=="nation_legacy"
+	var show_personnel := legacy_mode=="city"
+	if show_personnel and not right.visible:
+		var scroller := right.get_node_or_null("MarginContainer") as ScrollContainer
+		if scroller != null:
+			var roster := scroller.get_node_or_null("Content/GarrisonCard") as Control
+			if roster != null: scroller.call_deferred("ensure_control_visible",roster)
+	right.visible = show_personnel
 	if nav.menu_router != null and nav.menu_router.open_menu == &"":
 		detail.visible = false
 	var root3d = host.get("adapter").root3d
@@ -410,13 +513,56 @@ func _process(delta: float) -> void:
 	if cid != hit_city:
 		_scheme_mode=false
 		hit_city = cid
-		legacy_mode = ""
+		if legacy_mode not in ["nation","nation_legacy"]: legacy_mode = ""
 		if nav.menu_router != null and nav.menu_router.open_menu == &"": nav.menu_router.close_all()
 	_update_layout()
 	_modal_open=_has_open_window()
+	_side_menu = nav.menu_router != null and nav.menu_router.open_menu in [&"diplomacy",&"intel",&"trade"] and not world_map.call("_is_domestic_tech_tree_overlay_open_mvp")
+	if legacy_mode=="nation_legacy":
+		left.position.x = minf(410.0*_layout_scale, get_viewport_rect().size.x-left.size.x-12.0)
+		left.position.y = 165.0*_layout_scale
+	if legacy_mode=="city":
+		# The compact legacy panel normally begins at y=59; the approved top
+		# menu sits there at 720p. Keep the personnel panel below those buttons.
+		var top := 160.0*_layout_scale
+		var available := get_viewport_rect().size.y-top-12.0
+		var body := right.get_node_or_null("MarginContainer") as ScrollContainer
+		if body != null:
+			var frame := right.get_theme_stylebox(&"panel").get_minimum_size().y
+			body.custom_minimum_size.y = minf(body.custom_minimum_size.y,maxf(96.0,available-frame))
+			right.size.y = minf(right.size.y,available)
+		right.position.y = top
+	if nav.menu_router.open_menu==&"diplomacy":
+		var hint: Label=world_map.get("city_detail_hint_label")
+		if hint != null:
+			hint.text=hint.text.replace("PLAYER",str(world_map.call("_format_faction_label",str(world_map.call("_get_current_player_faction_id")))))
+	if not _target_hint.is_empty() and nav.menu_router.open_menu in [&"diplomacy",&"intel"]:
+		var hint: Label=world_map.get("city_detail_hint_label")
+		if hint != null: hint.text=_target_hint
 	world_map.get_node("WorldMapUI").layer=41 if _modal_open else _original_ui_layer
 	_input_shield.visible=_modal_open
-	_layout_markers(cid)
+	var nation_open:=legacy_mode=="nation"
+	nation_window.visible=nation_open
+	nation_map_overlay.visible=nation_open
+	_apply_nation_border(root3d,nation_open)
+	_apply_nation_map_nodes(root3d,nation_open)
+	if nation_open and not _nation_was_open:
+		nation_window.call("synchronize",_logical_size)
+	if not nation_open and _nation_was_open:
+		portrait_key=""; _refresh(cid)
+	_nation_was_open=nation_open
+	for b in menus: b.visible=not nation_open
+	portrait.visible=not nation_open
+	title.visible=not nation_open;subtitle.visible=not nation_open
+	if nation_open:
+		portrait_frame.hide()
+		for label in stat_values+stat_headers:label.hide()
+	if nation_open:
+		for b in city_labels.values():b.hide()
+		for b in root3d.banners.values():b.hide()
+		_layout_nation_map_labels()
+	else:
+		_layout_markers(cid)
 	_layout_commands(cid,delta)
 	for b in menus+commands: _button_visual(b)
 	var gather = world_map.get("_spy_gather_info_button")
@@ -425,7 +571,8 @@ func _process(delta: float) -> void:
 	var compass := world_map.get_node_or_null("WorldMapUI/TurnEndCompass") as Control
 	if compass != null:
 		compass.scale=Vector2.ONE*_layout_scale
-		compass.position=get_viewport_rect().size-(compass.size+Vector2(18,14))*_layout_scale
+		# Control scales around the original artwork's centre pivot, not its top-left.
+		compass.position=get_viewport_rect().size-(compass.size+Vector2(18,14))*_layout_scale-compass.pivot_offset*(1.0-_layout_scale)
 		compass.visible=not _modal_open
 		turn.visible=not _modal_open
 		turn.position=Vector2(_logical_size.x-18-compass.size.x*.5-turn.size.x*.5,_logical_size.y-14-compass.size.y-32)
@@ -433,6 +580,187 @@ func _process(delta: float) -> void:
 	if ticker < 0.2: return
 	ticker = 0.0
 	_refresh(cid)
+	if nation_open:
+		nation_window.call("synchronize",_logical_size)
+		portrait_frame.hide()
+		for label in stat_values+stat_headers:label.hide()
+func _restore_nation_map_nodes() -> void:
+	for n in _nation_hidden_nodes:
+		if is_instance_valid(n):n.visible=_nation_hidden_nodes[n]
+	_nation_hidden_nodes.clear()
+	_nation_map_layout_key.clear()
+
+func _apply_nation_map_nodes(root3d,opened:bool) -> void:
+	if not opened:
+		if not _nation_hidden_nodes.is_empty():_restore_nation_map_nodes()
+		return
+	var nodes:Array=root3d.markers.values()+root3d.glows.values()+[root3d.road_node,root3d.sea_route_node]
+	for n in nodes:
+		if not is_instance_valid(n):continue
+		if not _nation_hidden_nodes.has(n):_nation_hidden_nodes[n]=n.visible
+		n.hide()
+
+func _clear_nation_border() -> void:
+	if is_instance_valid(_nation_terrain_mat):_nation_terrain_mat.set_shader_parameter("nation_highlight_slot",0.0)
+	_nation_terrain_mat=null;_nation_border_slot=0.0
+func _apply_nation_border(root3d,opened:bool) -> void:
+	if not opened:
+		if _nation_terrain_mat!=null:_clear_nation_border()
+		return
+	var material:ShaderMaterial=root3d.terrain_mat
+	if material==null:return
+	var faction:=str(world_map.call("_get_current_player_faction_id"))
+	# EastAsia uses per-owner border slots; never brighten another faction's realm.
+	var slot:=float(root3d.regions.faction_slot.get(faction,0)) if root3d.regions.border_group=="owner" else 0.0
+	if material!=_nation_terrain_mat or slot!=_nation_border_slot:
+		_clear_nation_border();_nation_terrain_mat=material;_nation_border_slot=slot
+		material.set_shader_parameter("nation_highlight_slot",slot)
+
+func _nation_map_item(key:String,kind:String,caption:String,faction:String,diameter:float,color:Color)->Control:
+	var item:Control=nation_map_labels.get(key)
+	if item==null:
+		item=Control.new();item.mouse_filter=MOUSE_FILTER_IGNORE;item.set_meta("kind",kind);item.set_meta("faction",faction)
+		nation_map_overlay.add_child(item);nation_map_labels[key]=item
+		if kind=="faction":
+			var disc:=Panel.new();disc.name="Disc";disc.mouse_filter=MOUSE_FILTER_IGNORE;item.add_child(disc)
+			var crest:=TextureRect.new();crest.name="Crest";crest.mouse_filter=MOUSE_FILTER_IGNORE;crest.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;crest.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;disc.add_child(crest)
+		var text_label:=_label(item,"",Vector2.ZERO,Vector2(90,25),19,true);text_label.name="Caption";text_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		text_label.add_theme_color_override("font_shadow_color",Color("#061219"));text_label.add_theme_constant_override("shadow_offset_x",1);text_label.add_theme_constant_override("shadow_offset_y",2)
+	var caption_label:Label=item.get_node("Caption")
+	caption_label.text=caption;caption_label.add_theme_font_size_override("font_size",22 if kind=="faction" and diameter>=44.0 else (18 if kind=="faction" else 17))
+	var width:=maxf(diameter,caption_label.get_minimum_size().x+12.0)
+	if kind=="faction":
+		var disc:Panel=item.get_node("Disc");disc.size=Vector2.ONE*diameter;disc.position=Vector2((width-diameter)*0.5,0)
+		var st:=_box(color.darkened(.25),64);st.border_color=IVORY if diameter>=44.0 else GOLD;st.set_border_width_all(2);disc.add_theme_stylebox_override("panel",st)
+		var crest:TextureRect=disc.get_node("Crest");crest.texture=_crest(faction);crest.size=Vector2.ONE*diameter*.80;crest.position=Vector2.ONE*diameter*.10
+	var caption_y:=diameter+3.0 if kind=="faction" else 0.0
+	caption_label.position=Vector2(0,caption_y);caption_label.size=Vector2(width,28)
+	item.size=Vector2(width,caption_y+28.0);caption_label.show()
+	return item
+func _place_nation_item(item:Control,at:Vector2,area:Rect2,occupied:Array[Rect2]) -> bool:
+	item.position=at
+	var bounds:=Rect2(at,item.size)
+	if not area.encloses(bounds) or occupied.any(func(r):return r.grow(1.5).intersects(bounds)):
+		item.hide();return false
+	item.show();occupied.append(bounds);return true
+func _place_nation_emblem(item:Control,at:Vector2,area:Rect2,occupied:Array[Rect2]) -> bool:
+	item.position=at
+	var disc:Control=item.get_node("Disc")
+	var bounds:=Rect2(at+disc.position,disc.size)
+	if not area.encloses(bounds) or occupied.any(func(r):return r.grow(1.5).intersects(bounds)):
+		item.hide();return false
+	item.show();item.get_node("Caption").hide();occupied.append(bounds);return true
+func _place_nation_caption(item:Control,area:Rect2,occupied:Array[Rect2]) -> void:
+	var caption:Control=item.get_node("Caption")
+	var disc:Control=item.get_node("Disc")
+	# Prefer the familiar below-emblem caption. If that clashes, test the
+	# other immediately adjacent positions before hiding the text alone.
+	var center:=disc.position+disc.size*.5
+	var candidates:Array[Vector2]=[
+		Vector2(center.x-caption.size.x*.5,disc.position.y+disc.size.y+3.0),
+		Vector2(center.x-caption.size.x*.5,disc.position.y-caption.size.y-3.0),
+		Vector2(disc.position.x+disc.size.x+3.0,center.y-caption.size.y*.5),
+		Vector2(disc.position.x-caption.size.x-3.0,center.y-caption.size.y*.5)]
+	for pos in candidates:
+		var bounds:=Rect2(item.position+pos,caption.size)
+		if area.encloses(bounds) and not occupied.any(func(r):return r.grow(1.5).intersects(bounds)):
+			caption.position=pos;caption.show();occupied.append(bounds);return
+	caption.hide()
+func _nation_owner_at(root3d,logical_point:Vector2)->String:
+	if not _nation_screen_owners.has(logical_point):
+		var region:int=root3d.region_at(root3d.screen_to_ground(logical_point*_layout_scale))
+		_nation_screen_owners[logical_point]=str(root3d.regions.region_owner.get(region,""))
+	return _nation_screen_owners[logical_point]
+
+func _nation_representative_before(a:String,b:String,entries:Dictionary,capital:String)->bool:
+	if a==capital or b==capital:return a==capital
+	var ae:Dictionary=entries[a];var be:Dictionary=entries[b]
+	if bool(ae.get("capital",false))!=bool(be.get("capital",false)):return bool(ae.get("capital",false))
+	var ap:=int(ae.get("population",0));var bp:=int(be.get("population",0))
+	return ap>bp if ap!=bp else a<b
+
+func _nation_center_candidates(root3d,anchor:Vector2,owner:String,area:Rect2)->Array[Vector2]:
+	# Nearest projected ground first; use actual live region ownership, not an ID order.
+	var points:Array[Vector2]=[]
+	var grid_anchor:=anchor.round()
+	for radius in range(0,181,6):
+		var count:=1 if radius==0 else maxi(8,ceili(TAU*radius/6.0))
+		for step in count:
+			var p:=grid_anchor+(Vector2.from_angle(TAU*step/float(count))*radius).round()
+			if area.has_point(p) and _nation_owner_at(root3d,p)==owner:
+				points.append(p)
+		# A large region rarely needs more than this many nearby alternatives.
+		if points.size()>=160:break
+	return points
+
+func _layout_nation_map_labels() -> void:
+	var faction:=str(world_map.call("_get_current_player_faction_id"))
+	var capital:=str(world_map.get("_player_state").get("capital_city_id",""))
+	var root3d=host.get("adapter").root3d
+	var area:=Rect2(920.0,56.0,_logical_size.x-934.0,_logical_size.y-68.0)
+	# A city right of the left panel, even under the top resource strip, counts.
+	var city_area:=Rect2(900,0,_logical_size.x-900,_logical_size.y)
+	var owners:Dictionary={};var entries:Dictionary={};var positions:Dictionary={};var own_cities:Array[String]=[]
+	var key:Array=[_logical_size,_layout_scale,faction,capital,root3d.get_instance_id(),root3d.camera.global_transform,root3d.camera.fov]
+	for cid in world_map.get("_city_markers_by_id"):
+		var entry:Dictionary=world_map.call("_get_city_hud_entry",cid)
+		var owner:=_owner(entry);var pos=_screen_pos(str(cid))
+		if owner.is_empty() or pos==null:continue
+		key.append([cid,owner,pos,int(entry.get("population",0)),bool(entry.get("capital",false))])
+		if not city_area.has_point(pos):continue
+		if not owners.has(owner):owners[owner]=[]
+		owners[owner].append(str(cid));entries[cid]=entry;positions[cid]=pos
+		if owner==faction:own_cities.append(str(cid))
+	if key==_nation_map_layout_key:return
+	_nation_map_layout_key=key
+	_nation_screen_owners.clear()
+	for item in nation_map_labels.values():item.hide()
+	nation_map_overlay.size=_logical_size
+	var occupied:Array[Rect2]=[Rect2(_logical_size.x-95,60,90,80)]
+	var ordered:Array=owners.keys();ordered.sort()
+	var options:Dictionary={};var reps:Dictionary={}
+	for owner in ordered:
+		var cities:Array=owners[owner]
+		var cap:=capital if owner==faction else ""
+		cities.sort_custom(func(a,b):return _nation_representative_before(a,b,entries,cap))
+		reps[owner]=cities[0]
+		var points:=_nation_center_candidates(root3d,positions[cities[0]],owner,area)
+		# Try other owned visible cities only after attempting the representative's vicinity.
+		for i in range(1,cities.size()):
+			if points.size()>=160:break
+			points.append_array(_nation_center_candidates(root3d,positions[cities[i]],owner,area))
+		options[owner]=points
+	# The narrowest visible territories get their emblems before broad territories.
+	ordered.sort_custom(func(a,b):return options[a].size()<options[b].size() if options[a].size()!=options[b].size() else str(a)<str(b))
+	var placed:Dictionary={}
+	for owner in ordered:
+		var caption:=str(world_map.call("_format_faction_label",str(owner)))
+		var c:Color=root3d.regions.faction_color.get(owner,TEAL)
+		var diameters:Array=[48.0,42.0,34.0,26.0,22.0,18.0] if owner==faction else [34.0,26.0,22.0,18.0]
+		var item:Control
+		for diameter in diameters:
+			item=_nation_map_item("f_"+str(owner),"faction",caption,str(owner),diameter,c)
+			item.set_meta("representative_city",reps[owner])
+			for center in options[owner]:
+				var at:Vector2=center-Vector2(item.size.x*.5,diameter*.5)
+				if _place_nation_emblem(item,at,area,occupied):placed[owner]=item;break
+			if placed.has(owner):break
+	# Prioritize the player's country caption and own city names; these can never hide an emblem.
+	if placed.has(faction):_place_nation_caption(placed[faction],area,occupied)
+	for own_cid in own_cities:
+		var city_item:=_nation_map_item("c_"+own_cid,"city",str(entries[own_cid].get("name",own_cid)),faction,0.0,GOLD)
+		var p:Vector2=positions[own_cid]
+		var located:=false
+		# Keep the own city name legible even in a dense peninsula; do not hide a neighboring emblem.
+		for radius in range(24,145,8):
+			for step in 16:
+				var offset:=Vector2.from_angle(PI*.5+TAU*step/16.0)*radius
+				if _place_nation_item(city_item,p+offset-city_item.size*.5,area,occupied):
+					located=true;break
+			if located:break
+	for owner in ordered:
+		if owner!=faction and placed.has(owner):_place_nation_caption(placed[owner],area,occupied)
+
 func _layout_markers(selected: String) -> void:
 	var adapter = host.get("adapter")
 	if adapter == null: return
@@ -479,7 +807,7 @@ func _layout_markers(selected: String) -> void:
 			add_child(b)
 			move_child(b,0)
 			city_labels[cid] = b
-		b.visible = not _modal_open and pos != null and Rect2(Vector2(0,52),Vector2(_logical_size.x,_logical_size.y-52)).has_point(pos)
+		b.visible = (not _modal_open or _side_menu or legacy_mode=="nation") and pos != null and Rect2(Vector2(0,52),Vector2(_logical_size.x,_logical_size.y-52)).has_point(pos)
 		if not b.visible: continue
 		var e: Dictionary = entries[cid]
 		if far and _owner(e).is_empty():
@@ -519,23 +847,44 @@ func _layout_markers(selected: String) -> void:
 		var show_plate: bool = not far or cid==selected or _owner(e)==faction or b.is_hovered()
 		plate.visible=show_plate
 		b.size = Vector2(diameter+w,diameter) if show_plate else Vector2.ONE*diameter
-		b.position = pos-Vector2(b.size.x*.5,diameter+((35 if far else 84) if cid==selected else (24 if far else 55)))
+		b.position = pos-Vector2(diameter*.5 if far else b.size.x*.5,diameter+((35 if far else 84) if cid==selected else (24 if far else 55)))
 		var stripe: ColorRect=plate.get_child(0)
 		stripe.color=c
 		stripe.position=Vector2(diameter*.2,28)
 		stripe.size=Vector2(w,2)
 		var bounds := Rect2(b.position,b.size)
-		for avoid in [Rect2(0,0,390,196),Rect2(400,0,_logical_size.x-400,55),Rect2(_logical_size.x-650,60,650,95),Rect2(0,_logical_size.y-190,1200,190),Rect2(_logical_size.x-280,_logical_size.y-260,280,260)]:
+		var avoid_rects: Array[Rect2] = [Rect2(0,0,390,196),Rect2(400,0,_logical_size.x-400,55),Rect2(_logical_size.x-650,60,650,95),Rect2(0,_logical_size.y-190,1200,190),Rect2(_logical_size.x-280,_logical_size.y-260,280,260)]
+		if legacy_mode=="nation": avoid_rects.append(Rect2(0,190,1115,_logical_size.y-190))
+		var side_rects:Array[Rect2]=[]
+		if _side_menu:
+			for window in nav.menu_router.get_center_windows():
+				var r: Rect2=window.get_global_rect()
+				side_rects.append(Rect2(r.position/_layout_scale,r.size/_layout_scale))
+		# In the far view an expanding label must never erase an otherwise valid
+		# emblem at an edge of the permanent HUD or a side window.
+		if far and show_plate and (avoid_rects+side_rects).any(func(r): return bounds.intersects(r)):
+			plate.hide()
+			b.size=Vector2.ONE*diameter
+			bounds=Rect2(b.position,b.size)
+		for avoid in avoid_rects:
 			if bounds.intersects(avoid): b.visible=false
+		# Only the selected emblem may peek out from a side window's edge.
+		# Never allow this exception to bypass a covered emblem center or the fixed HUD.
+		for avoid in side_rects:
+			if (avoid.has_point(b.position+disc.position+disc.size*.5) if cid==selected else bounds.intersects(avoid)):
+				b.hide()
 		if far and b.visible:
 			for prev in occupied:
 				if bounds.intersects(prev): b.hide(); break
 			if b.visible: occupied.append(bounds)
 
 func _marker_priority(id: String,selected: String,faction: String,capital: String,e: Dictionary) -> int:
+	var hovered: Button = city_labels.get(id)
+	if hovered != null and hovered.visible and hovered.is_hovered(): return 5
 	return 4 if id==selected else (3 if _owner(e)==faction else (2 if id==capital or bool(e.get("capital",false)) else 1))
 
 func _select_city(cid: String) -> void:
+	_target_hint = ""
 	var m = world_map.get("_city_markers_by_id").get(cid)
 	if m == null: return
 	if not sortie_origin.is_empty():
@@ -590,9 +939,9 @@ func _refresh(cid: String) -> void:
 	for id in world_map.get("_city_markers_by_id"):
 		var e: Dictionary = world_map.call("_get_city_hud_entry",id)
 		if _owner(e)==faction: total += int(e.get("troops",0))
-	total_value.text = str(total)
+	total_value.text = nation_window.format_count(total) if legacy_mode=="nation" else str(total)
 	for i in range(RES.size()):
-		resource_labels[i].text = str(int(stock.get(RES[i],0)))
+		resource_labels[i].text = nation_window.format_count(int(stock.get(RES[i],0))) if legacy_mode=="nation" else str(int(stock.get(RES[i],0)))
 		resource_labels[i].position.y=1 if d.has(RES[i]) else 10
 		resource_deltas[i].text=("%+d" % int(d[RES[i]])) if d.has(RES[i]) else ""
 	var n := int(pstate.get("turn_number",1))

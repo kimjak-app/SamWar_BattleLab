@@ -51,6 +51,10 @@ func _ensure_view() -> void:
 	_compact_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_compact_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	content.add_child(_compact_scroll)
+	# The ronin count opens a different list; keep it after the stationed roster.
+	var ronin := content.get_node_or_null("RoninButton")
+	if ronin != null:
+		content.move_child(_compact_scroll,ronin.get_index())
 
 	_compact_grid = GridContainer.new()
 	_compact_grid.name = "CompactGarrisonGrid"

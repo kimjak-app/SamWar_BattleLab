@@ -65,6 +65,8 @@ uniform float thin_width_km = 0.5;
 uniform float thin_min_px = 2.2;
 uniform float thin_opacity = 0.85;
 uniform float territory_on = 1.0;
+// National overview only: 0 disables the current country outer border highlight.
+uniform float nation_highlight_slot = 0.0;
 uniform float inner_width_ratio = 0.4;    // v2.2 same-realm border core width / national border width
 uniform float inner_min_px = 1.6;
 uniform float inner_dark = 0.42;          // core = owner colour x this (darker shade)
@@ -249,6 +251,12 @@ void fragment() {
 		float thick = (1.0 - smoothstep(tw * 0.5 - taa, tw * 0.5 + taa, d_thick)) * land;
 		alb = mix(alb, min(oc * 1.25, vec3(1.0)), thick);
 		emis += oc * thick * thick_glow * 0.5 + oc * exp(-d_thick / max(territory_edge_km * 0.25, 0.8)) * land * 0.22 * thick_glow;
+		if (nation_highlight_slot > 0.5 && abs(s0 - nation_highlight_slot) < 0.5) {
+			float national_rim = (1.0 - smoothstep(tw * 0.7 - taa, tw * 0.7 + taa, d_thick)) * land;
+			vec3 rim_color = mix(oc, vec3(1.0), 0.85);
+			alb = mix(alb, rim_color, national_rim);
+			emis += rim_color * national_rim * 0.70;
+		}
 		// v2.2 inner border (same realm): two-tone line = dark core (owner colour x inner_dark, ~40% of the national-border
 		// width, >= inner_min_px) + a thin light halo on each side, so it reads on dark and on light ground at every zoom.
 		vec3 ocf = owner_rgb_flat(r0);

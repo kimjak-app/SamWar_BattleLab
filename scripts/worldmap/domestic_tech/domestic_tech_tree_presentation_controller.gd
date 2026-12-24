@@ -160,6 +160,21 @@ func open() -> void:
 		return
 	_tech_tree_overlay_mvp.visible = true
 	_tech_tree_overlay_mvp.move_to_front()
+	# Pick an available tech for the inspector; do not start research.
+	var hud := _ui_parent.get_node_or_null("TopNavCanvas/TopNav/Hud623")
+	var visual_hud := hud != null and bool(hud.get("active"))
+	_tech_tree_overlay_mvp.offset_top = 58.0 if visual_hud else DOMESTIC_TECH_TREE_OVERLAY_MARGIN
+	if visual_hud and _selected_domestic_tech_id_mvp.is_empty():
+		for id in _get_domestic_national_tech_definitions_mvp():
+			if bool(_can_start_domestic_tech_research_mvp(str(id)).get("ok",false)):
+				_selected_domestic_tech_id_mvp=str(id)
+				break
+		if _selected_domestic_tech_id_mvp.is_empty() and _has_selected_city():
+			for id in _get_domestic_city_tech_definitions_mvp():
+				if bool(_can_start_domestic_tech_research_mvp(str(id),_selected_city_id()).get("ok",false)):
+					_selected_domestic_tech_id_mvp=str(id)
+					_selected_domestic_tech_city_id_mvp=_selected_city_id()
+					break
 	_refresh_domestic_tech_tree_overlay_mvp()
 
 
@@ -975,14 +990,17 @@ func _get_domestic_tech_effect_phase1_display_mvp(tech_def: Dictionary, scope: S
 		result.append("해군/공성 효과: 선택 도시 해금/출정 조건에 적용 중")
 	elif has_naval_siege_safe_effect:
 		result.append("해군/공성 효과: 완료 후 선택 도시 해금/출정 조건에 적용")
+	var faction_name := "현재 국가"
+	if _ui_parent != null and _ui_parent.has_method("_get_current_player_faction_id") and _ui_parent.has_method("_format_faction_label"):
+		faction_name=str(_ui_parent.call("_format_faction_label",str(_ui_parent.call("_get_current_player_faction_id"))))
 	if has_national_policy_safe_effect and is_completed:
-		result.append("국가 정책 효과: PLAYER 국가 보너스에 적용 중")
+		result.append("국가 정책 효과: %s 국가 보너스에 적용 중" % faction_name)
 	elif has_national_policy_safe_effect:
-		result.append("국가 정책 효과: 완료 후 PLAYER 국가 보너스에 적용")
+		result.append("국가 정책 효과: 완료 후 %s 국가 보너스에 적용" % faction_name)
 	if has_diplomacy_spy_safe_effect and is_completed:
-		result.append("외교/첩보 효과: PLAYER 준비 표시 보너스에 적용 중")
+		result.append("외교/첩보 효과: %s 준비 표시 보너스에 적용 중" % faction_name)
 	elif has_diplomacy_spy_safe_effect:
-		result.append("외교/첩보 효과: 완료 후 PLAYER 준비 표시 보너스에 적용")
+		result.append("외교/첩보 효과: 완료 후 %s 준비 표시 보너스에 적용" % faction_name)
 	if has_city_spy_intel_safe_effect and is_completed:
 		result.append("도시 첩보 효과: 선택 도시 준비 표시 보너스에 적용 중")
 	elif has_city_spy_intel_safe_effect:
