@@ -77,8 +77,20 @@ func _run() -> void:
 				await _click(hud.nation_window.legacy.get_global_rect().get_center())
 				_screen_window(hud.left,tag+" old country detail still accessible")
 				_expect(hud.left.get_global_rect().position.x>=390*hud._layout_scale,tag+" legacy panel avoids portraits")
+			elif i==1:
+				# 640 replaces the old military popup with one native full-screen
+				# recruitment window and a real ×/Esc close path.
+				_screen_window(hud.military_window,tag+" military")
+				_expect(hud.nav.menu_router.get_center_windows().is_empty() and not hud.nation_window.visible,tag+" one active native military window")
+				_screen_window(hud.military_window.recruit_button,tag+" actual recruit action")
+				_screen_window(hud.military_window.slider,tag+" actual recruit scale")
+				_expect(hud.military_window.row_buttons.size()>0,tag+" actual officer list populated")
 			elif i==2:
-				_screen_window(hud.right,tag+" personnel")
+				_screen_window(hud.personnel_window,tag+" native personnel")
+				_expect(not hud.right.visible and not hud.nation_window.visible and not hud.military_window.visible,tag+" one personnel window")
+				_screen_window(hud.personnel_window.legacy,tag+" accessible city details")
+				await _click(hud.personnel_window.legacy.get_global_rect().get_center())
+				_screen_window(hud.right,tag+" personnel legacy details")
 				var ctl=w.get_node("WorldMapCityInteriorController")
 				var button: Button=ctl.call("get_view_button")
 				_expect(button!=null and button.is_visible_in_tree() and not button.disabled,tag+" personnel still exposes interior action")
@@ -112,7 +124,8 @@ func _run() -> void:
 					for plate in hud.city_labels.values():
 						if plate.visible: visible_count+=1
 					_expect(visible_count>0,tag+" side menu retains unclipped emblems")
-			if i!=6: await _open(i)
+			if i==1: await _click(hud.military_window.close_button.get_global_rect().get_center())
+			elif i!=6: await _open(i)
 			await _frames(3)
 			_expect(not hud._modal_open and compass.visible,tag+" modal closes and turn returns "+str(i))
 	_finish()

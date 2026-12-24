@@ -61,6 +61,8 @@ var _temporary_origin := ""
 var _temporary_target := ""
 var _temporary_menu: StringName = &""
 var _temporary_selection_emitting := false
+var military_window: Control
+var personnel_window: Control
 var nation_window: Control
 var _nation_was_open := false
 var nation_map_overlay: Control
@@ -92,6 +94,10 @@ func _ready() -> void:
 	add_child(nation_window)
 	nation_map_overlay=Control.new();nation_map_overlay.name="NationMapOverlay";nation_map_overlay.mouse_filter=MOUSE_FILTER_IGNORE
 	add_child(nation_map_overlay);move_child(nation_map_overlay,nation_window.get_index());nation_map_overlay.hide()
+	military_window=preload("res://scripts/worldmap/ui/worldmap_military_window_640.gd").new()
+	military_window.hud=self;military_window.world_map=world_map;add_child(military_window)
+	personnel_window=preload("res://scripts/worldmap/ui/worldmap_personnel_window_640.gd").new()
+	personnel_window.hud=self;personnel_window.world_map=world_map;add_child(personnel_window)
 	_input_shield=MarkerShield.new()
 	_input_shield.hud = self
 	_input_shield.mouse_filter=MOUSE_FILTER_STOP
@@ -367,6 +373,8 @@ func _menu(id: String) -> void:
 	_scheme_mode = false
 	_target_hint = ""
 	# Restore an auto target BEFORE opening another menu, not one frame later.
+	if legacy_mode=="military" and id!="military":_close_military_window()
+	if legacy_mode in ["personnel","city"] and id!="personnel":_close_personnel_window()
 	# A press on the same menu is a close; the router handles that synchronously.
 	if nav.menu_router.open_menu in [&"diplomacy",&"intel"] and nav.menu_router.open_menu != StringName(id):
 		nav.menu_router.close_all()
@@ -392,13 +400,29 @@ func _menu(id: String) -> void:
 				_temporary_target=str(candidates[0])
 				_temporary_menu=StringName(id)
 				_emit_temporary_selection(_temporary_target)
-	if id == "nation":
+	if id=="military":
+		if legacy_mode=="military":
+			_close_military_window()
+		else:
+			if nav.menu_router!=null:nav.menu_router.close_all()
+			_select_temporary_military_city()
+			legacy_mode="military"
+			military_window.call("begin",_logical_size)
+	elif id == "nation":
+		_close_military_window()
 		legacy_mode = "" if legacy_mode in ["nation","nation_legacy"] else "nation"
 		if nav.menu_router != null: nav.menu_router.close_all()
 	elif id == "personnel":
-		legacy_mode = "" if legacy_mode=="city" else "city"
-		if nav.menu_router != null: nav.menu_router.close_all()
+		_close_military_window()
+		if legacy_mode in ["personnel","city"]:
+			_close_personnel_window()
+		else:
+			if nav.menu_router != null: nav.menu_router.close_all()
+			_select_temporary_military_city(&"personnel")
+			legacy_mode="personnel"
+			personnel_window.call("begin",_logical_size)
 	else:
+		_close_military_window()
 		legacy_mode = ""
 		nav.call("_on_menu_pressed",StringName(id))
 func _clear_temporary_selection() -> void:
@@ -423,6 +447,34 @@ func _on_menu_closing(id: StringName) -> void:
 	_clear_temporary_selection()
 	if selected==target: _emit_temporary_selection(origin)
 
+func _select_temporary_military_city(menu: StringName = &"military") -> void:
+	var selected:=str(world_map.get("selected_city_id"))
+	if not selected.is_empty() and bool(world_map.call("_is_city_owned_by_player_mvp",selected)):return
+	var capital:=str(world_map.get("_player_state").get("capital_city_id",""))
+	if capital.is_empty() or not bool(world_map.call("_is_city_owned_by_player_mvp",capital)):
+		var owned:Array=world_map.call("_get_player_city_ids_for_national_stock_mvp")
+		capital=str(owned[0]) if not owned.is_empty() else ""
+	if capital.is_empty() or not world_map.get("_city_markers_by_id").has(capital):return
+	if not selected.is_empty() and world_map.get("_city_markers_by_id").has(selected):
+		_temporary_origin=selected;_temporary_target=capital;_temporary_menu=menu
+	_emit_temporary_selection(capital)
+
+func _close_military_window() -> void:
+	if legacy_mode=="military":
+		_on_menu_closing(&"military")
+		legacy_mode=""
+		military_window.call("finish")
+		portrait_key=""
+func _close_personnel_window() -> void:
+	if legacy_mode in ["personnel","city"]:
+		_on_menu_closing(&"personnel")
+		legacy_mode=""
+		personnel_window.call("finish")
+		portrait_key=""
+func _open_legacy_personnel() -> void:
+	if legacy_mode=="personnel":
+		personnel_window.call("finish")
+		legacy_mode="city"
 func _close_nation_window() -> void:
 	if legacy_mode in ["nation","nation_legacy"]: legacy_mode=""
 func _open_legacy_nation() -> void:
@@ -430,6 +482,10 @@ func _open_legacy_nation() -> void:
 func _input(event: InputEvent) -> void:
 	if active and legacy_mode=="nation_legacy" and event.is_action_pressed("ui_cancel"):
 		_close_nation_window();get_viewport().set_input_as_handled()
+	if active and legacy_mode=="city" and event.is_action_pressed("ui_cancel"):
+		var interior:=world_map.get_node_or_null("WorldMapCityInteriorController")
+		if not is_instance_valid(interior) or not bool(interior.call("is_open")):
+			_close_personnel_window();get_viewport().set_input_as_handled()
 func _command(i: int) -> void:
 	var marker = world_map.get("selected_city_marker")
 	if marker == null: return
@@ -476,7 +532,7 @@ func _process(delta: float) -> void:
 	visible = active
 	if not active:
 		if _was_active:
-			nation_window.hide();nation_map_overlay.hide();_clear_nation_border();_restore_nation_map_nodes();legacy_mode="";_nation_was_open=false
+			nation_window.hide();nation_map_overlay.hide();_clear_nation_border();_restore_nation_map_nodes();_close_military_window();_close_personnel_window();legacy_mode="";_nation_was_open=false
 			var original_compass := world_map.get_node_or_null("WorldMapUI/TurnEndCompass") as Control
 			if original_compass != null: original_compass.call("_layout_compass"); original_compass.scale=Vector2.ONE; original_compass.visible=true
 			world_map.get_node("WorldMapUI").layer=_original_ui_layer
@@ -513,7 +569,7 @@ func _process(delta: float) -> void:
 	if cid != hit_city:
 		_scheme_mode=false
 		hit_city = cid
-		if legacy_mode not in ["nation","nation_legacy"]: legacy_mode = ""
+		if legacy_mode not in ["nation","nation_legacy","military","personnel"]: legacy_mode = ""
 		if nav.menu_router != null and nav.menu_router.open_menu == &"": nav.menu_router.close_all()
 	_update_layout()
 	_modal_open=_has_open_window()
@@ -542,6 +598,26 @@ func _process(delta: float) -> void:
 	world_map.get_node("WorldMapUI").layer=41 if _modal_open else _original_ui_layer
 	_input_shield.visible=_modal_open
 	var nation_open:=legacy_mode=="nation"
+	var military_open:=legacy_mode=="military"
+	var personnel_open:=legacy_mode=="personnel"
+	if personnel_open:
+		personnel_window.call("synchronize",_logical_size)
+		if nav.menu_router.open_menu!=&"":nav.menu_router.close_all()
+	elif personnel_window.visible:
+		_on_menu_closing(&"personnel")
+		personnel_window.call("finish")
+		portrait_key=""
+	elif legacy_mode!="city" and _temporary_menu==&"personnel":
+		_on_menu_closing(&"personnel")
+	if military_open:
+		military_window.call("synchronize",_logical_size)
+		if nav.menu_router.open_menu!=&"":nav.menu_router.close_all()
+	elif military_window.visible:
+		_on_menu_closing(&"military")
+		# Keep native modal visibility authoritative even when another existing
+		# controller/reset directly changes the HUD mode.
+		military_window.call("finish")
+		portrait_key=""
 	nation_window.visible=nation_open
 	nation_map_overlay.visible=nation_open
 	_apply_nation_border(root3d,nation_open)
@@ -551,10 +627,10 @@ func _process(delta: float) -> void:
 	if not nation_open and _nation_was_open:
 		portrait_key=""; _refresh(cid)
 	_nation_was_open=nation_open
-	for b in menus: b.visible=not nation_open
-	portrait.visible=not nation_open
-	title.visible=not nation_open;subtitle.visible=not nation_open
-	if nation_open:
+	for b in menus: b.visible=not nation_open and not military_open and not personnel_open
+	portrait.visible=not nation_open and not military_open and not personnel_open
+	title.visible=not nation_open and not military_open and not personnel_open;subtitle.visible=not nation_open and not military_open and not personnel_open
+	if nation_open or military_open or personnel_open:
 		portrait_frame.hide()
 		for label in stat_values+stat_headers:label.hide()
 	if nation_open:
@@ -582,6 +658,7 @@ func _process(delta: float) -> void:
 	_refresh(cid)
 	if nation_open:
 		nation_window.call("synchronize",_logical_size)
+	if nation_open or military_open or personnel_open:
 		portrait_frame.hide()
 		for label in stat_values+stat_headers:label.hide()
 func _restore_nation_map_nodes() -> void:

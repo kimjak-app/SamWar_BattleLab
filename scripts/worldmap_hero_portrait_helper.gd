@@ -85,6 +85,60 @@ static func load_hero_portrait_texture(hero_data: Dictionary) -> Texture2D:
 	return null
 
 
+## 653: common large-portrait lookup for national/military/personnel/detail menus.
+## Do not replace the original portrait atlas or any previously approved cutout.
+static func get_hero_large_portrait_path(hero_data: Dictionary) -> String:
+	if hero_data.is_empty():
+		return ""
+	var hero_id := str(hero_data.get("hero_id", hero_data.get("id", ""))).strip_edges()
+	var approved := "res://assets/ui/worldmap/confirmed623/rev625/governor_" + hero_id + ".webp"
+	if not hero_id.is_empty() and ResourceLoader.exists(approved):
+		return approved
+	var original := get_hero_portrait_path(hero_data)
+	const ORIGINAL_ROOT := "res://assets/heroes/portraits/"
+	const CUTOUT_ROOT := "res://assets/heroes/portraits_cutout/"
+	if original.begins_with(ORIGINAL_ROOT):
+		var cutout := CUTOUT_ROOT + original.trim_prefix(ORIGINAL_ROOT).get_basename() + ".webp"
+		if ResourceLoader.exists(cutout):
+			return cutout
+	# Some legacy hero entries point elsewhere. Use a unique exact ID, never a
+	# fuzzy display-name match and never another person's art.
+	var unique := ""
+	if not hero_id.is_empty():
+		for region in ["china", "japan", "korea", "manchuria", "mongol", "steppe", "tibet"]:
+			var candidate: String = CUTOUT_ROOT + region + "/" + region + "_" + hero_id + ".webp"
+			if ResourceLoader.exists(candidate):
+				if not unique.is_empty():
+					return original
+				unique = candidate
+	return unique if not unique.is_empty() else original
+
+
+static func load_hero_large_portrait_texture(hero_data: Dictionary) -> Texture2D:
+	var path := get_hero_large_portrait_path(hero_data)
+	return ResourceLoader.load(path) as Texture2D if not path.is_empty() else null
+
+
+## 657: a cutout whose actual first alpha row is occupied is framed as
+## continuing beyond the viewport, rather than visibly ending at an inset.
+## A padded or entirely opaque fallback keeps the caller's normal top.
+## Call when binding a new portrait, not on every frame.
+static func large_portrait_top_y(texture: Texture2D, normal_y: float, edge_y: float = 0.0) -> float:
+	if texture == null:
+		return normal_y
+	var image := texture.get_image()
+	if image == null or image.is_empty():
+		return normal_y
+	if image.is_compressed() and image.decompress() != OK:
+		return normal_y
+	if image.detect_alpha() == Image.ALPHA_NONE:
+		return normal_y
+	for x in range(image.get_width()):
+		if image.get_pixel(x, 0).a > 0.0:
+			return edge_y
+	return normal_y
+
+
 static func apply_hero_portrait_or_placeholder(texture_rect: TextureRect, fallback_label: Label, hero_data: Dictionary) -> bool:
 	var texture := load_hero_portrait_texture(hero_data)
 	if texture != null:

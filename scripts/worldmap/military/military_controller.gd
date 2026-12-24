@@ -197,7 +197,11 @@ func apply_city_conscription_for_world_turn() -> Dictionary:
 
 
 func get_recruitment_limit_by_loyalty(city_id: String) -> int:
-	var loyalty := int(_host.call("_get_city_loyalty_value", _get_city(city_id)))
+	return get_recruitment_limit_for_loyalty(int(_host.call("_get_city_loyalty_value", _get_city(city_id))))
+
+
+## Pure presentation query: same existing ladder, no rule changes.
+static func get_recruitment_limit_for_loyalty(loyalty: int) -> int:
 	if loyalty >= 90:
 		return 500
 	if loyalty >= 80:
