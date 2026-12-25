@@ -92,6 +92,7 @@ func _opening() -> void:
 	_check(talk.scene.is_empty() and not talk.catcher.visible, "the scene is gone and takes no click")
 	for i in 60: await process_frame
 	_check(talk.spoken.size() == 2, "it opens only once")
+	_dropped_offers(talk)
 	for id in shell.lab.hud_ally_unit_ids(): _check(["맹장", "명장", "책사", "문관", "군주"].has(talk.manner(id)), "manner " + id)
 	shell.free()
 	await process_frame
@@ -103,3 +104,15 @@ func _opening() -> void:
 	shell.free()
 	Profile.override = other
 	await process_frame
+
+## A line that was offered but never shown is not used up, and one that was shown does not come back before the rest.
+func _dropped_offers(talk) -> void:
+	var lines: Array = talk._data["전투중"]["방어하거나 기다릴 때"][0]
+	var before: Array = talk.spoken.duplicate(true)
+	for turn in lines.size():
+		for dropped in lines.size() * 3: talk._pick(lines)
+		var line: String = talk._pick(lines)
+		_check(not talk.spoken.any(func(row): return row.text == line), "dropped offers do not bring a line back")
+		talk.spoken.append({"text": line})
+	_check(lines.has(talk._pick(lines)), "a list that was all spoken still gives a line")
+	talk.spoken = before

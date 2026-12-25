@@ -29,7 +29,6 @@ var canvas: Control
 var catcher: Control
 var player: AudioStreamPlayer
 var _data := {}
-var _used := {} # list key -> used indexes
 var _moments := {} # "side:moment" -> count
 var _in_round := {}
 var _seen := {}
@@ -65,7 +64,6 @@ func reset() -> void:
 	after = Callable()
 	_lab = null
 	_seen = {}
-	_used = {}
 	_moments = {}
 	_in_round = {}
 	spoken = []
@@ -134,7 +132,7 @@ func _compare(lab: Node, before: Dictionary, now: Dictionary, quiet: bool) -> vo
 		var side_ours: bool = now.result == "victory"
 		for id in now.units:
 			if now.units[id].ally == side_ours and now.units[id].here and now.units[id].troops > 0:
-				waiting = {"kind": "win", "moment": "", "people": [_person(id, _pick("승리", _data["승리"][0 if side_ours else 1]))]}
+				waiting = {"kind": "win", "moment": "", "people": [_person(id, _pick(_data["승리"][0 if side_ours else 1]))]}
 				return
 	for id in now.units:
 		if before.units.has(id) and before.units[id].troops > 0 and now.units[id].troops <= 0:
@@ -176,7 +174,7 @@ func _attack(event: Dictionary) -> void:
 	var line := ""
 	if last or angle:
 		var name_key := "마지막 일격" if last else "옆·뒤에서 칠 때"
-		line = _pick("공격_상황:" + name_key + str(_ally(id)), _data["공격_상황"][name_key][0 if _ally(id) else 1])
+		line = _pick(_data["공격_상황"][name_key][0 if _ally(id) else 1])
 	else: line = _pick_for("공격", id)
 	_offer({"kind": "attack", "moment": "", "people": [_person(id, line)]})
 
@@ -187,7 +185,7 @@ func _moment(moment: String, id: String, other := "") -> void:
 	if id.is_empty() or _full(): return
 	var key := "%s:%s" % [_ally(id), moment]
 	if int(_moments.get(key, 0)) >= PER_MOMENT: return
-	_offer({"kind": "moment", "moment": moment, "key": key, "people": [_person(id, _pick("전투중:" + key, _data["전투중"][moment][0 if _ally(id) else 1]))]})
+	_offer({"kind": "moment", "moment": moment, "key": key, "people": [_person(id, _pick(_data["전투중"][moment][0 if _ally(id) else 1]))]})
 
 
 func _full() -> bool:
@@ -238,19 +236,22 @@ func _pick_for(table: String, id: String) -> String:
 	# A general's own lines come first; when they are used up, the lines of the general's manner.
 	var own_table := "퇴각_장수전용" if table == "퇴각_전투" else table + "_장수전용"
 	var own := _own_lines(own_table, id)
-	if not own.is_empty() and (_used.get(own_table + _hero(id), []) as Array).size() < own.size(): return _pick(own_table + _hero(id), own)
+	if not _unspoken(own).is_empty(): return _pick(own)
 	var kind := manner(id)
-	return _pick("%s:%s:%s" % [table, kind, _ally(id)], _data[table][kind][0 if _ally(id) else 1])
+	return _pick(_data[table][kind][0 if _ally(id) else 1])
 
 
-func _pick(key: String, lines: Array) -> String:
+## The lines of this list nobody has said in this battle. What was said is what came on screen: an offer that was dropped
+## leaves its line free (counting it as used let a list run out early and a spoken line come back).
+func _unspoken(lines: Array) -> Array:
+	return lines.filter(func(line): return not spoken.any(func(row): return row.text == str(line)))
+
+
+func _pick(lines: Array) -> String:
 	# Never the same line twice in a battle until all of its list were spoken.
-	var used: Array = _used.get(key, [])
-	if used.size() >= lines.size(): used = []
-	var left := range(lines.size()).filter(func(i): return not used.has(i))
-	var index: int = left[random.randi() % left.size()]
-	_used[key] = used + [index]
-	return str(lines[index])
+	var left := _unspoken(lines)
+	if left.is_empty(): left = lines
+	return str(left[random.randi() % left.size()])
 
 
 func _person(id: String, text: String) -> Dictionary:
@@ -273,7 +274,7 @@ func say_retreat(lab: Node, then: Callable) -> void:
 		return
 	after = then
 	waiting = {}
-	_show({"kind": "retreat", "moment": "명령", "people": [_person(id, _pick("퇴각_명령", _data["퇴각_명령"][0]))]})
+	_show({"kind": "retreat", "moment": "명령", "people": [_person(id, _pick(_data["퇴각_명령"][0]))]})
 
 
 func _show(next: Dictionary) -> void:
