@@ -9,6 +9,8 @@ func _initialize()->void:call_deferred("_run")
 func _check(ok:bool,tag:String)->void:
 	checks+=1
 	if not ok:failures.append(tag);printerr("[TECH699] FAIL ",tag)
+func _abort(tag:String)->void:
+	_check(false,tag);print("[TECH699] checks=",checks," failures=",failures);quit(1)
 func _frames(n:=4)->void:
 	for i in n:await process_frame
 func _click(p:Vector2)->void:
@@ -133,6 +135,28 @@ func _run()->void:
 	while Time.get_ticks_msec()<deadline and (WorldMapOfficerDispatch.current_turn(w)==turn or bool(compass.get("_serializing_turn_end"))):
 		await create_timer(.15).timeout
 	_check(WorldMapOfficerDispatch.current_turn(w)==turn+1,"one real turn click increments exactly once")
+	# A finished turn opens the turn summary, which consumes the next left click. Close it the way a player does.
+	var summary_watch:Node=w.get_node("WorldMapTurnSummaryController")
+	while Time.get_ticks_msec()<deadline and bool(summary_watch.get("_watch_active")):
+		await create_timer(.05).timeout
+	if bool(summary_watch.get("_watch_active")):
+		_abort("turn summary watch settled within the turn deadline");return
+	var summary:Control=w.get_node_or_null("WorldMapUI/TurnSummaryPopup")
+	var natural:=summary!=null and summary.is_visible_in_tree()
+	print("[TECH699] turn summary shown by itself=",natural)
+	# The watcher gives up after 10 s on a slow machine. Ask the same presenter to show the real finished turn,
+	# so the click-consuming path is exercised on every machine and never skipped.
+	if not natural:
+		summary_watch.call("_show_current_turn_summary");await _frames(5)
+		summary=w.get_node_or_null("WorldMapUI/TurnSummaryPopup")
+	if summary==null or not summary.is_visible_in_tree():
+		_abort("turn summary visible after the finished turn");return
+	await _click(summary.get_global_rect().get_center())
+	var close_deadline:=Time.get_ticks_msec()+5000
+	while Time.get_ticks_msec()<close_deadline and summary.visible:await process_frame
+	if summary.visible:
+		_abort("turn summary closes on one real click");return
+	_check(not panel.visible and hud.legacy_mode=="","closing the summary opens nothing else")
 	_check(int(w.call("_get_national_domestic_tech_active_research_mvp").get("remaining_turns",0))==2,"national research advances one turn")
 	_check(int(w.call("_get_city_domestic_tech_active_research_mvp","hanseong").get("remaining_turns",0))==1,"city research advances one turn")
 	# Existing research service advances the last remaining city tick in the isolated test fixture.
@@ -140,10 +164,18 @@ func _run()->void:
 	var service:RefCounted=w.call("_ensure_domestic_tech_research_service")
 	service.advance_city_research()
 	_check(service.is_city_completed("hanseong","agri_tool_upgrade"),"existing city research completed")
-	await _button(hud.menus[6]);await _button(panel.city_tab)
+	await _button(hud.menus[6])
+	if not panel.is_visible_in_tree() or hud.legacy_mode!="tech_native" or panel.scope!="national":
+		_abort("one click reopens the national tech window after the summary");return
+	await _button(panel.city_tab)
+	_check(panel.scope=="city" and panel.category_index==0 and panel.city_id=="hanseong","one click shows Hanseong city tech")
 	var unlocked:Dictionary=w.call("_get_domestic_tech_view_state_mvp","agri_irrigation","hanseong")
 	_check(str(unlocked.get("state",""))=="available","actual next city tech unlocked")
 	_check(panel.links.any(func(link):return link.to=="agri_irrigation" and link.line.default_color==panel.GOLD),"actual newly open prerequisite path gold")
+	if not panel.nodes.has("agri_irrigation"):
+		_abort("city tech graph has the unlocked tech");return
 	await _button(panel.nodes["agri_irrigation"].button)
+	_check(panel.selected_tech=="agri_irrigation","unlocked tech selected by a real click")
+	_check(WorldMapOfficerDispatch.current_turn(w)==turn+1,"tech window actions leave the turn unchanged")
 	_check(panel.nodes["agri_irrigation"].state.text=="연구할 수 있다","actual unlocked label")
 	print("[TECH699] checks=",checks," failures=",failures);quit(0 if failures.is_empty() else 1)
