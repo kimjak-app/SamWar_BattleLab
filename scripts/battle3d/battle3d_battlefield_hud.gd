@@ -165,7 +165,7 @@ func refresh(lab: Node, commands: Dictionary, options: Dictionary) -> void:
 	k = minf(view.x / SHEET.x, view.y / SHEET.y)
 	var next := _read(lab, options)
 	next.view = view
-	if next != state:
+	if state.is_empty() or next != state:
 		state = next
 		redraws += 1
 		canvas.queue_redraw()
@@ -192,8 +192,10 @@ func _read(lab: Node, options: Dictionary) -> Dictionary:
 			var troops := int(value.current_troops)
 			var here: bool = lab.views.has(id) and lab.views[id].visible
 			if here: total += troops
+			var coming: int = -1 if here or troops <= 0 else lab.arrival_turns(id)
+			if not here and troops > 0 and coming < 0: continue # an empty slot of this battle
 			cards.append({"id": id, "name": lab.hud_display_name(id), "troops": troops, "most": maxi(1, int(value.max_troops)), "type": str(value.unit_type),
-				"here": here, "gone": troops <= 0, "acted": bool(value.has_acted), "status": statuses(lab, id), "chosen": id == shown or (side == "enemy" and id == lab.enemy_actor_id)})
+				"here": here, "coming": coming, "gone": troops <= 0, "acted": bool(value.has_acted), "status": statuses(lab, id), "chosen": id == shown or (side == "enemy" and id == lab.enemy_actor_id)})
 		out[side] = cards.filter(func(c): return c.here or c.gone) + cards.filter(func(c): return not c.here and not c.gone)
 		out[side + "_total"] = total
 	out.person = _person(lab, shown)
@@ -456,6 +458,9 @@ func _disc(c: Control, centre: Vector2, radius: float, texture: Texture2D, color
 	var size := texture.get_size()
 	var side := minf(size.x, size.y)
 	var origin := Vector2((size.x - side) * 0.5, 0.0 if face else (size.y - side) * 0.5)
+	if face and texture.resource_path.contains("/heroes/portraits/"): # a half-length picture: its head only
+		side *= 0.56
+		origin = Vector2((size.x - side) * 0.5, size.y * 0.02)
 	for i in 40:
 		var turn := Vector2.from_angle(TAU * i / 40.0)
 		points.append((centre + turn * radius) * k)
@@ -618,7 +623,8 @@ func _draw_roster(c: Control, sheet: Vector2, side: String) -> void:
 		_disc(c, Vector2(x, y - 4), 19, state.lab.hud_portrait(card.id), Color(0.5, 0.5, 0.5, 0.8), true)
 		_ring(c, Vector2(x, y - 4), 20, Color(CREAM, 0.35), 1.5)
 		x += 46.0 if ally else -46.0
-	_text(c, Vector2(x - 14.0 if ally else x + 14.0, y + 2), "지원군 · 오는 중", SERIF, 15, DIM, 0 if ally else 2)
+	var soonest: int = waiting.map(func(card): return card.coming).min()
+	_text(c, Vector2(x - 14.0 if ally else x + 14.0, y + 2), "지원군 · %d턴 뒤 도착" % soonest if soonest > 0 else "지원군 · 곧 도착", SERIF, 15, DIM, 0 if ally else 2)
 
 
 func _glow(c: Control, rect: Rect2, from_left: bool) -> void:

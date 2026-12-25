@@ -92,3 +92,13 @@ func attack_forecast() -> Dictionary:
 	return {"actor": String(actor.unit_id), "target": forecast_id, "angle": angle, "defending": target.is_defending,
 		"angle_rate": float(engine.call("_get_attack_angle_damage_multiplier", angle)),
 		"damage": mini(int(engine.call("_get_auto_damage_for_actor_against_target", actor, target)), int(target.current_troops)), "troops": int(target.current_troops)}
+
+
+## Turns until a unit that is not on the board yet arrives, by the engine's own two rules (slot 01: turn 2, slot 02: the
+## arrival round of its city); -1 = it is not part of this battle.
+func arrival_turns(unit_id: String) -> int:
+	var unit := _hud_unit(unit_id)
+	if unit == null or not unit.is_alive() or not bool(engine.call("_is_unit_state_active_by_capacity_slot", unit)): return -1
+	var slot := String(engine.call("_get_capacity_slot_id_for_unit_state", unit))
+	var due := 2 if slot.ends_with("reinforce_01") else int(engine.call("_get_city_reinforcement_arrival_round", slot))
+	return maxi(0, due - current_round) if due > 0 else -1

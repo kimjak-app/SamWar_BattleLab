@@ -13,6 +13,8 @@ const BoardProfile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
 const BattlefieldRouter = preload("res://scripts/battle3d/battle3d_battlefield_router.gd")
 const BattlefieldHud = preload("res://scripts/battle3d/battle3d_battlefield_hud.gd")
 const BATTLEFIELD_LAB := "res://scripts/battle3d/battle3d_battlefield_lab.gd"
+const BattleTalk = preload("res://scripts/battle3d/battle3d_battle_talk.gd")
+var battle_talk: CanvasLayer # 658 step 2: the generals' lines, on the same battles only
 var battlefield_hud: CanvasLayer # 658: the confirmed battle screen, only on a drawn battlefield (else hidden, the old HUD below)
 const SETUP_KEY := "samwar_battle_setup"
 # M7-1: a worldmap battle context waiting in this meta starts the lab at once (no start panel). The engine reads and
@@ -172,6 +174,9 @@ func _ready() -> void:
 	battlefield_hud.on_top = _on_battlefield_top
 	battlefield_hud.fallback_place = command_panel.choose_position
 	add_child(battlefield_hud)
+	battle_talk = BattleTalk.new()
+	battle_talk.hud = battlefield_hud
+	add_child(battle_talk)
 	start_panel = VBoxContainer.new()
 	start_panel.position = Vector2(500,260)
 	layer.add_child(start_panel)
@@ -235,7 +240,8 @@ func _on_battlefield_top(id: String) -> void:
 	match id:
 		"speed": lab.cycle_speed()
 		"auto": lab.request_auto()
-		"retreat": retreat()
+		"retreat":
+			if retreat_available(): battle_talk.say_retreat(lab, retreat)
 		"settings": toggle_option_box()
 
 func _battlefield_hud_on() -> bool:
@@ -251,10 +257,12 @@ func _refresh_battlefield_hud(live: bool) -> void:
 	if commands_lab != lab and lab.ready_for_input: _place_lab_commands()
 	if live:
 		var commands := command_state()
+		if not battle_talk.scene.is_empty(): commands.open = false # nothing shows through a general's line
 		battlefield_hud.refresh(lab, commands, {"speed":int(lab.SPEED_STEPS[lab.speed_index]), "auto_on":bool(lab.engine.get("is_full_auto_battle_enabled")), "auto_off":lab.auto_button.disabled,
 			"end_off":lab.wait_button.disabled, "end_tip":"차례 넘기기" if not lab.wait_button.disabled else lab.wait_button.tooltip_text, "retreat_on":retreat_available()})
 		commands.open = false # the round menu replaces the old panel; the arrows are the old ones
 		command_panel.show_state(commands)
+	if lab.ready_for_input: battle_talk.watch(lab, lab.speed_index > 0 or bool(lab.engine.get("is_full_auto_battle_enabled")))
 	_refresh_cutin_toasts()
 	_refresh_camera_center()
 
@@ -354,6 +362,7 @@ func _exit_tree() -> void:
 func _close_lab() -> void:
 	BoardProfile.battle_board = ""
 	if cutin_hud != null: cutin_hud.reset()
+	if battle_talk != null: battle_talk.reset()
 	cast_cursor = 0
 	toasted_round = 0
 	arrival_cursor = 0
@@ -375,6 +384,7 @@ func _process(_delta: float) -> void:
 	if lab == null or not is_instance_valid(lab) or not lab.ready_for_input or result_panel.visible: return
 	if lab.battle_result.is_empty() or lab._enemy_presentation_busy(): return
 	if lab.hud_cutin_hold or not lab.hud_held_skill_events.is_empty(): return # block 5: the last cut-in and its effects first
+	if battle_talk != null and _battlefield_hud_on() and battle_talk.busy(): return # 658: the winner's line first
 	_begin_ending()
 
 func _refresh_top_hud() -> void:

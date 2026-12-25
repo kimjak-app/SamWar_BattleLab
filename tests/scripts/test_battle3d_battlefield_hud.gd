@@ -22,6 +22,7 @@ func _open(board: String) -> void:
 	shell = load(SHELL).instantiate()
 	root.add_child(shell)
 	await process_frame
+	shell.battle_talk.enabled = false # its own test
 	shell.start_scenario("default")
 	for frame in 900:
 		await process_frame
