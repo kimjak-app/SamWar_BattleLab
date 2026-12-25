@@ -3,7 +3,7 @@ extends SceneTree
 # share one surface. Other battles and boards keep what they had.
 const Profile := preload("res://scripts/battle3d/battle3d_board_profile.gd")
 const Router := preload("res://scripts/battle3d/battle3d_battlefield_router.gd")
-const MAIN := "res://scenes/battle/Battle_Main.tscn"
+const MAIN := "res://the_scene_it_was_given.tscn" # the router hands back whatever path it got
 var checks := 0
 var failures: Array[String] = []
 

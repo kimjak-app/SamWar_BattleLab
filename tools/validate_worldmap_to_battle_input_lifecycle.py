@@ -58,7 +58,8 @@ def main() -> None:
 
     disable = transition_body.find("set_process_input(false)")
     disable_unhandled = transition_body.find("set_process_unhandled_input(false)")
-    change_scene = transition_body.find("change_scene_to_file(WORLDMAP_BATTLE_SCENE_PATH)")
+    # The scene is asked of the battlefield router; every battle it does not list gets Battle_Main back.
+    change_scene = transition_body.find("change_scene_to_file(WORLDMAP_BATTLEFIELD_ROUTER.scene_for(handoff_context, WORLDMAP_BATTLE_SCENE_PATH))")
     restore = transition_body.find("set_process_input(true)")
     require(disable >= 0 and disable_unhandled >= 0 and change_scene >= 0, "transition input lifecycle controls missing")
     require(disable < change_scene and disable_unhandled < change_scene, "old scene input must be disabled before transition")

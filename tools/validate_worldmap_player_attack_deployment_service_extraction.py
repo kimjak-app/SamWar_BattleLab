@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 import subprocess
-from p1_exact_delta import approved_main_function_body, assert_settlement_is_approved_p1d_state, frozen_bytes_match
+from p1_exact_delta import approved_battle_handoff_body, approved_main_function_body, assert_settlement_is_approved_p1d_state, frozen_bytes_match
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN_PATH = "scripts/worldmap/worldmap_main.gd"
@@ -92,7 +92,8 @@ for protected in [
     # Queue 65b (Kim approved 12-08 11:22 / 11:52): a protected function may differ only by its approved exact delta.
     assert current[protected] == approved_main_function_body(ROOT, MAIN_PATH, protected, baseline[protected], functions), f"M-9 changed protected C-tail/coordinator: {protected}"
 for protected in ["_handoff_battle_context_to_battle_scene", "_change_scene_to_battle_with_context"]:
-    assert current[protected] == m4_baseline[protected], f"post-M-4 changed protected battle handoff: {protected}"
+    # BATTLEFIELD-HANSEONG (Kim approved 12-25 / 12-26): only the approved scene lookup lines may differ.
+    assert current[protected] == approved_battle_handoff_body(ROOT, MAIN_PATH, protected, m4_baseline[protected], functions), f"post-M-4 changed protected battle handoff: {protected}"
 
 for unchanged_path in [
     "scripts/worldmap/battle/battle_result_service.gd",

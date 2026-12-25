@@ -45,7 +45,8 @@ heightfield=(S/'lab_heightfield.gd').read_text(encoding='utf8')
 # the heightfield reads it there and holds no size of its own.
 profile=(S/'battle3d_board_profile.gd').read_text(encoding='utf8')
 play=re.findall(r'"play_cells":\s*Vector2i\((\d+),\s*(\d+)\)',profile)
-assert play==[('18','10'),('20','20')], ('play areas: default 18x10, pc20 20x20, each defined once', play)
+# The Hanseong trial battlefield (12-25) is the third board: bf05_river, 20x20.
+assert play==[('18','10'),('20','20'),('20','20')], ('play areas: default 18x10, pc20 20x20, bf05_river 20x20, each defined once', play)
 assert re.search(r'^const DEFAULT := "default18x10"$',profile,re.M) and re.search(r'^const PC20 := "pc20"$',profile,re.M)
 assert re.findall(r'^var PLAY_SIZE: Vector2i = Profile\.play_cells\(\)$',heightfield,re.M)==['var PLAY_SIZE: Vector2i = Profile.play_cells()'], 'the heightfield reads the play area from the profile'
 assert not re.search(r'Vector2i\(\s*(18|20)\s*,',heightfield), 'no play area size in the heightfield'

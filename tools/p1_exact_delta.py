@@ -1222,6 +1222,35 @@ EXPECTED_QUEUE_75_AI_INVASION_FROZEN_DELTAS: dict[str, list[str]] = {'scripts/wo
                                                                   'attacker_troop_limit)']}
 
 
+# BATTLEFIELD-HANSEONG (김작 12-25 "승인할게" = worldmap_main.gd 최소 변경, 12-26 01:09 "전부 허락해" = 이 3줄만 보호 규칙에 추가):
+# the battle scene's path is asked of battle3d_battlefield_router.gd, which answers with the 3D shell for a listed target
+# city and with the path it was given for every other battle. Exact delta from the AI-INVASION-75 text and, for the two
+# protected handoff functions, from the body their guard holds. Empty checkpoint = no approved state.
+BATTLEFIELD_HANSEONG_CHECKPOINT = "a51c04b9654508ef54af2b0136ff67671677d926"
+EXPECTED_BATTLEFIELD_HANSEONG_MAIN_DELTA: list[str] = [
+    '+const WORLDMAP_BATTLEFIELD_ROUTER := preload("res://scripts/battle3d/battle3d_battlefield_router.gd")',
+    '-\tif not ResourceLoader.exists(WORLDMAP_BATTLE_SCENE_PATH):',
+    '+\tif not ResourceLoader.exists(WORLDMAP_BATTLEFIELD_ROUTER.scene_for(battle_context, WORLDMAP_BATTLE_SCENE_PATH)):',
+    '-\tvar transition_result := get_tree().change_scene_to_file(WORLDMAP_BATTLE_SCENE_PATH)',
+    '+\tvar transition_result := get_tree().change_scene_to_file(WORLDMAP_BATTLEFIELD_ROUTER.scene_for(handoff_context, WORLDMAP_BATTLE_SCENE_PATH))',
+]
+EXPECTED_BATTLEFIELD_HANSEONG_FUNCTION_DELTAS: dict[str, list[str]] = {
+    "_handoff_battle_context_to_battle_scene": EXPECTED_BATTLEFIELD_HANSEONG_MAIN_DELTA[1:3],
+    "_change_scene_to_battle_with_context": EXPECTED_BATTLEFIELD_HANSEONG_MAIN_DELTA[3:5],
+}
+
+
+def approved_battle_handoff_body(root, main_path: str, name: str, baseline_body: str, functions_of):
+    """The body a guard must see for the two protected battle handoff functions: the baseline taken to the
+    BATTLEFIELD_HANSEONG commit by exactly its approved delta. None = the delta drifted."""
+    if not BATTLEFIELD_HANSEONG_CHECKPOINT:
+        return baseline_body
+    stage_body = functions_of(git_show_text(root, BATTLEFIELD_HANSEONG_CHECKPOINT, main_path)).get(name)
+    if stage_body is None or line_delta(baseline_body, stage_body) != EXPECTED_BATTLEFIELD_HANSEONG_FUNCTION_DELTAS[name]:
+        return None
+    return stage_body
+
+
 def approved_main_function_body(root, main_path: str, name: str, baseline_body: str, functions_of):
     """The body a guard must see for a frozen worldmap_main.gd function: its baseline, or (queue 65b) the body of the
     MAIN_PENDING_65B commit when that commit changed it by exactly the approved delta. None = the delta drifted."""
@@ -1292,8 +1321,14 @@ def assert_main_is_approved_p1_state(root, current_main: str, warning_cleanup_ma
             "AI-INVASION-75 worldmap_main.gd delta no longer matches the approved exact delta"
         )
         approved_main = ai_invasion_75_main
+    if BATTLEFIELD_HANSEONG_CHECKPOINT:
+        hanseong_main = git_show_text(root, BATTLEFIELD_HANSEONG_CHECKPOINT, main_path)
+        assert line_delta(approved_main, hanseong_main) == EXPECTED_BATTLEFIELD_HANSEONG_MAIN_DELTA, (
+            "BATTLEFIELD-HANSEONG worldmap_main.gd delta no longer matches the approved exact delta"
+        )
+        approved_main = hanseong_main
     assert current_main == approved_main, (
-        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B/AI-INVASION-75 checkpoint; review a new exact delta "
+        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B/AI-INVASION-75/BATTLEFIELD-HANSEONG checkpoint; review a new exact delta "
         "instead of relaxing the guard"
     )
 
