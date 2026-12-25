@@ -1,0 +1,121 @@
+{
+ "haze": [
+  0.753,
+  0.704,
+  0.582
+ ],
+ "haze_k": 0.352,
+ "sat": 0.86,
+ "tint": [
+  1.1322,
+  1.0,
+  0.8556
+ ],
+ "dry": [
+  1.06,
+  1.02,
+  0.9
+ ],
+ "mk": 0.16,
+ "dn": 0.8,
+ "nk": 1.35,
+ "ck": 0.2,
+ "cdark": [
+  0.55,
+  0.6,
+  0.72
+ ],
+ "leaf": [
+  1.078,
+  1.008,
+  0.546
+ ],
+ "rock": [
+  0.9,
+  0.92,
+  0.86
+ ],
+ "grass": [
+  [
+   1.6103,
+   1.2109,
+   0.4877
+  ],
+  [
+   0.8,
+   0.76,
+   0.46
+  ],
+  [
+   0.8625,
+   0.966,
+   0.5175
+  ],
+  [
+   1.0005,
+   1.035,
+   0.5175
+  ],
+  [
+   1.863,
+   1.449,
+   0.6555
+  ]
+ ],
+ "card_sat": 0.82,
+ "card_shade": 0.68,
+ "sun": [
+  1,
+  0.7568,
+  0.4224
+ ],
+ "sun_energy": 1.265,
+ "fill_energy": 0.16,
+ "ambient": [
+  0.5456,
+  0.665,
+  0.9408
+ ],
+ "ambient_energy": 0.441,
+ "exposure": 0.8607,
+ "contrast": 1.22,
+ "saturation": 1.02,
+ "water": null,
+ "sky": false,
+ "paddy": 0.0,
+ "wetmud": 0.0,
+ "ground": [
+  [
+   "res://assets/battle3d/battlefields/shared/ground/steppe_0_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_7_n.jpg"
+  ],
+  [
+   "res://assets/battle3d/battlefields/shared/ground/steppe_1_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_1_n.jpg"
+  ],
+  [
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_2_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_2_n.jpg"
+  ],
+  [
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_3_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_3_n.jpg"
+  ],
+  [
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_4_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_4_n.jpg"
+  ],
+  [
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_5_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_5_n.jpg"
+  ],
+  [
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_6_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_6_n.jpg"
+  ],
+  [
+   "res://assets/battle3d/battlefields/shared/ground/steppe_7_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_0_n.jpg"
+  ]
+ ]
+}

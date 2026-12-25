@@ -1,0 +1,121 @@
+{
+ "haze": [
+  0.687,
+  0.6875,
+  0.615
+ ],
+ "haze_k": 0.352,
+ "sat": 0.86,
+ "tint": [
+  1.0812,
+  1.0,
+  0.8924
+ ],
+ "dry": [
+  1.24,
+  1.04,
+  0.7
+ ],
+ "mk": 0.3,
+ "dn": 1.3,
+ "nk": 1.35,
+ "ck": 0.38,
+ "cdark": [
+  0.55,
+  0.6,
+  0.72
+ ],
+ "leaf": [
+  0.98,
+  1.0752,
+  0.6084
+ ],
+ "rock": [
+  0.9,
+  0.92,
+  0.86
+ ],
+ "grass": [
+  [
+   1.1136,
+   1.0433,
+   0.3815
+  ],
+  [
+   0.8,
+   0.76,
+   0.46
+  ],
+  [
+   0.8625,
+   0.966,
+   0.5175
+  ],
+  [
+   1.0005,
+   1.035,
+   0.5175
+  ],
+  [
+   1.863,
+   1.449,
+   0.6555
+  ]
+ ],
+ "card_sat": 0.82,
+ "card_shade": 0.68,
+ "sun": [
+  1,
+  0.7912,
+  0.4864
+ ],
+ "sun_energy": 1.3664,
+ "fill_energy": 0.16,
+ "ambient": [
+  0.5456,
+  0.6935,
+  0.9856
+ ],
+ "ambient_energy": 0.4725,
+ "exposure": 1.04,
+ "contrast": 1.22,
+ "saturation": 1.02,
+ "water": null,
+ "sky": true,
+ "paddy": 1.0,
+ "wetmud": 0.0,
+ "ground": [
+  [
+   "res://assets/battle3d/battlefields/shared/ground/paddy_0_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_0_n.jpg"
+  ],
+  [
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_1_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_1_n.jpg"
+  ],
+  [
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_2_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_2_n.jpg"
+  ],
+  [
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_3_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_3_n.jpg"
+  ],
+  [
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_4_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_4_n.jpg"
+  ],
+  [
+   "res://assets/battle3d/battlefields/shared/ground/paddy_5_d.jpg",
+   "res://assets/battle3d/battlefields/shared/ground/paddy_5_n.jpg"
+  ],
+  [
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_6_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_6_n.jpg"
+  ],
+  [
+   "res://assets/battle3d/battlefields/shared/ground/paddy_7_d.jpg",
+   "res://assets/battle3d/battlefields/bf05_river/ground/grass_7_n.jpg"
+  ]
+ ]
+}

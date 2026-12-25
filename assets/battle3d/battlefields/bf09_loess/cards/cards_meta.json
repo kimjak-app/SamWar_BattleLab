@@ -1,0 +1,175 @@
+{
+ "kinds": {
+  "leaf": [
+   "tree_small_02_0_0",
+   "tree_small_02_0_1",
+   "tree_small_02_0_2",
+   "island_tree_02_0_0",
+   "island_tree_02_0_1",
+   "island_tree_02_0_2",
+   "island_tree_01_0_0",
+   "island_tree_01_0_1",
+   "island_tree_01_0_2"
+  ],
+  "rock": [
+   "namaqualand_boulders_01_0_0",
+   "namaqualand_boulders_01_0_1",
+   "namaqualand_boulders_01_1_0",
+   "namaqualand_boulders_01_1_1",
+   "rock_moss_set_01_0_0",
+   "rock_moss_set_01_1_0",
+   "rock_moss_set_01_3_0"
+  ],
+  "grass": [
+   "grass_medium_01_0_0",
+   "grass_medium_01_1_0",
+   "grass_medium_01_2_0",
+   "grass_medium_02_1_0",
+   "grass_medium_02_2_0",
+   "grass_medium_02_3_0",
+   "grass_medium_02_4_0"
+  ]
+ },
+ "meta": {
+  "tree_small_02_0_0": [
+   3.1311956216984584,
+   0.10826120935960692,
+   1.43131138626017
+  ],
+  "tree_small_02_0_1": [
+   3.640020323040234,
+   0.4195946096268579,
+   1.648193536927467
+  ],
+  "tree_small_02_0_2": [
+   3.5761825921073447,
+   -0.565507290700715,
+   1.6524478513325223
+  ],
+  "island_tree_02_0_0": [
+   4.32133272017672,
+   0.04477650364090913,
+   1.1714347119771844
+  ],
+  "island_tree_02_0_1": [
+   4.83555901741919,
+   0.9568846020496549,
+   2.055885201930582
+  ],
+  "island_tree_02_0_2": [
+   5.103550177256665,
+   -0.8204262579891555,
+   1.7962322807464288
+  ],
+  "island_tree_01_0_0": [
+   3.7328216373489647,
+   0.03166221834312788,
+   1.5504828850703605
+  ],
+  "island_tree_01_0_1": [
+   3.5437180391114094,
+   -0.23380067207450028,
+   1.3031448760179245
+  ],
+  "island_tree_01_0_2": [
+   3.2986125341526797,
+   -0.02780795565008498,
+   1.1487968412729024
+  ],
+  "namaqualand_boulders_01_0_0": [
+   2.656793796589764,
+   0.09106231821602484,
+   0.39847786429929066
+  ],
+  "namaqualand_boulders_01_0_1": [
+   3.0333791447316707,
+   -0.09106222088487687,
+   0.3292869968161616
+  ],
+  "namaqualand_boulders_01_1_0": [
+   2.256565581284335,
+   -0.008601652937893445,
+   0.3272137038915972
+  ],
+  "namaqualand_boulders_01_1_1": [
+   2.3808242001861424,
+   0.008601516609936743,
+   0.5013098974754877
+  ],
+  "rock_moss_set_01_0_0": [
+   1.6528254771382391,
+   -0.08369720030116351,
+   0.2739549819754419
+  ],
+  "rock_moss_set_01_1_0": [
+   1.5323158949367333,
+   -0.08509272603848683,
+   0.39687974267865944
+  ],
+  "rock_moss_set_01_3_0": [
+   1.6310511905516614,
+   0.053599095482364134,
+   0.15768576649494953
+  ],
+  "grass_medium_01_0_0": [
+   0.4329492966924755,
+   0.025284067956184042,
+   0.19097577444217065
+  ],
+  "grass_medium_01_1_0": [
+   0.37794286316349474,
+   -0.01814995579003028,
+   0.16373841089765384
+  ],
+  "grass_medium_01_2_0": [
+   0.42629702981382495,
+   -0.00031293017616643853,
+   0.19932285919993348
+  ],
+  "grass_medium_02_1_0": [
+   0.48889432629357676,
+   -0.04436909231439036,
+   0.17089274057654716
+  ],
+  "grass_medium_02_2_0": [
+   0.48889432629357676,
+   -0.04436909231439036,
+   0.17089274057654716
+  ],
+  "grass_medium_02_3_0": [
+   0.650089449128818,
+   -0.04433791634660941,
+   0.16644851550471612
+  ],
+  "grass_medium_02_4_0": [
+   0.650089449128818,
+   -0.04433791634660941,
+   0.16644851550471612
+  ]
+ },
+ "paths": {
+  "tree_small_02_0_0": "res://assets/battle3d/battlefields/bf05_river/cards/tree_small_02_0_0.png",
+  "tree_small_02_0_1": "res://assets/battle3d/battlefields/bf05_river/cards/tree_small_02_0_1.png",
+  "tree_small_02_0_2": "res://assets/battle3d/battlefields/bf05_river/cards/tree_small_02_0_2.png",
+  "island_tree_02_0_0": "res://assets/battle3d/battlefields/bf05_river/cards/island_tree_02_0_0.png",
+  "island_tree_02_0_1": "res://assets/battle3d/battlefields/bf05_river/cards/island_tree_02_0_1.png",
+  "island_tree_02_0_2": "res://assets/battle3d/battlefields/bf05_river/cards/island_tree_02_0_2.png",
+  "island_tree_01_0_0": "res://assets/battle3d/battlefields/bf05_river/cards/island_tree_01_0_0.png",
+  "island_tree_01_0_1": "res://assets/battle3d/battlefields/bf05_river/cards/island_tree_01_0_1.png",
+  "island_tree_01_0_2": "res://assets/battle3d/battlefields/bf05_river/cards/island_tree_01_0_2.png",
+  "namaqualand_boulders_01_0_0": "res://assets/battle3d/battlefields/bf05_river/cards/namaqualand_boulders_01_0_0.png",
+  "namaqualand_boulders_01_0_1": "res://assets/battle3d/battlefields/bf05_river/cards/namaqualand_boulders_01_0_1.png",
+  "namaqualand_boulders_01_1_0": "res://assets/battle3d/battlefields/bf05_river/cards/namaqualand_boulders_01_1_0.png",
+  "namaqualand_boulders_01_1_1": "res://assets/battle3d/battlefields/bf05_river/cards/namaqualand_boulders_01_1_1.png",
+  "rock_moss_set_01_0_0": "res://assets/battle3d/battlefields/bf05_river/cards/rock_moss_set_01_0_0.png",
+  "rock_moss_set_01_1_0": "res://assets/battle3d/battlefields/bf05_river/cards/rock_moss_set_01_1_0.png",
+  "rock_moss_set_01_3_0": "res://assets/battle3d/battlefields/bf05_river/cards/rock_moss_set_01_3_0.png",
+  "grass_medium_01_0_0": "res://assets/battle3d/battlefields/bf05_river/cards/grass_medium_01_0_0.png",
+  "grass_medium_01_1_0": "res://assets/battle3d/battlefields/bf05_river/cards/grass_medium_01_1_0.png",
+  "grass_medium_01_2_0": "res://assets/battle3d/battlefields/bf05_river/cards/grass_medium_01_2_0.png",
+  "grass_medium_02_1_0": "res://assets/battle3d/battlefields/bf05_river/cards/grass_medium_02_1_0.png",
+  "grass_medium_02_2_0": "res://assets/battle3d/battlefields/bf05_river/cards/grass_medium_02_2_0.png",
+  "grass_medium_02_3_0": "res://assets/battle3d/battlefields/bf05_river/cards/grass_medium_02_3_0.png",
+  "grass_medium_02_4_0": "res://assets/battle3d/battlefields/bf05_river/cards/grass_medium_02_4_0.png"
+ }
+}

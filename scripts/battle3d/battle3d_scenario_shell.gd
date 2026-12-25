@@ -290,6 +290,7 @@ func start_worldmap_context() -> void:
 	worldmap_context_mode = true
 	var context: Variant = Engine.get_meta(CONTEXT_KEY, {}) # looked at only; the engine still reads and removes it
 	BoardProfile.battle_board = BattlefieldRouter.profile_for(context) if context is Dictionary else ""
+	BoardProfile.battle_castle = BattlefieldRouter.castle_for(context) if BoardProfile.battle_board != "" else ""
 	_open_lab()
 	if worldmap_context_applied(): return
 	push_warning("[BATTLE3D_CONTEXT] worldmap battle context not applied; back to the start panel")
@@ -358,9 +359,11 @@ func choose_scenario() -> void:
 
 func _exit_tree() -> void:
 	BoardProfile.battle_board = ""
+	BoardProfile.battle_castle = ""
 
 func _close_lab() -> void:
 	BoardProfile.battle_board = ""
+	BoardProfile.battle_castle = ""
 	if cutin_hud != null: cutin_hud.reset()
 	if battle_talk != null: battle_talk.reset()
 	cast_cursor = 0
