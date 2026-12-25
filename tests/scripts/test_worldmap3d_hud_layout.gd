@@ -98,6 +98,24 @@ func _run() -> void:
 					await _click(button.get_global_rect().get_center())
 					_expect(bool(ctl.call("is_open")),tag+" interior actually opens")
 					ctl.call("close")
+			elif i==3:
+				_screen_window(hud.diplomacy_window,tag+" native diplomacy")
+				_expect(hud.nav.menu_router.get_center_windows().is_empty() and not hud.personnel_window.visible,tag+" native diplomacy is the only window")
+				_screen_window(hud.diplomacy_window.legacy,tag+" reachable legacy diplomacy")
+				await _click(hud.diplomacy_window.legacy.get_global_rect().get_center())
+				var windows:Array=hud.nav.menu_router.get_center_windows()
+				_expect(windows.size()==1,tag+" old map/detail remains available")
+				for c in windows:_screen_window(c,tag+" legacy diplomacy")
+				_expect(not bool(w.call("_is_city_owned_by_player_mvp",str(w.get("selected_city_id")))),tag+" live foreign target")
+			elif i==5:
+				_screen_window(hud.intel_window,tag+" native intel")
+				_expect(hud.nav.menu_router.get_center_windows().is_empty(),tag+" native intel only")
+				_screen_window(hud.intel_window.legacy,tag+" legacy intel access")
+				await _click(hud.intel_window.legacy.get_global_rect().get_center())
+				var windows:Array=hud.nav.menu_router.get_center_windows()
+				_expect(windows.size()==1,tag+" legacy intel still available")
+				for c in windows:_screen_window(c,tag+" legacy intel")
+				_expect(not bool(w.call("_is_city_owned_by_player_mvp",str(w.get("selected_city_id")))),tag+" live foreign intel target")
 			elif i==6:
 				var tech=w.call("_ensure_domestic_tech_tree_presentation_controller")
 				var panel: Control=tech.get_overlay()
@@ -107,6 +125,10 @@ func _run() -> void:
 				if close_button!=null: await _click(close_button.get_global_rect().get_center())
 				_expect(not tech.is_open(),tag+" tech closes with real input")
 			else:
+				if i==4:
+					_screen_window(hud.trade_window,tag+" native trade")
+					_expect(hud.nav.menu_router.get_center_windows().is_empty(),tag+" native trade only")
+					await _click(hud.trade_window.legacy.get_global_rect().get_center());await _frames(4)
 				var windows: Array=hud.nav.menu_router.get_center_windows()
 				_expect(windows.size()==1,tag+" one active menu window "+str(i))
 				for c in windows: _screen_window(c,tag+" menu window "+str(i))

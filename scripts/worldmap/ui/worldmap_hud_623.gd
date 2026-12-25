@@ -62,6 +62,9 @@ var _temporary_target := ""
 var _temporary_menu: StringName = &""
 var _temporary_selection_emitting := false
 var military_window: Control
+var diplomacy_window: Control
+var trade_window: Control
+var intel_window: Control
 var personnel_window: Control
 var nation_window: Control
 var _nation_was_open := false
@@ -98,6 +101,12 @@ func _ready() -> void:
 	military_window.hud=self;military_window.world_map=world_map;add_child(military_window)
 	personnel_window=preload("res://scripts/worldmap/ui/worldmap_personnel_window_640.gd").new()
 	personnel_window.hud=self;personnel_window.world_map=world_map;add_child(personnel_window)
+	diplomacy_window=preload("res://scripts/worldmap/ui/worldmap_diplomacy_window_640.gd").new()
+	diplomacy_window.hud=self;diplomacy_window.world_map=world_map;add_child(diplomacy_window)
+	trade_window=preload("res://scripts/worldmap/ui/worldmap_trade_window_640.gd").new()
+	trade_window.hud=self;trade_window.world_map=world_map;add_child(trade_window)
+	intel_window=preload("res://scripts/worldmap/ui/worldmap_spy_window_640.gd").new()
+	intel_window.hud=self;intel_window.world_map=world_map;add_child(intel_window)
 	_input_shield=MarkerShield.new()
 	_input_shield.hud = self
 	_input_shield.mouse_filter=MOUSE_FILTER_STOP
@@ -376,7 +385,7 @@ func _menu(id: String) -> void:
 	if legacy_mode=="military" and id!="military":_close_military_window()
 	if legacy_mode in ["personnel","city"] and id!="personnel":_close_personnel_window()
 	# A press on the same menu is a close; the router handles that synchronously.
-	if nav.menu_router.open_menu in [&"diplomacy",&"intel"] and nav.menu_router.open_menu != StringName(id):
+	if nav.menu_router.open_menu in [&"diplomacy",&"intel",&"trade"] and nav.menu_router.open_menu != StringName(id):
 		nav.menu_router.close_all()
 	if id in ["diplomacy","intel"] and nav.menu_router.open_menu != StringName(id):
 		var selected := str(world_map.get("selected_city_id"))
@@ -408,6 +417,31 @@ func _menu(id: String) -> void:
 			_select_temporary_military_city()
 			legacy_mode="military"
 			military_window.call("begin",_logical_size)
+	elif id == "diplomacy":
+		if nav.menu_router.open_menu==&"diplomacy":
+			nav.menu_router.close_all()
+		else:
+			legacy_mode="diplomacy"
+			nav.call("_on_menu_pressed",&"diplomacy")
+			# The router retains its established close/target signals. Only its
+			# old side panel is hidden while the native window is visible.
+			detail.hide()
+			diplomacy_window.call("begin",_logical_size)
+	elif id == "intel":
+		if nav.menu_router.open_menu==&"intel":nav.menu_router.close_all()
+		else:
+			legacy_mode="intel_native"
+			nav.call("_on_menu_pressed",&"intel")
+			detail.hide()
+			intel_window.call("begin",_logical_size)
+	elif id == "trade":
+		if nav.menu_router.open_menu==&"trade":nav.menu_router.close_all()
+		else:
+			_select_temporary_military_city(&"trade")
+			legacy_mode="trade_native"
+			nav.call("_on_menu_pressed",&"trade")
+			world_map.call("_close_manual_trade_order_panel");world_map.call("_close_internal_trade_transfer_panel");detail.hide()
+			trade_window.call("begin",_logical_size)
 	elif id == "nation":
 		_close_military_window()
 		legacy_mode = "" if legacy_mode in ["nation","nation_legacy"] else "nation"
@@ -440,6 +474,12 @@ func _on_city_selection_observed(_marker: Node) -> void:
 		_clear_temporary_selection()
 		_target_hint=""
 func _on_menu_closing(id: StringName) -> void:
+	if id==&"trade" and legacy_mode=="trade_native":
+		trade_window.call("finish");legacy_mode="";portrait_key=""
+	if id==&"intel" and legacy_mode=="intel_native":
+		intel_window.call("finish");legacy_mode="";portrait_key=""
+	if id==&"diplomacy" and legacy_mode=="diplomacy":
+		diplomacy_window.call("finish");legacy_mode="";portrait_key=""
 	if id!=_temporary_menu or _temporary_origin.is_empty():return
 	var origin:=_temporary_origin
 	var selected:=str(world_map.get("selected_city_id"))
@@ -459,6 +499,39 @@ func _select_temporary_military_city(menu: StringName = &"military") -> void:
 		_temporary_origin=selected;_temporary_target=capital;_temporary_menu=menu
 	_emit_temporary_selection(capital)
 
+func _close_diplomacy_window() -> void:
+	if legacy_mode=="diplomacy":
+		if nav.menu_router.open_menu==&"diplomacy":nav.menu_router.close_all()
+		else:
+			_on_menu_closing(&"diplomacy")
+			diplomacy_window.call("finish");legacy_mode="";portrait_key=""
+func _open_legacy_diplomacy() -> void:
+	if legacy_mode=="diplomacy" and nav.menu_router.open_menu==&"diplomacy":
+		diplomacy_window.call("finish")
+		legacy_mode=""
+		nav.menu_router.call("_show_city_detail_panel")
+func _close_intel_window() -> void:
+	if legacy_mode=="intel_native":
+		if nav.menu_router.open_menu==&"intel":nav.menu_router.close_all()
+		else:
+			_on_menu_closing(&"intel")
+			intel_window.call("finish");legacy_mode="";portrait_key=""
+func _open_legacy_intel() -> void:
+	if legacy_mode=="intel_native" and nav.menu_router.open_menu==&"intel":
+		intel_window.call("finish")
+		legacy_mode=""
+		nav.menu_router.call("_show_city_detail_panel")
+func _close_trade_window() -> void:
+	if legacy_mode=="trade_native":
+		if nav.menu_router.open_menu==&"trade":nav.menu_router.close_all()
+		else:_on_menu_closing(&"trade")
+func _open_legacy_trade() -> void:
+	if legacy_mode=="trade_native" and nav.menu_router.open_menu==&"trade":
+		trade_window.call("finish");legacy_mode=""
+		world_map.set("_selected_city_detail_tab","internal-trade" if trade_window.internal else "external-trade")
+		nav.menu_router.call("_show_city_detail_panel")
+		if trade_window.internal:world_map.call("_open_internal_trade_transfer_panel",trade_window.city_id)
+		else:world_map.call("_open_manual_trade_order_panel")
 func _close_military_window() -> void:
 	if legacy_mode=="military":
 		_on_menu_closing(&"military")
@@ -505,12 +578,14 @@ func _command(i: int) -> void:
 		if own: return
 		if nav.menu_router.open_menu == &"intel": nav.menu_router.close_all()
 		_menu("intel")
+		_open_legacy_intel()
 		_scheme_mode=true
 	elif i==3:
 		_menu("diplomacy")
 	else:
 		if nav.menu_router.open_menu == &"intel" and _scheme_mode: nav.menu_router.close_all()
 		_menu("intel")
+		_open_legacy_intel()
 func _owner(entry: Dictionary) -> String:
 	return str(entry.get("owner_faction_id",entry.get("owner","")))
 static func intel_value(panel: Node,cid: String,key: String) -> Variant:
@@ -532,7 +607,7 @@ func _process(delta: float) -> void:
 	visible = active
 	if not active:
 		if _was_active:
-			nation_window.hide();nation_map_overlay.hide();_clear_nation_border();_restore_nation_map_nodes();_close_military_window();_close_personnel_window();legacy_mode="";_nation_was_open=false
+			nation_window.hide();nation_map_overlay.hide();_clear_nation_border();_restore_nation_map_nodes();_close_military_window();_close_personnel_window();_close_diplomacy_window();_close_intel_window();_close_trade_window();legacy_mode="";_nation_was_open=false
 			var original_compass := world_map.get_node_or_null("WorldMapUI/TurnEndCompass") as Control
 			if original_compass != null: original_compass.call("_layout_compass"); original_compass.scale=Vector2.ONE; original_compass.visible=true
 			world_map.get_node("WorldMapUI").layer=_original_ui_layer
@@ -569,11 +644,11 @@ func _process(delta: float) -> void:
 	if cid != hit_city:
 		_scheme_mode=false
 		hit_city = cid
-		if legacy_mode not in ["nation","nation_legacy","military","personnel"]: legacy_mode = ""
+		if legacy_mode not in ["nation","nation_legacy","military","personnel","diplomacy","intel_native","trade_native"]: legacy_mode = ""
 		if nav.menu_router != null and nav.menu_router.open_menu == &"": nav.menu_router.close_all()
 	_update_layout()
 	_modal_open=_has_open_window()
-	_side_menu = nav.menu_router != null and nav.menu_router.open_menu in [&"diplomacy",&"intel",&"trade"] and not world_map.call("_is_domestic_tech_tree_overlay_open_mvp")
+	_side_menu = nav.menu_router != null and nav.menu_router.open_menu in [&"diplomacy",&"intel",&"trade"] and not world_map.call("_is_domestic_tech_tree_overlay_open_mvp") and legacy_mode not in ["diplomacy","intel_native","trade_native"]
 	if legacy_mode=="nation_legacy":
 		left.position.x = minf(410.0*_layout_scale, get_viewport_rect().size.x-left.size.x-12.0)
 		left.position.y = 165.0*_layout_scale
@@ -600,6 +675,29 @@ func _process(delta: float) -> void:
 	var nation_open:=legacy_mode=="nation"
 	var military_open:=legacy_mode=="military"
 	var personnel_open:=legacy_mode=="personnel"
+	var diplomacy_open:bool=legacy_mode=="diplomacy" and nav.menu_router.open_menu==&"diplomacy"
+	var intel_open:bool=legacy_mode=="intel_native" and nav.menu_router.open_menu==&"intel"
+	var trade_open:bool=legacy_mode=="trade_native" and nav.menu_router.open_menu==&"trade"
+	if trade_open:
+		detail.hide();trade_window.call("synchronize",_logical_size)
+	elif trade_window.visible:
+		_on_menu_closing(&"trade");trade_window.call("finish")
+	if intel_open:
+		detail.hide()
+		intel_window.call("synchronize",_logical_size)
+	elif intel_window.visible:
+		_on_menu_closing(&"intel");intel_window.call("finish")
+		if nav.menu_router.open_menu==&"intel":nav.menu_router.close_all()
+		portrait_key=""
+	if diplomacy_open:
+		detail.hide()
+		diplomacy_window.call("synchronize",_logical_size)
+	elif diplomacy_window.visible:
+		_on_menu_closing(&"diplomacy")
+		diplomacy_window.call("finish")
+		if nav.menu_router.open_menu==&"diplomacy":nav.menu_router.close_all()
+		portrait_key=""
+
 	if personnel_open:
 		personnel_window.call("synchronize",_logical_size)
 		if nav.menu_router.open_menu!=&"":nav.menu_router.close_all()
@@ -627,16 +725,19 @@ func _process(delta: float) -> void:
 	if not nation_open and _nation_was_open:
 		portrait_key=""; _refresh(cid)
 	_nation_was_open=nation_open
-	for b in menus: b.visible=not nation_open and not military_open and not personnel_open
-	portrait.visible=not nation_open and not military_open and not personnel_open
-	title.visible=not nation_open and not military_open and not personnel_open;subtitle.visible=not nation_open and not military_open and not personnel_open
-	if nation_open or military_open or personnel_open:
+	for b in menus: b.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open
+	portrait.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open
+	title.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open;subtitle.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open
+	if nation_open or military_open or personnel_open or diplomacy_open or intel_open:
 		portrait_frame.hide()
 		for label in stat_values+stat_headers:label.hide()
 	if nation_open:
 		for b in city_labels.values():b.hide()
 		for b in root3d.banners.values():b.hide()
 		_layout_nation_map_labels()
+	elif intel_open:
+		for b in city_labels.values():b.hide()
+		for b in root3d.banners.values():b.hide()
 	else:
 		_layout_markers(cid)
 	_layout_commands(cid,delta)
@@ -658,7 +759,7 @@ func _process(delta: float) -> void:
 	_refresh(cid)
 	if nation_open:
 		nation_window.call("synchronize",_logical_size)
-	if nation_open or military_open or personnel_open:
+	if nation_open or military_open or personnel_open or diplomacy_open or intel_open:
 		portrait_frame.hide()
 		for label in stat_values+stat_headers:label.hide()
 func _restore_nation_map_nodes() -> void:

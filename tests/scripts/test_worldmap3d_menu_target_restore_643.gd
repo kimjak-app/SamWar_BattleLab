@@ -19,6 +19,23 @@ func _click(p:Vector2)->void:
 		var e:=InputEventMouseButton.new();e.position=p;e.button_index=MOUSE_BUTTON_LEFT;e.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0;e.pressed=down;root.push_input(e);await _frames(2)
 func _menu(i:int)->void:
 	await _click(hud.menus[i].get_global_rect().get_center());await _frames(4)
+	# 640 native external relations has a visible map/detail route. Exercise
+	# the old map-plate invariants through that real button, not a hidden pane.
+	if i==3 and hud.diplomacy_window.visible:
+		_check(router.open_menu==&"diplomacy" and not router.get_city_detail_panel().visible,"native diplomacy only")
+		await _click(hud.diplomacy_window.legacy.get_global_rect().get_center());await _frames(4)
+		_check(not hud.diplomacy_window.visible and router.get_city_detail_panel().visible,"actual map/detail route opens")
+
+	if i==5 and hud.intel_window.visible:
+		_check(router.open_menu==&"intel" and not router.get_city_detail_panel().visible,"native intel only")
+		await _click(hud.intel_window.legacy.get_global_rect().get_center());await _frames(4)
+		_check(not hud.intel_window.visible and router.get_city_detail_panel().visible,"actual intel map/detail route opens")
+
+	if i==4 and hud.trade_window.visible:
+		_check(router.open_menu==&"trade" and not router.get_city_detail_panel().visible,"native trade only")
+		await _click(hud.trade_window.legacy.get_global_rect().get_center());await _frames(4)
+		_check(not hud.trade_window.visible and w.get("_manual_trade_order_panel").visible,"actual trade legacy route opens")
+
 func _selected()->String:return str(w.get("selected_city_id"))
 func _plate(id:String)->Vector2:return hud.city_labels[id].get_child(1).get_global_rect().get_center()
 func _foreign(id:String)->bool:
