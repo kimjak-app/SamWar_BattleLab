@@ -253,7 +253,7 @@ func _refresh()->void:
 		row.price.text=_count(int(world_map.call("_get_trade_market_price",rid))) if not internal else ""
 		row.amount.min_value=lo;row.amount.max_value=hi;row.amount.set_value_no_signal(clampi(int(values.get(rid,0)),lo,hi));row.amount.editable=not blocked
 		var no_stock:=internal and hi==0
-		row.slider.min_value=-1 if no_stock else 0 if internal else -999;row.slider.max_value=1 if no_stock else hi if internal else 999
+		row.slider.min_value=0 if internal else -999;row.slider.max_value=1 if no_stock else hi if internal else 999
 		row.slider.set_value_no_signal(row.amount.value);row.slider.editable=not blocked and not no_stock
 		row.slider.modulate=Color(.55,.55,.55) if no_stock else Color.WHITE
 		row.tick.visible=not internal
@@ -291,6 +291,8 @@ func _refresh()->void:
 	_last_preview={} if internal else controller.build_external_manual_trade_execution_preview(_order())
 	send_button.disabled=blocked or not bool(_last_validation.get("ok",false));send_button.get_node("Caption").text="이송한다" if internal else "교역한다"
 	send_button.get_node("Sky").modulate=Color(.45,.45,.45) if send_button.disabled else Color.WHITE
+	notice.position.y=838 if internal else 758
+	status.position.y=880 if internal else 800
 	notice.text="연결된 아군 성 사이에 즉시 이송합니다." if internal else "턴 종료에 정산합니다. 상대가 부족하면 예약 자원을 돌려받습니다."
 	status.text=_message if not _message.is_empty() else ("재상 자동 설정" if _auto() else "교역할 상대가 없습니다." if target_id.is_empty() else str(_last_validation.get("message",_last_validation.get("reason",""))) if not bool(_last_validation.get("ok",false)) else "실행할 수 있습니다.")
 	status.add_theme_color_override("font_color",GREEN if bool(_last_validation.get("ok",false)) and not blocked else MUTED if _auto() else WARN)

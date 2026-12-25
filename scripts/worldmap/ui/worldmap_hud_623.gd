@@ -64,6 +64,7 @@ var _temporary_selection_emitting := false
 var military_window: Control
 var diplomacy_window: Control
 var trade_window: Control
+var tech_window: Control
 var intel_window: Control
 var personnel_window: Control
 var nation_window: Control
@@ -105,6 +106,8 @@ func _ready() -> void:
 	diplomacy_window.hud=self;diplomacy_window.world_map=world_map;add_child(diplomacy_window)
 	trade_window=preload("res://scripts/worldmap/ui/worldmap_trade_window_640.gd").new()
 	trade_window.hud=self;trade_window.world_map=world_map;add_child(trade_window)
+	tech_window=preload("res://scripts/worldmap/ui/worldmap_tech_window_640.gd").new()
+	tech_window.hud=self;tech_window.world_map=world_map;add_child(tech_window)
 	intel_window=preload("res://scripts/worldmap/ui/worldmap_spy_window_640.gd").new()
 	intel_window.hud=self;intel_window.world_map=world_map;add_child(intel_window)
 	_input_shield=MarkerShield.new()
@@ -378,7 +381,8 @@ func _resource_icon(id: String, at: Vector2, diameter: float) -> void:
 	t.mouse_filter = MOUSE_FILTER_IGNORE
 	t.tooltip_text = RES_KO[RES.find(id)] if RES.has(id) else "총병력"
 	add_child(t)
-func _menu(id: String) -> void:
+func _menu(id: String,city_scope:=false) -> void:
+	if legacy_mode=="tech_native" and id!="techtree":_close_tech_window()
 	_scheme_mode = false
 	_target_hint = ""
 	# Restore an auto target BEFORE opening another menu, not one frame later.
@@ -442,6 +446,11 @@ func _menu(id: String) -> void:
 			nav.call("_on_menu_pressed",&"trade")
 			world_map.call("_close_manual_trade_order_panel");world_map.call("_close_internal_trade_transfer_panel");detail.hide()
 			trade_window.call("begin",_logical_size)
+	elif id == "techtree":
+		if legacy_mode=="tech_native":_close_tech_window()
+		else:
+			if nav.menu_router!=null:nav.menu_router.close_all()
+			legacy_mode="tech_native";tech_window.call("begin",_logical_size,city_scope)
 	elif id == "nation":
 		_close_military_window()
 		legacy_mode = "" if legacy_mode in ["nation","nation_legacy"] else "nation"
@@ -521,6 +530,14 @@ func _open_legacy_intel() -> void:
 		intel_window.call("finish")
 		legacy_mode=""
 		nav.menu_router.call("_show_city_detail_panel")
+func _close_tech_window() -> void:
+	if legacy_mode=="tech_native":
+		tech_window.call("finish");legacy_mode="";portrait_key=""
+func _open_legacy_tech() -> void:
+	if legacy_mode=="tech_native":
+		var tid:=str(tech_window.selected_tech);var cid:=str(tech_window._context_city())
+		_close_tech_window();nav.call("_on_menu_pressed",&"techtree")
+		world_map.call("_ensure_domestic_tech_tree_presentation_controller").call("_set_selected_domestic_tech_for_inspector_mvp",tid,cid)
 func _close_trade_window() -> void:
 	if legacy_mode=="trade_native":
 		if nav.menu_router.open_menu==&"trade":nav.menu_router.close_all()
@@ -571,7 +588,7 @@ func _command(i: int) -> void:
 		else:
 			world_map.call("_on_city_info_attack_requested",cid)
 	elif own and i==1:
-		_menu("techtree")
+		_menu("techtree",true)
 	elif own and i==2:
 		_menu("personnel")
 	elif (own and i==3) or (not own and i==2):
@@ -607,7 +624,7 @@ func _process(delta: float) -> void:
 	visible = active
 	if not active:
 		if _was_active:
-			nation_window.hide();nation_map_overlay.hide();_clear_nation_border();_restore_nation_map_nodes();_close_military_window();_close_personnel_window();_close_diplomacy_window();_close_intel_window();_close_trade_window();legacy_mode="";_nation_was_open=false
+			nation_window.hide();nation_map_overlay.hide();_clear_nation_border();_restore_nation_map_nodes();_close_military_window();_close_personnel_window();_close_diplomacy_window();_close_intel_window();_close_trade_window();_close_tech_window();legacy_mode="";_nation_was_open=false
 			var original_compass := world_map.get_node_or_null("WorldMapUI/TurnEndCompass") as Control
 			if original_compass != null: original_compass.call("_layout_compass"); original_compass.scale=Vector2.ONE; original_compass.visible=true
 			world_map.get_node("WorldMapUI").layer=_original_ui_layer
@@ -644,7 +661,7 @@ func _process(delta: float) -> void:
 	if cid != hit_city:
 		_scheme_mode=false
 		hit_city = cid
-		if legacy_mode not in ["nation","nation_legacy","military","personnel","diplomacy","intel_native","trade_native"]: legacy_mode = ""
+		if legacy_mode not in ["nation","nation_legacy","military","personnel","diplomacy","intel_native","trade_native","tech_native"]: legacy_mode = ""
 		if nav.menu_router != null and nav.menu_router.open_menu == &"": nav.menu_router.close_all()
 	_update_layout()
 	_modal_open=_has_open_window()
@@ -677,6 +694,9 @@ func _process(delta: float) -> void:
 	var personnel_open:=legacy_mode=="personnel"
 	var diplomacy_open:bool=legacy_mode=="diplomacy" and nav.menu_router.open_menu==&"diplomacy"
 	var intel_open:bool=legacy_mode=="intel_native" and nav.menu_router.open_menu==&"intel"
+	var tech_open:=legacy_mode=="tech_native"
+	if tech_open:tech_window.call("synchronize",_logical_size)
+	elif tech_window.visible:tech_window.call("finish")
 	var trade_open:bool=legacy_mode=="trade_native" and nav.menu_router.open_menu==&"trade"
 	if trade_open:
 		detail.hide();trade_window.call("synchronize",_logical_size)
@@ -725,10 +745,10 @@ func _process(delta: float) -> void:
 	if not nation_open and _nation_was_open:
 		portrait_key=""; _refresh(cid)
 	_nation_was_open=nation_open
-	for b in menus: b.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open
-	portrait.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open
-	title.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open;subtitle.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open
-	if nation_open or military_open or personnel_open or diplomacy_open or intel_open:
+	for b in menus: b.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open and not tech_open
+	portrait.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open and not tech_open
+	title.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open and not tech_open;subtitle.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open and not tech_open
+	if nation_open or military_open or personnel_open or diplomacy_open or intel_open or tech_open:
 		portrait_frame.hide()
 		for label in stat_values+stat_headers:label.hide()
 	if nation_open:
@@ -759,7 +779,7 @@ func _process(delta: float) -> void:
 	_refresh(cid)
 	if nation_open:
 		nation_window.call("synchronize",_logical_size)
-	if nation_open or military_open or personnel_open or diplomacy_open or intel_open:
+	if nation_open or military_open or personnel_open or diplomacy_open or intel_open or tech_open:
 		portrait_frame.hide()
 		for label in stat_values+stat_headers:label.hide()
 func _restore_nation_map_nodes() -> void:
@@ -1104,7 +1124,8 @@ func _refresh(cid: String) -> void:
 	nation_name.text = str(world_map.call("_format_faction_label",faction))
 	nation_crest.texture = _crest(faction)
 	monarch.texture=_ruler_art if faction=="player" else _crest(faction)
-	ruler.text="군주 이성계" if faction=="player" else ""
+	var ruler_name:=WorldMapFactionNames.confirmed_ruler_label(faction)
+	ruler.text="군주 "+ruler_name if not ruler_name.is_empty() else ""
 	var ruler_style := _box(Color("#732b29") if faction=="player" else Color("#243236"),100)
 	ruler_style.set_border_width_all(3)
 	ruler_style.shadow_color=GOLD.darkened(.35)

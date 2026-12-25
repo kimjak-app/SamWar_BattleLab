@@ -38,6 +38,9 @@ func _run()->void:
 	root.size=Vector2i(1920,1080)
 	WorldMap3DSettings.path="user://trade695.cfg";WorldMap3DSettings.set_wants_3d(true)
 	change_scene_to_file(str(ProjectSettings.get_setting("application/run/main_scene")));await _frames(5)
+	_check(current_scene.get_node("TitleMenu/NewGame").is_visible_in_tree(),"actual title new-game route visible")
+	await _click(current_scene.get_node("TitleMenu/NewGame").get_global_rect().get_center());await _frames(4)
+	_check(current_scene.get_node("Panel").visible and not current_scene.get_node("TitleMenu").visible,"actual title enters existing faction selection")
 	await _click(current_scene.get_node("Panel/Margin/VBox/HanseongButton").get_global_rect().get_center());await _frames(20)
 	w=current_scene;hud=w.get_node("TopNavCanvas/TopNav/Hud623");router=hud.nav.menu_router;panel=hud.trade_window
 	# Use actual officer assignment bridge, not a fictional portrait.
@@ -112,7 +115,7 @@ func _run()->void:
 		for rid in panel.rows:
 			if int(a.get(rid,0))==0:
 				var row:Dictionary=panel.rows[rid]
-				_check(not row.slider.editable and row.slider.min_value==-1 and row.slider.max_value==1 and row.slider.value==0 and row.minus.disabled and row.plus.disabled,tag+" zero stock centered disabled "+rid)
+				_check(not row.slider.editable and row.slider.min_value==0 and row.slider.max_value==1 and row.slider.value==0 and row.minus.disabled and row.plus.disabled,tag+" zero stock left disabled "+rid)
 		await _capture("TRADE695_"+tag+"_internal_fixture")
 		await _click(panel.send_button.get_global_rect().get_center())
 		_check(int(panel.controller.get_city_storage("hanseong").rice)==int(a.rice)-1 and int(panel.controller.get_city_storage(captured).rice)==int(b.rice)+1,tag+" actual immediate transfer conserved")

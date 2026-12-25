@@ -70,6 +70,9 @@ func _run()->void:
 	root.size=Vector2i(1920,1080)
 	WorldMap3DSettings.path="user://military640.cfg";WorldMap3DSettings.set_wants_3d(true)
 	change_scene_to_file(str(ProjectSettings.get_setting("application/run/main_scene")));await _frames(5)
+	_check(current_scene.get_node("TitleMenu/NewGame").is_visible_in_tree(),"actual title new-game route visible")
+	await _click(current_scene.get_node("TitleMenu/NewGame").get_global_rect().get_center());await _frames(4)
+	_check(current_scene.get_node("Panel").visible and not current_scene.get_node("TitleMenu").visible,"actual title enters existing faction selection")
 	await _click(current_scene.get_node("Panel/Margin/VBox/HanseongButton").get_global_rect().get_center());await _frames(20)
 	w=current_scene;hud=w.get_node("TopNavCanvas/TopNav/Hud623");panel=hud.military_window
 	var camera:Camera3D=hud.host.adapter.get_camera()

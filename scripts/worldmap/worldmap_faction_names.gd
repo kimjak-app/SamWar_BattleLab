@@ -57,6 +57,12 @@ static func label(faction_id: String) -> String:
 	return MISSING_LABEL
 
 
+## Approved presentation roster: the existing worldmap HUD identifies only
+## Joseon's ruler. No ruler is inferred from a governor, chancellor or founder.
+static func confirmed_ruler_label(faction_id: String) -> String:
+	return "이성계" if faction_id == "player" else ""
+
+
 ## The ids of `faction_ids` that have no display name (sorted) - what the tests and load_placement check.
 static func missing(faction_ids: Array) -> Array[String]:
 	var table := names()

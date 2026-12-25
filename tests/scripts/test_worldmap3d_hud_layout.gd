@@ -117,6 +117,9 @@ func _run() -> void:
 				for c in windows:_screen_window(c,tag+" legacy intel")
 				_expect(not bool(w.call("_is_city_owned_by_player_mvp",str(w.get("selected_city_id")))),tag+" live foreign intel target")
 			elif i==6:
+				_screen_window(hud.tech_window,tag+" native technology")
+				_expect(hud.tech_window.visible,tag+" native technology open")
+				await _click(hud.tech_window.legacy.get_global_rect().get_center());await _frames(4)
 				var tech=w.call("_ensure_domestic_tech_tree_presentation_controller")
 				var panel: Control=tech.get_overlay()
 				_screen_window(panel,tag+" tech")

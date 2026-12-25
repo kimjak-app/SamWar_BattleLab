@@ -36,6 +36,11 @@ func _menu(i:int)->void:
 		await _click(hud.trade_window.legacy.get_global_rect().get_center());await _frames(4)
 		_check(not hud.trade_window.visible and w.get("_manual_trade_order_panel").visible,"actual trade legacy route opens")
 
+	if i==6 and hud.tech_window.visible:
+		_check(not bool(w.call("_is_domestic_tech_tree_overlay_open_mvp")),"native tech only")
+		await _click(hud.tech_window.legacy.get_global_rect().get_center());await _frames(4)
+		_check(not hud.tech_window.visible and bool(w.call("_is_domestic_tech_tree_overlay_open_mvp")),"actual legacy tech route opens")
+
 func _selected()->String:return str(w.get("selected_city_id"))
 func _plate(id:String)->Vector2:return hud.city_labels[id].get_child(1).get_global_rect().get_center()
 func _foreign(id:String)->bool:
@@ -52,6 +57,9 @@ func _run()->void:
 	root.size=Vector2i(1920,1080)
 	WorldMap3DSettings.path="user://test_643_restore.cfg";WorldMap3DSettings.set_wants_3d(true)
 	change_scene_to_file(str(ProjectSettings.get_setting("application/run/main_scene")));await _frames(5)
+	_check(current_scene.get_node("TitleMenu/NewGame").is_visible_in_tree(),"actual title new-game route visible")
+	await _click(current_scene.get_node("TitleMenu/NewGame").get_global_rect().get_center());await _frames(4)
+	_check(current_scene.get_node("Panel").visible and not current_scene.get_node("TitleMenu").visible,"actual title enters existing faction selection")
 	await _click(current_scene.get_node("Panel/Margin/VBox/HanseongButton").get_global_rect().get_center());await _frames(20)
 	w=current_scene;hud=w.get_node("TopNavCanvas/TopNav/Hud623");router=hud.nav.menu_router;camera=w.get_node("WorldMap3DHost").adapter.get_camera()
 	_check(hud.active and _selected()=="hanseong","F5 actual Joseon selection")
@@ -143,6 +151,9 @@ func _run()->void:
 	# Verify dynamic country text is not merely replacing PLAYER with a Joseon literal.
 	root.size=Vector2i(1920,1080)
 	change_scene_to_file(str(ProjectSettings.get_setting("application/run/main_scene")));await _frames(5)
+	_check(current_scene.get_node("TitleMenu/NewGame").is_visible_in_tree(),"actual title new-game route visible")
+	await _click(current_scene.get_node("TitleMenu/NewGame").get_global_rect().get_center());await _frames(4)
+	_check(current_scene.get_node("Panel").visible and not current_scene.get_node("TitleMenu").visible,"actual title enters existing faction selection")
 	await _click(current_scene.get_node("Panel/Margin/VBox/PyongyangButton").get_global_rect().get_center());await _frames(20)
 	w=current_scene;hud=w.get_node("TopNavCanvas/TopNav/Hud623");router=hud.nav.menu_router
 	_check(str(w.call("_get_current_player_faction_id"))=="goguryeo","actual second faction Goguryeo F5 start")

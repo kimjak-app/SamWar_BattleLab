@@ -29,6 +29,9 @@ func _run()->void:
 	WorldMap3DSettings.path="user://test_nation640.cfg";WorldMap3DSettings.set_wants_3d(true)
 	change_scene_to_file(str(ProjectSettings.get_setting("application/run/main_scene")))
 	await _frames(5)
+	_check(current_scene.get_node("TitleMenu/NewGame").is_visible_in_tree(),"actual title new-game route visible")
+	await _click(current_scene.get_node("TitleMenu/NewGame").get_global_rect().get_center());await _frames(4)
+	_check(current_scene.get_node("Panel").visible and not current_scene.get_node("TitleMenu").visible,"actual title enters existing faction selection")
 	var start:Button=current_scene.get_node("Panel/Margin/VBox/HanseongButton")
 	await _click(start.get_global_rect().get_center());await _frames(20)
 	w=current_scene;hud=w.get_node("TopNavCanvas/TopNav/Hud623");nation=hud.nation_window

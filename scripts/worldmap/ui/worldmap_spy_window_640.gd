@@ -43,7 +43,7 @@ func _ready()->void:
 func _build()->void:
 	_background=ColorRect.new();_background.mouse_filter=MOUSE_FILTER_IGNORE
 	var sh:=Shader.new()
-	sh.code="shader_type canvas_item;uniform sampler2D screen_tex:hint_screen_texture,filter_linear_mipmap;void fragment(){vec3 map=textureLod(screen_tex,SCREEN_UV,0.0).rgb;map=mix(vec3(dot(map,vec3(.299,.587,.114))),map,.62);float mid=smoothstep(.18,.28,UV.x)*(1.0-smoothstep(.48,.59,UV.x))*(1.0-smoothstep(.70,1.0,UV.y))*smoothstep(.045,.18,UV.y);vec3 ink=vec3(.027,.065,.079);COLOR=vec4(mix(ink,map*.88,mid*.94),1.0);}"
+	sh.code="shader_type canvas_item;uniform sampler2D screen_tex:hint_screen_texture,filter_linear_mipmap;void fragment(){vec3 map=textureLod(screen_tex,SCREEN_UV,0.0).rgb;map=mix(vec3(dot(map,vec3(.299,.587,.114))),map,.62);float mid=smoothstep(.18,.28,UV.x)*(1.0-smoothstep(.48,.59,UV.x))*(1.0-smoothstep(.70,1.0,UV.y))*smoothstep(.045,.18,UV.y);mid*=1.0-smoothstep(.44,.54,UV.x)*smoothstep(.54,.76,UV.y);vec3 ink=vec3(.027,.065,.079);COLOR=vec4(mix(ink,map*.88,mid*.94),1.0);}"
 	var mat:=ShaderMaterial.new();mat.shader=sh;_background.material=mat;add_child(_background)
 	_left=_group("LeftColumn",Vector2(34,0),Vector2(372,1080))
 	_text(_left,"Title","첩보",Vector2(0,30),Vector2(350,50),38,IVORY,true)
