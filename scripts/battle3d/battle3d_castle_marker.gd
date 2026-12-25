@@ -26,7 +26,8 @@ static func build(board) -> Node3D:
 	var castle: Variant = (board.terrain_data as Dictionary).get("castle")
 	if not castle is Dictionary:
 		return null
-	var marker: Node3D = load("res://scripts/battle3d/battle3d_castle_marker.gd").new()
+	var script := "battle3d_battlefield_castle.gd" if (castle as Dictionary).has("model") else "battle3d_castle_marker.gd"
+	var marker: Node3D = load("res://scripts/battle3d/" + script).new()
 	marker.name = "CastleMarker"
 	marker.call("_setup", castle, board)
 	return marker

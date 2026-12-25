@@ -16,7 +16,7 @@ var terrain_data: Dictionary
 var terrain_cells: Array
 
 func _init() -> void:
-	data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/battle3d/heightfield.json"))
+	data = JSON.parse_string(FileAccess.get_file_as_string(Profile.height_path()))
 	if FileAccess.file_exists(Profile.terrain_path()):
 		terrain_data = JSON.parse_string(FileAccess.get_file_as_string(Profile.terrain_path()))
 		terrain_cells = terrain_data.get("cells", [])
@@ -64,8 +64,12 @@ func height(x: float, z: float) -> float:
 	else:
 		y = d+(c-d)*(1-u)+(b-d)*(1-v)
 	# Raised ford deck exported by Blender, not a gameplay terrain rule.
-	if absf(z-ford_z) <= 1.05 and absf(x-(river_center+1.4*sin(ford_z*.25))) <= 2.2:
+	if ford_row >= 0 and absf(z-ford_z) <= 1.05 and absf(x-(river_center+1.4*sin(ford_z*.25))) <= 2.2:
 		y = maxf(y,.14)
+	var deck: Variant = terrain_data.get("bridge_deck") # a battlefield's bridge: units and clicks are on its deck, not under it
+	if deck is Dictionary and absf(x-float(deck.x)) <= float(deck.half_width) and absf(z-float(deck.z)) <= float(deck.half_length):
+		var t := (z-float(deck.z))/float(deck.half_length)
+		y = maxf(y,float(deck.base)+float(deck.rise)*(1.0-t*t))
 	return y
 
 func terrain(c: Vector2i) -> String:

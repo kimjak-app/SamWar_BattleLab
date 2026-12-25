@@ -47,6 +47,29 @@ func _ready() -> void:
 	log_file=FileAccess.open(ProjectSettings.globalize_path("res://").path_join("../EASTWAR_C0C3_Evidence/runtime_events.jsonl").simplify_path(),FileAccess.WRITE)
 	port.board=board
 	port.move_accepted.connect(_move_accepted)
+	if BoardProfile.folder() != "":
+		var battlefield = load("res://scripts/battle3d/battle3d_battlefield_field.gd").new()
+		battlefield.setup(board, BoardProfile.folder(), BoardProfile.water_level_y())
+		add_child(battlefield) # brings its own light
+		terrain_field = battlefield
+		_add_ground_collision(battlefield)
+	else:
+		_add_board_terrain()
+	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	camera.far=200
+	add_child(camera)
+	_update_camera()
+	add_child(route_view)
+	add_child(grid_view)
+	for u in port.units: _spawn_unit(u)
+	ring=_disc(1.27,Color("ffd575"),.035)
+	add_child(ring)
+	ring.visible=false
+	_build_grid()
+	_build_ui()
+	_event("ready",{"units":views.size(),"grid":"%dx%d square" % [board.PLAY_SIZE.x,board.PLAY_SIZE.y],"renderer":"gl_compatibility"})
+
+func _add_board_terrain() -> void:
 	var field = TerrainBuilder.new()
 	field.outer_ground_texture = OUTER_GROUND # block 8: the painted ground outside the play area (empty = a grey placeholder)
 	field.play_cells = board.PLAY_SIZE # block 4-4: the builder's border line and outside fade use the one play area definition
@@ -71,19 +94,6 @@ func _ready() -> void:
 	sun.shadow_normal_bias=1.2
 	sun.directional_shadow_max_distance=100
 	add_child(sun)
-	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-	camera.far=200
-	add_child(camera)
-	_update_camera()
-	add_child(route_view)
-	add_child(grid_view)
-	for u in port.units: _spawn_unit(u)
-	ring=_disc(1.27,Color("ffd575"),.035)
-	add_child(ring)
-	ring.visible=false
-	_build_grid()
-	_build_ui()
-	_event("ready",{"units":views.size(),"grid":"%dx%d square" % [board.PLAY_SIZE.x,board.PLAY_SIZE.y],"renderer":"gl_compatibility"})
 
 func _event(kind: String, data: Dictionary) -> void:
 	data["event"]=kind

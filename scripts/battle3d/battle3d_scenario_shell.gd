@@ -9,6 +9,11 @@ extends Node
 const LAB_SCENE := "res://scenes/battle3d/Battle3D_EnginePlayLab.tscn"
 const TOP_HUD_SCENE := "res://scenes/battle3d/Battle3D_TopHud.tscn"
 const Adapter = preload("res://scripts/battle3d/battle3d_unit_adapter.gd")
+const BoardProfile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
+const BattlefieldRouter = preload("res://scripts/battle3d/battle3d_battlefield_router.gd")
+const BattlefieldHud = preload("res://scripts/battle3d/battle3d_battlefield_hud.gd")
+const BATTLEFIELD_LAB := "res://scripts/battle3d/battle3d_battlefield_lab.gd"
+var battlefield_hud: CanvasLayer # 658: the confirmed battle screen, only on a drawn battlefield (else hidden, the old HUD below)
 const SETUP_KEY := "samwar_battle_setup"
 # M7-1: a worldmap battle context waiting in this meta starts the lab at once (no start panel). The engine reads and
 # removes it in its _ready (the shell never reads or removes it) and applies it before the lab draws the units.
@@ -162,6 +167,11 @@ func _ready() -> void:
 	cutin_hud = load(CUTIN_TOAST_SCENE).instantiate()
 	cutin_hud.on_ending_done = _on_ending_done
 	add_child(cutin_hud)
+	battlefield_hud = BattlefieldHud.new()
+	battlefield_hud.on_command = _on_battlefield_command
+	battlefield_hud.on_top = _on_battlefield_top
+	battlefield_hud.fallback_place = command_panel.choose_position
+	add_child(battlefield_hud)
 	start_panel = VBoxContainer.new()
 	start_panel.position = Vector2(500,260)
 	layer.add_child(start_panel)
@@ -206,7 +216,47 @@ func _ready() -> void:
 
 func create_lab() -> Node:
 	# Test shells may swap the lab's engine host for an observing one before it enters the tree.
-	return load(LAB_SCENE).instantiate()
+	var node: Node = load(LAB_SCENE).instantiate()
+	if on_battlefield(): node.set_script(load(BATTLEFIELD_LAB)) # 658: the same lab with the confirmed press order
+	return node
+
+static func on_battlefield() -> bool:
+	return not BoardProfile.folder().is_empty()
+
+func _on_battlefield_command(id: String) -> void:
+	match id:
+		"attack": lab.request_attack()
+		"skill": lab.request_skill()
+		"strategy": lab.request_strategy()
+		"defend": lab.request_defend()
+		"wait": lab.request_wait()
+
+func _on_battlefield_top(id: String) -> void:
+	match id:
+		"speed": lab.cycle_speed()
+		"auto": lab.request_auto()
+		"retreat": retreat()
+		"settings": toggle_option_box()
+
+func _battlefield_hud_on() -> bool:
+	return battlefield_hud != null and lab != null and is_instance_valid(lab) and lab.has_method("attack_forecast")
+
+func _refresh_battlefield_hud(live: bool) -> void:
+	# 658: the new screen in place of the old panels; the facing arrows, cut-ins, toasts and camera centring stay.
+	for old in [top_hud, log_hud, enemy_roster, ally_roster, actor_hud, top_commands]: old.visible = false
+	battlefield_hud.visible = live
+	command_panel.visible = live
+	lab.unit_markers.visible = false
+	if lab.turn_label != null: _place_lab_top_labels()
+	if commands_lab != lab and lab.ready_for_input: _place_lab_commands()
+	if live:
+		var commands := command_state()
+		battlefield_hud.refresh(lab, commands, {"speed":int(lab.SPEED_STEPS[lab.speed_index]), "auto_on":bool(lab.engine.get("is_full_auto_battle_enabled")), "auto_off":lab.auto_button.disabled,
+			"end_off":lab.wait_button.disabled, "end_tip":"차례 넘기기" if not lab.wait_button.disabled else lab.wait_button.tooltip_text, "retreat_on":retreat_available()})
+		commands.open = false # the round menu replaces the old panel; the arrows are the old ones
+		command_panel.show_state(commands)
+	_refresh_cutin_toasts()
+	_refresh_camera_center()
 
 static func scenario_setup(id: String) -> Dictionary:
 	# The engine start setup of a scenario ({} = the untouched default battle).
@@ -230,6 +280,8 @@ func start_worldmap_context() -> void:
 	_close_lab() # also drops a stale setup meta
 	scenario = ""
 	worldmap_context_mode = true
+	var context: Variant = Engine.get_meta(CONTEXT_KEY, {}) # looked at only; the engine still reads and removes it
+	BoardProfile.battle_board = BattlefieldRouter.profile_for(context) if context is Dictionary else ""
 	_open_lab()
 	if worldmap_context_applied(): return
 	push_warning("[BATTLE3D_CONTEXT] worldmap battle context not applied; back to the start panel")
@@ -296,7 +348,11 @@ func choose_scenario() -> void:
 	result_panel.visible = false
 	start_panel.visible = true
 
+func _exit_tree() -> void:
+	BoardProfile.battle_board = ""
+
 func _close_lab() -> void:
+	BoardProfile.battle_board = ""
 	if cutin_hud != null: cutin_hud.reset()
 	cast_cursor = 0
 	toasted_round = 0
@@ -324,6 +380,10 @@ func _process(_delta: float) -> void:
 func _refresh_top_hud() -> void:
 	# Like the 2D HUD: shown during the battle, hidden once the battle has a result.
 	var live: bool = lab != null and is_instance_valid(lab) and lab.ready_for_input and lab.battle_result.is_empty() and not lab.momentum_display.is_empty()
+	if _battlefield_hud_on():
+		_refresh_battlefield_hud(live)
+		return
+	if battlefield_hud != null: battlefield_hud.visible = false
 	top_hud.visible = live
 	if live: top_hud.show_values(lab.momentum_display.ally, lab.momentum_display.enemy, lab.current_round)
 	if live: top_hud.show_side(lab.hud_turn_side()) # block 4-6
@@ -381,7 +441,7 @@ func toggle_option_box() -> void:
 func option_box_position(size: Vector2) -> Vector2:
 	# Block 6a: the clear place nearest to under the option button: x under the button or just left of a HUD rect, y under
 	# the button row or just under a HUD rect, kept on screen; none clear: under the button (still drawn above the HUD).
-	var slot: Rect2 = top_commands.slot_rect(0)
+	var slot: Rect2 = battlefield_hud.settings_rect() if _battlefield_hud_on() else top_commands.slot_rect(0)
 	var under := Vector2(slot.position.x, slot.end.y + OPTION_BOX_GAP)
 	var view := get_viewport().get_visible_rect()
 	var rects := hud_rects()
@@ -579,6 +639,7 @@ func camera_turn_key() -> String:
 func hud_rects() -> Array:
 	# The HUD's live rectangles: the rosters, the current-actor panel, the log, the top HUD frame and the top command row.
 	# Block 4-6c: shared by the camera centring and the command panel's placement.
+	if _battlefield_hud_on(): return battlefield_hud.rects()
 	var rects := [ally_roster.roster_rect(), enemy_roster.roster_rect(), actor_hud.panel_rect(),
 		log_hud.get_node("ProductionHudRoot/BattleLogHud").get_global_rect(), top_hud.frame_rect()]
 	for i in range(5): rects.append(top_commands.slot_rect(i))

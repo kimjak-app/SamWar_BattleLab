@@ -151,6 +151,7 @@ const ROLE_TARGET_GARRISON_RATIO := {
 const WORLDMAP_BATTLE_CONTEXT_META_KEY := "samwar_worldmap_battle_context"
 const WORLDMAP_BATTLE_RESULT_META_KEY := "samwar_worldmap_battle_result"
 const WORLDMAP_BATTLE_SCENE_PATH := "res://scenes/battle/Battle_Main.tscn"
+const WORLDMAP_BATTLEFIELD_ROUTER := preload("res://scripts/battle3d/battle3d_battlefield_router.gd")
 const PLAYER_ATTACK_CONTEXT_SOURCE := "player_attack"
 const INVASION_RESULT_DEFENDER_WIN := BattleResultServiceScript.RESULT_DEFENDER_WIN
 const INVASION_RESULT_ATTACKER_WIN := BattleResultServiceScript.RESULT_ATTACKER_WIN
@@ -6924,7 +6925,7 @@ func _handoff_battle_context_to_battle_scene(battle_context: Dictionary) -> void
 		_set_save_management_status("전투 화면 이동 실패 · 전투 데이터 없음")
 		_refresh_left_world_status_panel()
 		return
-	if not ResourceLoader.exists(WORLDMAP_BATTLE_SCENE_PATH):
+	if not ResourceLoader.exists(WORLDMAP_BATTLEFIELD_ROUTER.scene_for(battle_context, WORLDMAP_BATTLE_SCENE_PATH)):
 		if Engine.has_meta(WORLDMAP_BATTLE_CONTEXT_META_KEY):
 			Engine.remove_meta(WORLDMAP_BATTLE_CONTEXT_META_KEY)
 		_rollback_player_attack_handoff(battle_context)
@@ -6947,7 +6948,7 @@ func _change_scene_to_battle_with_context(handoff_context: Dictionary) -> void:
 	# until the scene replacement is committed. Disable its input paths first.
 	set_process_input(false)
 	set_process_unhandled_input(false)
-	var transition_result := get_tree().change_scene_to_file(WORLDMAP_BATTLE_SCENE_PATH)
+	var transition_result := get_tree().change_scene_to_file(WORLDMAP_BATTLEFIELD_ROUTER.scene_for(handoff_context, WORLDMAP_BATTLE_SCENE_PATH))
 	if transition_result != OK:
 		set_process_input(true)
 		set_process_unhandled_input(true)

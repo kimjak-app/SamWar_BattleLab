@@ -14,6 +14,8 @@ extends RefCounted
 
 const DEFAULT := "default18x10"
 const PC20 := "pc20"
+const BF05_RIVER := "bf05_river"   # 강과 여울 (Hanseong trial, 2026-12-25): its own folder draws it, opened by battle3d_battlefield_router.gd
+const BATTLEFIELDS := "res://assets/battle3d/battlefields/"
 const ENV_KEY := "EASTWAR_BATTLE_BOARD"
 const ARG_KEY := "--board"
 const PROFILES := {
@@ -29,10 +31,23 @@ const PROFILES := {
 		"blocked_types": ["forest", "river", "mountain", "castle_wall", "castle_gate", "castle_keep"],
 		"zoom_max": 60.0,   # the whole 60 m board in view (the preview scene's own start size)
 	},
+	BF05_RIVER: {
+		"play_cells": Vector2i(20, 20),
+		"terrain_path": BATTLEFIELDS + "bf05_river/terrain_types.json",
+		"height_path": BATTLEFIELDS + "bf05_river/heightfield.json",
+		"folder": BATTLEFIELDS + "bf05_river",
+		"water_level_y": -0.42,
+		"blocked_types": ["forest", "river", "mountain", "castle_wall", "castle_gate", "castle_keep"],
+		"zoom_max": 60.0,
+	},
 }
 
 ## Set by tests and by the capture tool; "" = decide from the run.
 static var override := ""
+
+## The board of the battle being opened ("" = none): set by the shell for one worldmap battle, cleared when it closes.
+## An explicit request (override, argument, environment) still wins.
+static var battle_board := ""
 
 
 static func current_id() -> String:
@@ -45,6 +60,8 @@ static func current_id() -> String:
 	var from_env := OS.get_environment(ENV_KEY)
 	if PROFILES.has(from_env):
 		return from_env
+	if PROFILES.has(battle_board):
+		return battle_board
 	if DisplayServer.get_name() == "headless" or OS.has_feature("mobile") or OS.has_feature("web"):
 		return DEFAULT
 	return PC20
@@ -64,6 +81,29 @@ static func play_cells() -> Vector2i:
 
 static func terrain_path() -> String:
 	return str(current().terrain_path)
+
+
+static func height_path() -> String:
+	return str(current().get("height_path", "res://assets/battle3d/heightfield.json"))
+
+
+static func water_level_y() -> float:
+	return float(current().get("water_level_y", -0.12))
+
+
+## The folder a battlefield is drawn from, "" = the terrain builder draws the board.
+static func folder() -> String:
+	return str(current().get("folder", ""))
+
+
+static func files_present(id: String) -> bool:
+	var profile: Dictionary = PROFILES.get(id, {})
+	for key in ["terrain_path", "height_path"]:
+		if profile.has(key) and not FileAccess.file_exists(str(profile[key])): return false
+	if profile.has("folder"):
+		for file in ["/height_361_f32.bin", "/props.json", "/cards/cards_meta.json"]:
+			if not FileAccess.file_exists(str(profile.folder) + file): return false
+	return true
 
 
 static func blocked_types() -> Array:
