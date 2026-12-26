@@ -123,6 +123,8 @@ var enemy_damage_presentations: Array = []
 var enemy_texts: Array[String] = []
 var enemy_actor_id := ""
 var enemy_moving_id := ""
+const ANGLE_TEXT := {"side":" · 측면", "back":" · 후방"}
+const FLOAT_FONT := preload("res://assets/ui/worldmap/confirmed623/rev625/Pretendard-Bold.otf")
 const ACTION_WATCH := 0.9 # seconds of game time
 var action_ids := []
 var action_left := 0.0
@@ -309,6 +311,7 @@ func _ready() -> void:
 	if castle_marker != null: add_child(castle_marker)
 	add_child(target_marks)
 	add_child(action_badges)
+	child_entered_tree.connect(_dress_float_label)
 	actor_ring = _disc(1.27,Color("e0533f"),.035)
 	actor_ring.visible = false
 	add_child(actor_ring)
@@ -1133,6 +1136,27 @@ func visual_soldier_count(value: Dictionary) -> int:
 	# Visual density only, unrelated to battle rules or damage computation.
 	return clampi(ceili(6.0*float(value.current_troops)/maxf(1.0,float(value.max_troops))),0,6)
 
+func _dress_float_label(node: Node) -> void:
+	# Every rising word over a unit: drawn after the water (it is see-through too and cut the letters away), and words
+	# that start together over one unit stand above each other.
+	if not node is Label3D: return
+	var label := node as Label3D
+	label.font = FLOAT_FONT
+	label.render_priority = 100
+	label.outline_render_priority = 99
+	label.outline_size = 14
+	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	await get_tree().process_frame # the caller sets its place after adding it
+	if not is_instance_valid(label): return
+	var line := 0
+	for other in get_children():
+		if other == label: break
+		if other is Label3D and other.modulate.a > 0.25 and Vector2(other.position.x, other.position.z).distance_to(Vector2(label.position.x, label.position.z)) < 0.5: line += 1
+	label.offset.y = line * label.font_size * 1.15
+	while is_instance_valid(label): # the rim fades with the letters
+		label.outline_modulate.a = label.modulate.a
+		await get_tree().process_frame
+
 func _note_action(ids: Array) -> void:
 	action_ids = ids
 	action_left = ACTION_WATCH
@@ -1212,7 +1236,7 @@ func _show_attack_damage(event: Dictionary) -> void:
 	damage_presentations.append(event.duplicate(true))
 	_append_combat_line("%s → %s / 피해 %s · %s / 병력 %s" % [event.attacker_id,event.target_id,event.damage_applied,event.angle_type,event.troops_after])
 	var label := Label3D.new()
-	label.text="−%s · %s" % [event.damage_applied,event.angle_type]
+	label.text="−%s%s" % [event.damage_applied,ANGLE_TEXT.get(event.angle_type,"")]
 	label.font_size=58
 	label.pixel_size=.015
 	label.modulate=Color("ffe49b")
@@ -1380,7 +1404,7 @@ func _show_enemy_hit(event: Dictionary) -> void:
 	enemy_damage_presentations.append(event.duplicate(true))
 	_append_combat_line("%s → %s / 피해 %s · %s / 병력 %s" % [event.attacker_id,event.target_id,event.damage_applied,event.angle_type,event.target_troops_after])
 	var label := Label3D.new()
-	label.text="−%s · %s" % [event.damage_applied,event.angle_type]
+	label.text="−%s%s" % [event.damage_applied,ANGLE_TEXT.get(event.angle_type,"")]
 	label.font_size=58
 	label.pixel_size=.015
 	label.modulate=Color("ff9a8a")
@@ -1541,7 +1565,7 @@ func _present_status_tick(event: Dictionary) -> void:
 		_append_combat_line("화상 · %s −%d" % [event.unit_id,event.burn_damage])
 		_tactic_text("화상 · %s −%d" % [event.unit_id,event.burn_damage])
 	for status_id in event.expired:
-		_tactic_label(event.unit_id,"%s 해제" % STATUS_TEXT.get(status_id,status_id),Color("c8d6e0"))
+		if BoardProfile.folder() == "": _tactic_label(event.unit_id,"%s 해제" % STATUS_TEXT.get(status_id,status_id),Color("c8d6e0"))
 		_tactic_text("%s 해제 · %s" % [STATUS_TEXT.get(status_id,status_id),event.unit_id])
 
 func _tactic_text(line: String) -> void:

@@ -99,6 +99,8 @@ func _run() -> void:
 	var due := -1
 	var ids := []
 	var toast_off := 0.0
+	var words := 0
+	var bad_words := 0
 	for frame in 90000:
 		await process_frame
 		# half a second after each attack the camera has both ships in the area the HUD keeps free
@@ -111,6 +113,10 @@ func _run() -> void:
 			attacks += 1
 			var free: Rect2 = shell.camera_free_rect().grow(4)
 			if not ids.all(func(id): return free.has_point(lab.camera.unproject_position(lab.views[id].position))): unseen += 1
+		for child in lab.get_children():
+			if child is Label3D and child.is_visible_in_tree():
+				words += 1
+				if child.render_priority < 10 or child.text.contains("front") or child.text.contains("side"): bad_words += 1
 		if shell.cutin_hud.round_root.visible: toast_off = maxf(toast_off, (shell.cutin_hud.round_root.position + Vector2(960, 540)).distance_to(root.get_visible_rect().size * 0.5))
 		if not lab.battle_result.is_empty(): break
 	var fired := {}
@@ -119,6 +125,7 @@ func _run() -> void:
 	_check(lab.battle_result in ["victory", "defeat"], "the battle ends (%s)" % lab.battle_result)
 	print("[NAVAL7] attacks=", attacks, " unseen=", unseen, " toast_off=", toast_off)
 	_check(attacks >= 10 and unseen == 0, "the camera shows every attack (%d of %d missed)" % [unseen, attacks])
+	_check(words > 0 and bad_words == 0, "the rising words are drawn over the water, in Korean (%d of %d)" % [bad_words, words])
 	_check(toast_off < 1.0, "the round sign is in the middle of the window (%.0f px off)" % toast_off)
 	_check(not lab.unit_visuals.records.is_empty() and lab.unit_visuals.records.all(func(record): return record.weapon in UnitTypeContract.get_rule(record.unit_type).weapons), "ships fire their own weapons")
 	_check(not lab.unit_visuals.sink_records.is_empty(), "a beaten ship sinks")

@@ -52,7 +52,7 @@ func check_case(label: String, direct: Dictionary, td: Dictionary) -> void:
 		var shown := false
 		for frame in lab.frames:
 			for text in frame.hit_labels:
-				if text == "−%s · %s" % [attack.damage_applied, attack.angle_type]: shown = true
+				if text == "−%s%s" % [attack.damage_applied, {"side":" · 측면", "back":" · 후방"}.get(attack.angle_type, "")]: shown = true
 		h.expect(shown, label + " hit label shows damage_applied " + str(attack.damage_applied))
 	# One event-based summary per enemy slot.
 	var slots := events.filter(func(e): return e.kind == "enemy_actor_selected").size()
