@@ -1,6 +1,8 @@
 extends SubViewport
 signal initialized
 const BoardProfile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
+const NavalSetup = preload("res://scripts/battle/services/battle_setup_naval_service.gd")
+const BattlefieldRouter = preload("res://scripts/battle3d/battle3d_battlefield_router.gd")
 var battle: Node
 
 func _ready() -> void:
@@ -9,6 +11,7 @@ func _ready() -> void:
 	battle = create_battle()
 	_apply_board_grid()
 	add_child(battle)
+	_apply_fleets()
 	_apply_board_start_cells()
 	_skip_intro.call_deferred()
 
@@ -41,6 +44,17 @@ func _apply_board_start_cells() -> void:
 		if index >= cells.size(): continue
 		unit.set_grid_cell(Vector2i(int(cells[index][0]), int(cells[index][1])))
 		battle.call("_sync_resumed_unit_markers_to_grid", unit)
+
+## A worldmap battle at sea: the commanders and soldiers are the worldmap's, each on a ship of his port's country.
+func _apply_fleets() -> void:
+	if BoardProfile.battle_fleets.is_empty() or battle == null: return
+	var next := {"ally": 0, "enemy": 0}
+	for unit in battle.call("_get_all_unit_states_in_slot_order"):
+		if unit == null or not next.has(unit.side): continue
+		var hero := String(battle.call("_get_hero_id_for_unit_state", unit))
+		NavalSetup._apply_unit_type(unit, BattlefieldRouter.ship_type(str(BoardProfile.battle_fleets[unit.side]), hero, next[unit.side]))
+		next[unit.side] += 1
+	battle.set_meta(NavalSetup.META_BATTLE_TYPE, "naval")
 
 func _skip_intro() -> void:
 	await get_tree().process_frame

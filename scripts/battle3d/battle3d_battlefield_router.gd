@@ -19,10 +19,30 @@ static func profile_for(context: Dictionary) -> String:
 	if str(context.get("mode", "")) != "manual": return ""
 	var table: Variant = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
 	if not table is Dictionary or not (table as Dictionary).get("cities") is Dictionary: return ""
+	if sea_battle(context): # before the landing: ships against ships off the target's harbour
+		var water := str(table.get("sea_battle", ""))
+		return water if BoardProfile.NAVAL.has(water) and BoardProfile.files_present(water) else ""
 	var city := str(context.get("target_city_id", context.get("defender_city_id", "")))
 	var profile := str(table.cities.get(city, ""))
 	if profile != "" and comes_by_sea(context): profile = str(table.get("from_sea", profile))
 	return profile if BoardProfile.has_board(profile) and BoardProfile.files_present(profile) else ""
+
+
+## The worldmap says that this attack is the battle at sea before the landing (김작 2026-12-26: sea first, landing next turn).
+static func sea_battle(context: Dictionary) -> bool:
+	return bool(context.get("sea_battle", false)) and comes_by_sea(context)
+
+
+## The ship a commander sails on: by the country of the port, the first of a side on the larger ship, Yi Sun-sin on his own.
+static func ship_type(style: String, hero_id: String, index: int) -> String:
+	if style == "kr": return "turtle_ship" if hero_id == "yi_sun_sin" else "panokseon"
+	if style == "jp": return "atakebune" if index == 0 else "sekibune"
+	return "doujian" if index % 2 == 0 else "mengchong"
+
+
+## The attacked city's side of castle_for / ships_for as fleets for the engine host: {"ally": style, "enemy": style}.
+static func fleets_for(context: Dictionary) -> Dictionary:
+	return {"ally": ships_for(context), "enemy": castle_for(context)} if sea_battle(context) else {}
 
 
 ## The attacker's city and the target are joined by a sea route: they land on a beach (김작 2026-12-26). Where both a road

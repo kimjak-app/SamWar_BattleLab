@@ -1,6 +1,7 @@
 {
 	"note": "성 -> 3D 전장. 65개 성 전부 (김작 확정 2026-12-26). 성 모양은 전장이 아니라 그 성의 나라를 따른다. 바닷길로 쳐들어가면 어느 성이든 from_sea에서 싸운다 (김작 2026-12-26).",
 	"from_sea": "bf16_beach",
+	"sea_battle": "bf15_harbor",
 	"cities": {
 		"pyeongyang": "bf05_river",
 		"hanseong": "bf05_river",

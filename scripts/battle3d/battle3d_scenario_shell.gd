@@ -329,6 +329,7 @@ func start_worldmap_context() -> void:
 	BoardProfile.battle_board = BattlefieldRouter.profile_for(context) if context is Dictionary else ""
 	BoardProfile.battle_castle = BattlefieldRouter.castle_for(context) if BoardProfile.battle_board != "" else ""
 	BoardProfile.battle_ships = BattlefieldRouter.ships_for(context) if BoardProfile.battle_board != "" else ""
+	BoardProfile.battle_fleets = BattlefieldRouter.fleets_for(context) if BoardProfile.is_naval() else {}
 	_open_lab()
 	if worldmap_context_applied(): return
 	push_warning("[BATTLE3D_CONTEXT] worldmap battle context not applied; back to the start panel")
@@ -379,7 +380,21 @@ func retreat() -> void:
 	if not retreat_available(): return
 	retreat_pressed_frame = Engine.get_process_frames()
 	top_commands.show_retreat_state(false)
+	var at_sea := not BoardProfile.battle_fleets.is_empty() # cleared when the engine leaves this scene
 	lab.request_retreat()
+	if at_sea: _mark_sea_result()
+
+func _mark_sea_result() -> void:
+	# A battle at sea takes no city: to the worldmap the fleet comes home, whoever won ("sea_won" tells).
+	if not Engine.has_meta(RESULT_KEY): return
+	var result: Variant = Engine.get_meta(RESULT_KEY)
+	if not result is Dictionary: return
+	result["sea_battle"] = true
+	result["sea_won"] = str(result.get("winner", "")) == "attacker"
+	if not result.sea_won: return # a lost battle is settled as any lost attack
+	result["result"] = "retreat"
+	result["winner"] = ""
+	result["winner_side"] = ""
 
 func return_to_worldmap() -> void:
 	# M7-2: one press, one engine return. The engine sets the result meta and changes the scene in the same call, or only
@@ -387,7 +402,9 @@ func return_to_worldmap() -> void:
 	if not worldmap_context_mode or worldmap_button.disabled or lab == null or not is_instance_valid(lab): return
 	worldmap_button.disabled = true
 	var before = Engine.get_meta(RESULT_KEY) if Engine.has_meta(RESULT_KEY) else null
+	var at_sea := not BoardProfile.battle_fleets.is_empty() # cleared when the engine leaves this scene
 	lab.request_return_to_worldmap()
+	if at_sea: _mark_sea_result()
 	if not Engine.has_meta(RESULT_KEY) or Engine.get_meta(RESULT_KEY) == before: worldmap_button.disabled = false
 
 func choose_scenario() -> void:
@@ -397,11 +414,13 @@ func choose_scenario() -> void:
 
 func _exit_tree() -> void:
 	BoardProfile.battle_board = ""
+	BoardProfile.battle_fleets = {}
 	BoardProfile.battle_castle = ""
 	BoardProfile.battle_ships = ""
 
 func _close_lab() -> void:
 	BoardProfile.battle_board = ""
+	BoardProfile.battle_fleets = {}
 	BoardProfile.battle_castle = ""
 	BoardProfile.battle_ships = ""
 	if cutin_hud != null: cutin_hud.reset()
@@ -701,7 +720,7 @@ func hud_rects() -> Array:
 
 func camera_free_rect() -> Rect2:
 	# The screen area the HUD leaves free: the view minus the HUD's rectangles (live, so a resolution change follows).
-	return CameraCenter.free_rect(get_viewport().get_visible_rect(), hud_rects())
+	return CameraCenter.free_rect(get_viewport().get_visible_rect(), battlefield_hud.rects(true) if _battlefield_hud_on() else hud_rects())
 
 func _refresh_camera_center() -> void:
 	if lab == null or not is_instance_valid(lab) or not lab.ready_for_input or not lab.battle_result.is_empty(): return

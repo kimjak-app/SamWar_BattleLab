@@ -103,7 +103,8 @@ func _forecast() -> void:
 			break
 	lab._sync_views()
 	await _press(foe.grid_cell)
-	_check(lab.inspected_id == foe.unit_id and hud.state.person.id == foe.unit_id, "pressing an enemy shows its values")
+	_check(lab.inspected_id == foe.unit_id and hud.state.rival.id == foe.unit_id and hud.state.person.ally, "pressing an enemy shows its values on the right, ours stay on the left")
+	_check(hud.state.rival.troops == foe.current_troops, "the enemy's troops there are the engine's")
 	await _press(foe.grid_cell)
 	_check(lab.inspected_id.is_empty(), "again closes them")
 	lab.request_attack()

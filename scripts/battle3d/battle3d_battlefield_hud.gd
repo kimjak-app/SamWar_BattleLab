@@ -172,6 +172,7 @@ func _on_row(side: String, index: int) -> void:
 func refresh(lab: Node, commands: Dictionary, options: Dictionary) -> void:
 	var view := get_viewport().get_visible_rect().size
 	k = minf(view.x / SHEET.x, view.y / SHEET.y)
+	forecast = lab.attack_forecast()
 	var next := _read(lab, options)
 	next.view = view
 	if state.is_empty() or next != state:
@@ -180,7 +181,6 @@ func refresh(lab: Node, commands: Dictionary, options: Dictionary) -> void:
 		canvas.queue_redraw()
 		_place_fixed()
 	_place_plates(lab)
-	forecast = lab.attack_forecast()
 	_place_menu(lab, commands)
 	_place_forecast()
 	plate_canvas.queue_redraw()
@@ -188,7 +188,8 @@ func refresh(lab: Node, commands: Dictionary, options: Dictionary) -> void:
 
 func _read(lab: Node, options: Dictionary) -> Dictionary:
 	var actor: String = lab.hud_active_unit_id()
-	var shown: String = lab.inspected_id if not lab.inspected_id.is_empty() else (actor if not actor.is_empty() else lab.enemy_actor_id)
+	var fight := _two_sides(lab, actor)
+	var shown: String = fight.ally
 	var out := {"lab": lab, "round": lab.current_round, "ours": lab.hud_turn_side() == "아군 턴", "momentum": lab.momentum_display.duplicate(),
 		"names": _side_names(lab), "log": lab.read_battle_log_lines(), "actor": actor, "shown": shown, "log_open": log_open}
 	out.merge(options)
@@ -204,10 +205,24 @@ func _read(lab: Node, options: Dictionary) -> Dictionary:
 			var coming: int = -1 if here or troops <= 0 else lab.arrival_turns(id)
 			if not here and troops > 0 and coming < 0: continue # an empty slot of this battle
 			cards.append({"id": id, "name": lab.hud_display_name(id), "troops": troops, "most": maxi(1, int(value.max_troops)), "type": str(value.unit_type),
-				"here": here, "coming": coming, "gone": troops <= 0, "acted": bool(value.has_acted), "status": statuses(lab, id), "chosen": id == shown or (side == "enemy" and id == lab.enemy_actor_id)})
+				"here": here, "coming": coming, "gone": troops <= 0, "acted": bool(value.has_acted), "status": statuses(lab, id), "chosen": id == shown or id == fight.enemy or (side == "enemy" and id == lab.enemy_actor_id)})
 		out[side] = cards.filter(func(c): return c.here or c.gone) + cards.filter(func(c): return not c.here and not c.gone)
 		out[side + "_total"] = total
 	out.person = _person(lab, shown)
+	out.rival = _person(lab, fight.enemy)
+	return out
+
+
+## Who stands at the bottom (김작 2026-12-27): ours on the left, and on the right the other side's general the player aims
+## at, is fighting or has picked, or the one whose turn it is; nobody on the right otherwise.
+func _two_sides(lab: Node, actor: String) -> Dictionary:
+	var side_of := func(id: String) -> String: return str(lab.display_values.get(id, {}).get("side", ""))
+	var out := {"ally": "", "enemy": ""}
+	var fighting: Array = lab.action_ids if lab.action_left > 0.0 else []
+	for id in [lab.inspected_id, actor] + fighting + [state.get("shown", "")]:
+		if out.ally == "" and side_of.call(str(id)) == "ally": out.ally = str(id)
+	for id in [forecast.get("target", "")] + fighting + [lab.inspected_id, lab.enemy_actor_id]:
+		if out.enemy == "" and side_of.call(str(id)) == "enemy": out.enemy = str(id)
 	return out
 
 
@@ -292,11 +307,13 @@ func _place_fixed() -> void:
 
 
 ## The parts of the screen the HUD covers (pixels), for the camera centring and the menu.
-func rects() -> Array:
+## With `whole`, the place of the other side's general counts while it is empty too, so that the camera's aim stays the same.
+func rects(whole := false) -> Array:
 	if state.is_empty(): return []
 	var sheet := _sheet_size()
 	var out := [Rect2(sheet.x * 0.5 - 500, 10, 1000, 104), Rect2(sheet.x - 304, 14, 290, 90), Rect2(0, sheet.y - 400, 380, 400), Rect2(380, sheet.y - 220, 400, 220),
 		Rect2(sheet.x - 235, sheet.y - 285, 235, 285)]
+	if whole or not (state.rival as Dictionary).is_empty(): out.append(Rect2(sheet.x - 835, sheet.y - 300, 540, 300))
 	out.append(Rect2(14, 124, 266, row_step("ally") * state.ally.size() + 8))
 	out.append(Rect2(sheet.x - 280, 124, 266, row_step("enemy") * state.enemy.size() + 8))
 	return out.map(func(r): return Rect2(r.position * k, r.size * k))
@@ -556,6 +573,7 @@ func _draw_sheet() -> void:
 	_draw_roster(c, sheet, "ally")
 	_draw_roster(c, sheet, "enemy")
 	_draw_person(c, sheet)
+	_draw_rival(c, sheet)
 	_text(c, Vector2(sheet.x - 135, sheet.y - 240), "차례 넘기기", SERIF, 23, GOLD if not state.end_off else Color(DIM, 0.6), 1)
 
 
@@ -667,12 +685,13 @@ func _large_portrait(hero: String) -> Texture2D:
 	return _large[hero]
 
 
-func _portrait(c: Control, texture: Texture2D, rect: Rect2) -> void:
-	# The picture's right edge, and its top when the art is cut there, fade instead of ending in a straight line.
+func _portrait(c: Control, texture: Texture2D, rect: Rect2, both := false) -> void:
+	# The picture's right edge (`both`: and its left), and its top when the art is cut there, fade instead of ending in a
+	# straight line.
 	if not _large.has(texture): _large[texture] = Portraits.large_portrait_top_y(texture, 1.0, 0.0) == 0.0
-	var xs := [0.0, 0.84, 1.0]
+	var xs := [0.0, 0.14, 0.84, 1.0]
 	var ys := [0.0, 0.10, 1.0]
-	for i in 2:
+	for i in 3:
 		for j in 2:
 			var points := PackedVector2Array()
 			var uvs := PackedVector2Array()
@@ -681,7 +700,7 @@ func _portrait(c: Control, texture: Texture2D, rect: Rect2) -> void:
 				var uv := Vector2(xs[corner.x], ys[corner.y])
 				uvs.append(uv)
 				points.append((rect.position + rect.size * uv) * k)
-				colors.append(Color(1, 1, 1, 0.0 if corner.x == 2 or (corner.y == 0 and _large[texture]) else 1.0))
+				colors.append(Color(1, 1, 1, 0.0 if corner.x == 3 or (both and corner.x == 0) or (corner.y == 0 and _large[texture]) else 1.0))
 			c.draw_polygon(points, colors, uvs, texture)
 
 
@@ -723,13 +742,44 @@ func _draw_person(c: Control, sheet: Vector2) -> void:
 	var x0 := sheet.x * 0.5 - 122.0
 	var top := bottom - 76.0 - rows.size() * 38.0
 	_text(c, Vector2(x0, top), "지금 상태", SERIF, 18, GOLD)
-	c.draw_line(Vector2(x0, top + 12) * k, Vector2(x0 + 420, top + 12) * k, Color(GOLD, 0.35), 1.0 * k)
+	var narrow: bool = not (state.rival as Dictionary).is_empty()
+	var end := x0 + (285.0 if narrow else 420.0)
+	c.draw_line(Vector2(x0, top + 12) * k, Vector2(end, top + 12) * k, Color(GOLD, 0.35), 1.0 * k)
 	for i in rows.size():
 		var y := top + 38.0 + i * 38.0
 		_status_chip(c, Vector2(x0 + 14, y - 6), 28, rows[i])
 		_text(c, Vector2(x0 + 44, y), rows[i].name, SERIF, 18, CREAM)
-		_text(c, Vector2(x0 + 192, y), rows[i].effect, SANS, 15, GAIN if rows[i].good else LOSS)
-		if int(rows[i].turns) > 0: _text(c, Vector2(x0 + 420, y), "%d턴" % rows[i].turns, SANS, 15, DIM, 2)
+		_text(c, Vector2(x0 + (165.0 if narrow else 192.0), y), rows[i].effect, SANS, 15, GAIN if rows[i].good else LOSS)
+		if int(rows[i].turns) > 0: _text(c, Vector2(end, y), "%d턴" % rows[i].turns, SANS, 15, DIM, 2)
+
+
+## The other side's general: smaller than ours, clear of the turn button, the words on the inner side.
+func _draw_rival(c: Control, sheet: Vector2) -> void:
+	var rival: Dictionary = state.rival
+	if rival.is_empty() or log_open: return
+	var bottom := sheet.y
+	var left := sheet.x - 590.0
+	var large := _large_portrait(rival.hero)
+	if large != null:
+		_portrait(c, large, Rect2(left, bottom - 292, 285, 285.0 * large.get_height() / large.get_width()), true)
+	else:
+		_disc(c, Vector2(left + 142, bottom - 125), 100, state.lab.hud_portrait(rival.id), Color.WHITE, true)
+		_ring(c, Vector2(left + 142, bottom - 125), 101, GOLD, 2.5)
+	var x := left - 4.0 # every line ends here
+	var kind := _text(c, Vector2(x, bottom - 187), rival.type_name, SERIF, 16, GOLD, 2)
+	_image(c, unit_icon(str(rival.type)), Rect2(x - kind - 29, bottom - 204, 22, 22), GOLD)
+	var size := minf(31.0, 31.0 * 222.0 / maxf(1.0, SERIF.get_string_size(rival.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 31).x))
+	_text(c, Vector2(x, bottom - 150), rival.name, SERIF, size, LOSS.lightened(0.25), 2)
+	_bar(c, Rect2(x - 200, bottom - 134, 200, 6), float(rival.troops) / rival.most, ENEMY, true)
+	var most := _text(c, Vector2(x, bottom - 105), "/ " + number(rival.most), SANS, 14, DIM, 2)
+	_text(c, Vector2(x - most - 5, bottom - 105), number(rival.troops), SANS, 20, Color.WHITE, 2)
+	var at := x
+	for index in range(rival.stats.size() - 1, -1, -1):
+		var pair: Array = rival.stats[index]
+		if pair[1] == null: continue
+		at -= _text(c, Vector2(at, bottom - 74), str(int(pair[1])), SANS, 19, Color.WHITE, 2) + 5.0
+		at -= _text(c, Vector2(at, bottom - 75), pair[0], SANS, 14, DIM, 2) + 14.0
+	_status_row(c, Vector2(x - 14, bottom - 48), rival.status.slice(0, 5), -1.0, 26.0)
 
 
 func _draw_plates() -> void:
