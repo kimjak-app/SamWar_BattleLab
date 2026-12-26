@@ -3106,6 +3106,12 @@ func _get_surviving_general_ids_for_side(side: String) -> Array[String]:
 		var hero_id := _get_hero_id_for_unit_state(unit_state)
 		if not hero_id.is_empty() and not result.has(hero_id):
 			result.append(hero_id)
+	for unit_state in _get_active_unit_states_for_side(side):
+		if _is_unit_state_deployed_by_capacity_slot(unit_state):
+			continue
+		var waiting_hero_id := _get_hero_id_for_unit_state(unit_state) # not arrived yet: unharmed
+		if not waiting_hero_id.is_empty() and not result.has(waiting_hero_id):
+			result.append(waiting_hero_id)
 	return result
 
 
@@ -3143,11 +3149,21 @@ func _calculate_player_attack_troop_outcome_from_units(side: String, allocation_
 	var survivor_allocations := {}
 	for unit_state in _get_deployed_unit_states_for_side(side):
 		var hero_id := _get_hero_id_for_unit_state(unit_state)
+		if not allocation.has(hero_id): # the worldmap may know this commander by another id
+			hero_id = str(_get_capacity_slot_metadata(_get_capacity_slot_id_for_unit_state(unit_state)).get("worldmap_source_hero_id", ""))
 		if hero_id == "" or not allocation.has(hero_id):
 			continue
 		var unit_survivors := _calculate_unit_surviving_allocated_troops(unit_state)
 		survivor_allocations[hero_id] = unit_survivors
 		raw_survivors += unit_survivors
+	# Soldiers whose commander never took the field (a reinforcement still on its way) have not fought: all of them are left.
+	for hero_id_variant in allocation.keys():
+		var waiting_hero_id := str(hero_id_variant)
+		if survivor_allocations.has(waiting_hero_id):
+			continue
+		var waiting_troops := maxi(0, int(allocation.get(hero_id_variant, 0)))
+		survivor_allocations[waiting_hero_id] = waiting_troops
+		raw_survivors += waiting_troops
 	var survivors := mini(allocated, raw_survivors)
 	var context_side := "attacker" if ((_is_worldmap_player_attack_context(worldmap_battle_context) and side == "ally") or (not _is_worldmap_player_attack_context(worldmap_battle_context) and side == "enemy")) else "defender"
 	var supply_state := battle_supply_runtime.snapshot() if battle_supply_runtime != null else {}

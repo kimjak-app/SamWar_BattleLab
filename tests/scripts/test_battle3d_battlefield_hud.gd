@@ -110,6 +110,11 @@ func _forecast() -> void:
 	lab.request_attack()
 	await _frames(2)
 	_check(not hud.menu_open and lab.engine.current_phase == "attack_select", "attack closes the menu and shows the range")
+	var pointer := InputEventMouseMotion.new()
+	pointer.position = lab.camera.unproject_position(lab.board.world(foe.grid_cell))
+	lab._unhandled_input(pointer)
+	await _frames(2)
+	_check(lab.attack_forecast().is_empty() and hud.state.rival.get("id", "") == foe.unit_id, "aiming at an enemy shows its general before any press")
 	var before: int = foe.current_troops
 	await _press(foe.grid_cell)
 	var forecast: Dictionary = lab.attack_forecast()

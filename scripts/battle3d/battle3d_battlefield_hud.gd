@@ -221,7 +221,8 @@ func _two_sides(lab: Node, actor: String) -> Dictionary:
 	var fighting: Array = lab.action_ids if lab.action_left > 0.0 else []
 	for id in [lab.inspected_id, actor] + fighting + [state.get("shown", "")]:
 		if out.ally == "" and side_of.call(str(id)) == "ally": out.ally = str(id)
-	for id in [forecast.get("target", "")] + fighting + [lab.inspected_id, lab.enemy_actor_id]:
+	var aimed: String = lab.target_id if lab.engine.get("current_phase") == "attack_select" else "" # the pointer is on it
+	for id in [aimed, forecast.get("target", "")] + fighting + [lab.inspected_id, lab.enemy_actor_id]:
 		if out.enemy == "" and side_of.call(str(id)) == "enemy": out.enemy = str(id)
 	return out
 
