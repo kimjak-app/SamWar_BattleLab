@@ -17,6 +17,8 @@ static var debug_text_visible := false
 # Unit3D: the switch for the new rigged soldiers (battle3d_unit_visuals.gd), on by default. Off: the old models and behaviour.
 @export var unit3d_models := true
 var unit_visuals: RefCounted = null # loaded only when unit3d_models is on
+const SOLDIERS := "res://scripts/battle3d/battle3d_unit_visuals.gd"
+const SHIPS := "res://scripts/battle3d/naval/battle3d_ship_visuals.gd" # on a sea or river battlefield a unit is one ship
 var help_label: Label
 var edge_mouse := Vector2(-1, -1) # the last mouse position seen (from motion events; unknown = no edge scroll)
 var mouse_in_window := true
@@ -136,7 +138,7 @@ func _spawn_unit(u: Dictionary) -> void:
 	soldiers[u.unit_id]=[]
 	var cavalry: bool = u.unit_type=="cavalry"
 	if unit3d_models:
-		if unit_visuals == null: unit_visuals = load("res://scripts/battle3d/battle3d_unit_visuals.gd").new()
+		if unit_visuals == null: unit_visuals = load(SHIPS if BoardProfile.is_naval() else SOLDIERS).new()
 		if unit_visuals.handles(u):
 			root.set_meta("unit3d", true)
 			soldiers[u.unit_id] = unit_visuals.spawn_soldiers(u, root)

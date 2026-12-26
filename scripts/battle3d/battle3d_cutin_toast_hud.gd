@@ -271,10 +271,15 @@ func _show_toast(texture: Texture2D, text: String, hold: float, scale_multiplier
 	round_label.text = text
 	round_label.visible = true
 	round_label.modulate.a = 0.0
-	round_label.scale = round_label_scale * 0.9 * scale_multiplier
+	var label_multiplier := scale_multiplier
+	round_label.scale = round_label_scale * 0.9 * label_multiplier
 	round_image.visible = true
 	round_image.modulate = Color.WHITE
 	round_image.texture = texture if texture != null else round_default_texture
+	# Drawn for 1920x1080: in the middle of the window, and as large as the window's height asks for.
+	var view := get_viewport().get_visible_rect().size
+	round_root.position = view * 0.5 - round_root.pivot_offset
+	scale_multiplier *= view.y / 1080.0
 	_set_shader_progress(0.0)
 	round_root.visible = true
 	round_root.modulate = Color(1.0, 1.0, 1.0, 0.0)
@@ -286,7 +291,7 @@ func _show_toast(texture: Texture2D, text: String, hold: float, scale_multiplier
 	toast_tween.tween_property(round_root, "modulate:a", 1.0, 0.42)
 	toast_tween.tween_property(round_root, "scale", round_root_scale * 1.06 * scale_multiplier, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	toast_tween.tween_property(round_label, "modulate:a", 1.0, 0.28).set_delay(0.05)
-	toast_tween.tween_property(round_label, "scale", round_label_scale * scale_multiplier, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).set_delay(0.05)
+	toast_tween.tween_property(round_label, "scale", round_label_scale * label_multiplier, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).set_delay(0.05)
 	toast_tween.set_parallel(false)
 	toast_tween.chain().tween_property(round_root, "scale", round_root_scale * scale_multiplier, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	toast_tween.tween_interval(hold)

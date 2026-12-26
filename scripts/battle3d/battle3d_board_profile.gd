@@ -54,6 +54,11 @@ const LAND := {
 	"bf16_beach": {"water_level_y": 0.0, "blocked_types": ["forest", "river", "mountain", "castle_wall", "castle_gate", "castle_keep", "house"]},
 }
 
+## Sea and river battlefields (12-26): the same board and drawing, but ships fight on them. Water is the open ground, every
+## kind of land is closed, and the units stand on the water (their heightfield.json never goes below it).
+const NAVAL := ["bf11_open_sea", "bf12_isles", "bf13_strait", "bf14_estuary", "bf15_harbor", "bf17_great_river", "bf18_korea_river"]
+const NAVAL_BLOCKED := ["plain", "forest", "mountain", "reef", "house", "castle_wall", "castle_gate", "castle_keep"]
+
 ## Set by tests and by the capture tool; "" = decide from the run.
 static var override := ""
 
@@ -67,16 +72,20 @@ static var battle_ships := ""
 
 
 static func has_board(id: String) -> bool:
-	return PROFILES.has(id) or LAND.has(id)
+	return PROFILES.has(id) or LAND.has(id) or NAVAL.has(id)
+
+
+static func is_naval() -> bool:
+	return NAVAL.has(current_id())
 
 
 static func profile(id: String) -> Dictionary:
-	if not LAND.has(id): return PROFILES.get(id, {})
+	if not LAND.has(id) and not NAVAL.has(id): return PROFILES.get(id, {})
 	var made: Dictionary = PROFILES[BF05_RIVER].duplicate()
 	made.folder = BATTLEFIELDS + id
 	made.terrain_path = made.folder + "/terrain_types.json"
 	made.height_path = made.folder + "/heightfield.json"
-	made.merge(LAND[id], true)
+	made.merge(LAND[id] if LAND.has(id) else {"water_level_y": 0.0, "blocked_types": NAVAL_BLOCKED}, true)
 	return made
 
 

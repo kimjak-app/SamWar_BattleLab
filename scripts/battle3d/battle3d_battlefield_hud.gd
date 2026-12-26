@@ -22,10 +22,11 @@ const GOOD := Color("2f9d6a")
 const BAD := Color("c23a34")
 const GAIN := Color("8fe0a8")
 const LOSS := Color("ff9b88")
-const TERRAIN_NAMES := {"plain": "평지", "forest": "숲", "hill": "언덕", "mountain": "산", "river": "강", "ford": "여울", "mud": "진흙", "swamp": "늪", "paddy": "논", "ice": "얼음", "house": "마을"}
+const TERRAIN_NAMES := {"plain": "평지", "forest": "숲", "hill": "언덕", "mountain": "산", "river": "강", "ford": "여울", "mud": "진흙", "swamp": "늪", "paddy": "논", "ice": "얼음", "house": "마을", "sea": "바다", "shallow": "얕은 물"}
 const STATUS_ART := {"defend": "command/defend", "unique_attack_buff": "status/attack_defense_up", "unique_defense_buff": "status/defense_up"}
 const STATUS_GOOD := ["defend", "unique_attack_buff", "unique_defense_buff"]
 const RANGED := ["archer", "gunner", "mounted_archer"]
+const SHIP_ICON := "unit/ship"
 const ARC := [Vector2(-150, 43), Vector2(-84, 101), Vector2(0, 123), Vector2(84, 101), Vector2(150, 43)] # from the unit's ground point
 const ARC_RADIUS := 37.0
 const MARGIN := 10.0
@@ -87,6 +88,12 @@ class RoundButton extends Button:
 		if id == "end": hud._draw_end_button(self)
 		else: hud._draw_round_button(self)
 
+
+static func unit_icon(type: String) -> String:
+	return SHIP_ICON if UnitTypeContract.is_naval(type) else "unit/" + type
+
+static func fires(type: String) -> bool:
+	return RANGED.has(type) or UnitTypeContract.is_naval(type)
 
 func _init() -> void:
 	name = "BattlefieldHud"
@@ -351,7 +358,7 @@ func _place_menu(lab: Node, commands: Dictionary) -> void:
 		var before := [button.disabled, button.caption, button.badge, button.icon_path]
 		button.disabled = bool(values[index].disabled) if index < values.size() else true
 		button.tooltip_text = "" if not button.disabled else str(values[index].tooltip)
-		if button.id == "attack": button.icon_path = "command/attack" if RANGED.has(plate.card.type) else "command/attack_melee"
+		if button.id == "attack": button.icon_path = "command/attack" if fires(plate.card.type) else "command/attack_melee"
 		if button.id == "skill":
 			button.caption = "특기" if skill.is_empty() else str(skill.get("name", "특기"))
 			button.badge = "" if skill.is_empty() else str(lab.hud_skill_cost(id))
@@ -435,6 +442,12 @@ func art(path: String) -> Texture2D:
 		var full := path if path.begins_with("res://") else ART + path + ".png"
 		_art[path] = load(full) if ResourceLoader.exists(full) else null
 	return _art[path]
+
+
+## A long name gets smaller letters, so name, type picture and troops keep to their 178 px row.
+func _name_size(card: Dictionary) -> float:
+	var room := 178.0 - 34.0 - SANS.get_string_size(number(card.troops), HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+	return clampf(20.0 * room / maxf(1.0, SERIF.get_string_size(card.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x), 13.0, 20.0)
 
 
 func _text(c: Control, at: Vector2, text: String, font: Font, size: float, color: Color, align := 0) -> float:
@@ -606,16 +619,16 @@ func _draw_roster(c: Control, sheet: Vector2, side: String) -> void:
 		c.draw_circle(face * k, 26.0 * k, Color(ALLY_DEEP if ally else ENEMY_DEEP, fade), true, -1.0, true)
 		_disc(c, face, 25, state.lab.hud_portrait(card.id), Color(0.55, 0.55, 0.55, 0.9) if card.gone or card.acted else Color.WHITE, true)
 		_ring(c, face, 26, GOLD if card.chosen else Color(CREAM, 0.55), 2.0)
-		var icon := "unit/" + str(card.type)
+		var icon := unit_icon(str(card.type))
 		var troops_color := LOSS if float(card.troops) / card.most < 0.5 else Color.WHITE
 		if ally:
-			var wide := _text(c, Vector2(93, y + 3), card.name, SERIF, 20, CREAM * tone)
+			var wide := _text(c, Vector2(93, y + 3), card.name, SERIF, _name_size(card), CREAM * tone)
 			_image(c, icon, Rect2(93 + wide + 6, y - 15, 21, 21), Color(GOLD, fade))
 			_text(c, Vector2(270, y + 3), number(card.troops), SANS, 20, troops_color * tone, 2)
 			_bar(c, Rect2(93, y + 14, 178, 4), float(card.troops) / card.most, Color(ALLY, fade))
 			_status_row(c, Vector2(302, y - 1), card.status, 1.0)
 		else:
-			var wide := _text(c, Vector2(sheet.x - 93, y + 3), card.name, SERIF, 20, CREAM * tone, 2)
+			var wide := _text(c, Vector2(sheet.x - 93, y + 3), card.name, SERIF, _name_size(card), CREAM * tone, 2)
 			_image(c, icon, Rect2(sheet.x - 93 - wide - 27, y - 15, 21, 21), Color(GOLD, fade))
 			_text(c, Vector2(sheet.x - 271, y + 3), number(card.troops), SANS, 20, troops_color * tone)
 			_bar(c, Rect2(sheet.x - 271, y + 14, 178, 4), float(card.troops) / card.most, Color(ENEMY, fade), true)
@@ -685,7 +698,7 @@ func _draw_person(c: Control, sheet: Vector2) -> void:
 			_disc(c, Vector2(200, bottom - 170), 140, state.lab.hud_portrait(person.id), Color.WHITE, true)
 			_ring(c, Vector2(200, bottom - 170), 141, GOLD, 3)
 		var wide := _text(c, Vector2(393, bottom - 164), person.name, SERIF, 42, Color.WHITE if person.ally else LOSS.lightened(0.25))
-		_image(c, "unit/" + str(person.type), Rect2(393 + wide + 14, bottom - 197, 30, 30), GOLD)
+		_image(c, unit_icon(str(person.type)), Rect2(393 + wide + 14, bottom - 197, 30, 30), GOLD)
 		_text(c, Vector2(393 + wide + 54, bottom - 173), person.type_name, SERIF, 20, GOLD)
 		_bar(c, Rect2(392, bottom - 139, 230, 8), float(person.troops) / person.most, tone)
 		var count := _text(c, Vector2(636, bottom - 127), number(person.troops), SANS, 23, Color.WHITE)
@@ -762,7 +775,7 @@ func _draw_forecast(c: Control) -> void:
 		_ring(c, at + pair[1], 29, GOLD, 2)
 	_text(c, at + Vector2(84, 38), mine.name, SERIF, 19, CREAM)
 	_text(c, at + Vector2(84, 64), number(mine.troops), SANS, 19, Color.WHITE)
-	_image(c, "command/attack" if RANGED.has(mine.type) else "command/attack_melee", Rect2(at + Vector2(188, 24), Vector2(36, 36)), GOLD)
+	_image(c, "command/attack" if fires(mine.type) else "command/attack_melee", Rect2(at + Vector2(188, 24), Vector2(36, 36)), GOLD)
 	_text(c, at + Vector2(396, 38), theirs.name, SERIF, 19, CREAM, 2)
 	var wide := _text(c, at + Vector2(396, 64), number(int(forecast.troops) - int(forecast.damage)), SANS, 19, LOSS, 2)
 	_text(c, at + Vector2(396 - wide - 6, 64), number(forecast.troops) + " →", SANS, 19, Color.WHITE, 2)

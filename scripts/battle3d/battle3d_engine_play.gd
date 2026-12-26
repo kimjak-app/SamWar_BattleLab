@@ -7,6 +7,7 @@ const UnitMarkers = preload("res://scripts/battle3d/battle3d_unit_markers.gd")
 const CastleMarker = preload("res://scripts/battle3d/battle3d_castle_marker.gd")
 const MoveMarks = preload("res://scripts/battle3d/battle3d_move_marks.gd")
 const RangedFx = preload("res://scripts/battle3d/battle3d_ranged_fx.gd")
+const ShipVisuals = preload("res://scripts/battle3d/naval/battle3d_ship_visuals.gd")
 var host = Host.new()
 var engine: Node
 var projection = GridProjection.new()
@@ -122,6 +123,9 @@ var enemy_damage_presentations: Array = []
 var enemy_texts: Array[String] = []
 var enemy_actor_id := ""
 var enemy_moving_id := ""
+const ACTION_WATCH := 0.9 # seconds of game time
+var action_ids := []
+var action_left := 0.0
 var enemy_hold := 0.0
 var enemy_hold_seconds := .35
 var enemy_status_active := false
@@ -176,7 +180,7 @@ func hud_portrait(unit_id: String) -> Texture2D:
 func hud_troop_icon(unit_id: String) -> Texture2D:
 	# N3: engine _get_troop_icon_texture_for_visual_key("", unit), again only when [unit_id, facing] changes.
 	var unit := _hud_unit(unit_id)
-	if unit == null: return null
+	if unit == null or UnitTypeContract.is_naval(unit.unit_type): return null # queue 35: a ship has no troop icon (empty)
 	var cached = hud_troop_icons.get(unit_id)
 	if cached == null or cached[0] != unit.facing:
 		hud_troop_icons[unit_id] = [unit.facing, engine.call("_get_troop_icon_texture_for_visual_key", "", unit)]
@@ -190,6 +194,7 @@ func hud_status_summary(unit_id: String) -> String:
 	return hud_status_texts[unit_id]
 
 func hud_unit_type_name(unit_type: String) -> String:
+	if UnitTypeContract.is_naval(unit_type): return UnitTypeContract.get_display_name(unit_type, "부대") # queue 35: the four ship types, from the naval rules file
 	return HUD_UNIT_TYPE_NAMES.get(unit_type, "부대")
 
 # HUD block 4-1 (ally roster + current actor): the two approved new engine reads
@@ -470,6 +475,7 @@ func _build_turn_ui() -> void:
 func _process(delta: float) -> void:
 	if not ready_for_input: return
 	auto_press_pending = false
+	action_left = maxf(0.0, action_left - delta)
 	super._process(delta) # moving_id stays empty; no mock movement executes.
 	_consume_events()
 	_consume_action_events()
@@ -1127,12 +1133,29 @@ func visual_soldier_count(value: Dictionary) -> int:
 	# Visual density only, unrelated to battle rules or damage computation.
 	return clampi(ceili(6.0*float(value.current_troops)/maxf(1.0,float(value.max_troops))),0,6)
 
+func _note_action(ids: Array) -> void:
+	action_ids = ids
+	action_left = ACTION_WATCH
+
+func action_points() -> Array:
+	## Where the board is busy now, for the shell's camera: each moving unit and the end of its path, or both sides of
+	## the last attack for a moment. Empty while nothing happens.
+	var points := []
+	for id in playback:
+		points.append(views[id].position)
+		points.append(board.world(playback[id].path[-1]))
+	if points.is_empty() and action_left > 0.0:
+		for id in action_ids:
+			if views.has(id): points.append(views[id].position)
+	return points
+
 func _consume_action_events() -> void:
 	var events: Array = engine.get("battle_action_event_log").export()
 	while action_cursor < events.size():
 		var event: Dictionary = events[action_cursor]
 		action_cursor+=1
 		if event.kind == "attack_resolved":
+			_note_action([event.attacker_id, event.target_id])
 			if unit_visuals != null: # Unit3D: the attacker attacks, the target is pushed back
 				unit_visuals.attack(self, event.attacker_id, event.target_id)
 				unit_visuals.hit(self, event.attacker_id, event.target_id)
@@ -1155,11 +1178,19 @@ func _sound_type(unit_id: String) -> String:
 	return str((display_values.get(unit_id, {}) as Dictionary).get("unit_type", "infantry"))
 
 func _sound_move(unit_id: String) -> void:
+	if UnitTypeContract.is_naval(_sound_type(unit_id)): return # no ship has a moving sound yet
 	_sound("cavalry_move" if _sound_type(unit_id) in ["cavalry", "mounted_archer"] else "infantry_move")
 
 func _sound_attack(attacker_id: String, target_id: String) -> void:
 	var target = queries.find_unit(target_id)
 	var guarded: bool = target != null and bool(target.is_defending)
+	if UnitTypeContract.is_naval(_sound_type(attacker_id)): # the ship's weapons in their firing order (battle3d_ship_visuals.gd)
+		var weapons: Array = UnitTypeContract.get_rule(_sound_type(attacker_id)).get("weapons", [])
+		for order in weapons.size():
+			var at: float = order * ShipVisuals.WEAPON_GAP
+			_sound("archer_volley" if weapons[order] == "arrow" else "gunner_volley", at)
+			_sound("shield_block" if guarded else ("arrow_hit" if weapons[order] == "arrow" else "bullet_hit"), at + 0.3)
+		return
 	match _sound_type(attacker_id):
 		"archer": # the bow is drawn first: 32 frames to the release, then the flight
 			_sound("archer_volley", RangedFx.ARROW_RELEASE_SECONDS)
@@ -1305,6 +1336,7 @@ func _present_enemy_event(event: Dictionary) -> void:
 			enemy_actor_id = event.unit_id
 			_enemy_text("적 행동 중 · " + event.unit_id)
 		"enemy_attack_resolved":
+			_note_action([event.attacker_id, event.target_id])
 			if unit_visuals != null: # Unit3D: the attacker attacks, the target is pushed back
 				unit_visuals.attack(self, event.attacker_id, event.target_id)
 				unit_visuals.hit(self, event.attacker_id, event.target_id)

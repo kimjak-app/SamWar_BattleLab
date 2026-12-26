@@ -1,0 +1,157 @@
+{
+ "note": "해전 연습 (Battle3D_NavalTrial.tscn, F6). 병력은 11-10 김작 확인대로 설계값의 1/25. 자리와 방향은 전장 파일(start_cells, facing)에서.",
+ "fleets": {
+  "kr": [
+   {
+    "hero_id": "yi_sun_sin",
+    "unit_type": "turtle_ship",
+    "troops": 120
+   },
+   {
+    "hero_id": "kim_deok_ryeong",
+    "unit_type": "panokseon",
+    "troops": 80
+   },
+   {
+    "hero_id": "jang_bo_go",
+    "unit_type": "panokseon",
+    "troops": 100
+   },
+   {
+    "hero_id": "gwak_jae_u",
+    "unit_type": "panokseon",
+    "troops": 100
+   },
+   {
+    "hero_id": "go_gyeong_myeong",
+    "unit_type": "panokseon",
+    "troops": 100
+   }
+  ],
+  "jp": [
+   {
+    "hero_id": "kato_kiyomasa",
+    "unit_type": "atakebune",
+    "troops": 140
+   },
+   {
+    "hero_id": "konishi_yukinaga",
+    "unit_type": "sekibune",
+    "troops": 100
+   },
+   {
+    "hero_id": "kuroda_nagamasa",
+    "unit_type": "sekibune",
+    "troops": 100
+   },
+   {
+    "hero_id": "shimazu_yoshihiro",
+    "unit_type": "sekibune",
+    "troops": 100
+   },
+   {
+    "hero_id": "honda_tadakatsu",
+    "unit_type": "sekibune",
+    "troops": 100
+   }
+  ],
+  "wu": [
+   {
+    "hero_id": "zhou_yu",
+    "unit_type": "mengchong",
+    "troops": 120
+   },
+   {
+    "hero_id": "sun_quan",
+    "unit_type": "doujian",
+    "troops": 100
+   },
+   {
+    "hero_id": "sun_ce",
+    "unit_type": "doujian",
+    "troops": 100
+   },
+   {
+    "hero_id": "lu_meng",
+    "unit_type": "mengchong",
+    "troops": 100
+   },
+   {
+    "hero_id": "ding_feng",
+    "unit_type": "doujian",
+    "troops": 100
+   }
+  ],
+  "wei": [
+   {
+    "hero_id": "cao_cao",
+    "unit_type": "doujian",
+    "troops": 140
+   },
+   {
+    "hero_id": "xiahou_dun",
+    "unit_type": "doujian",
+    "troops": 100
+   },
+   {
+    "hero_id": "xiahou_yuan",
+    "unit_type": "mengchong",
+    "troops": 100
+   },
+   {
+    "hero_id": "xu_chu",
+    "unit_type": "doujian",
+    "troops": 100
+   },
+   {
+    "hero_id": "dian_wei",
+    "unit_type": "mengchong",
+    "troops": 100
+   }
+  ]
+ },
+ "battles": [
+  {
+   "board": "bf15_harbor",
+   "title": "포구 앞바다",
+   "ally": "kr",
+   "enemy": "jp"
+  },
+  {
+   "board": "bf13_strait",
+   "title": "좁은 해협",
+   "ally": "kr",
+   "enemy": "jp"
+  },
+  {
+   "board": "bf12_isles",
+   "title": "다도해",
+   "ally": "kr",
+   "enemy": "jp"
+  },
+  {
+   "board": "bf11_open_sea",
+   "title": "넓은 바다",
+   "ally": "kr",
+   "enemy": "jp"
+  },
+  {
+   "board": "bf14_estuary",
+   "title": "큰 강 어귀",
+   "ally": "kr",
+   "enemy": "jp"
+  },
+  {
+   "board": "bf18_korea_river",
+   "title": "한반도 강",
+   "ally": "kr",
+   "enemy": "jp"
+  },
+  {
+   "board": "bf17_great_river",
+   "title": "중국 큰 강",
+   "ally": "wu",
+   "enemy": "wei"
+  }
+ ]
+}

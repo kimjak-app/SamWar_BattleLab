@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://diqilyam6gwhy" path="res://scripts/battle3d/battle3d_scenario_shell.gd" id="1"]
+
+[node name="Battle3D_NavalTrial" type="Node"]
+script = ExtResource("1")
+naval_trial = true

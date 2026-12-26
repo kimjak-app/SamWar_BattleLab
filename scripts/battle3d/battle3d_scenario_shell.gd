@@ -25,6 +25,10 @@ const WIN_PRACTICE_RATIO := 0.25
 const ENEMY_IDS := ["guan_yu", "zhang_fei", "xiahou_dun", "enemy_reinforce_01_demo", "enemy_reinforce_02_test_unit"]
 const SCENARIO_ORDER := ["default", "win_practice"]
 const SCENARIO_LABELS := {"default":"기본 배치", "win_practice":"승리 연습 (적 병력 1/4)"}
+## The naval trial (Battle3D_NavalTrial.tscn, F6): the start panel lists the sea and river battlefields of this table.
+@export var naval_trial := false
+const NAVAL_TRIAL := "res://data/battle3d/naval_trial.json"
+const NAVAL_SLOTS := {"ally": ["yi_sunsin", "jeong_dojeon", "gwon_yul", "ally_reinforce_01_demo", "ally_reinforce_02_test_unit"], "enemy": ENEMY_IDS}
 var lab: Node = null
 var scenario := ""
 var layer: CanvasLayer
@@ -127,6 +131,7 @@ const CAMERA_KEYS := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_DOWN, KEY_LEFT, KE
 var centred_turn := "" # the ally turn ("round:unit") the camera was last centred for
 var manual_camera_turn := "" # the ally turn in which the player moved the camera
 var camera_tween: Tween
+var manual_round := -1 # the round in which the player took the camera on auto or in the enemy turn
 var camera_target := Vector3.INF # the focus the last centring went to (for tests)
 
 func _ready() -> void:
@@ -184,9 +189,15 @@ func _ready() -> void:
 	title.text = "EASTWAR 3D 전투 · 시나리오 선택"
 	title.add_theme_font_size_override("font_size",32)
 	start_panel.add_child(title)
-	for id in SCENARIO_ORDER:
+	var choices := {}
+	for id in SCENARIO_ORDER: choices[id] = SCENARIO_LABELS[id]
+	if naval_trial:
+		title.text = "EASTWAR 해전 연습"
+		choices = {}
+		for battle in _naval_table().battles: choices[battle.board] = battle.title
+	for id in choices:
 		var button := Button.new()
-		button.text = SCENARIO_LABELS[id]
+		button.text = choices[id]
 		button.custom_minimum_size = Vector2(320,48)
 		button.pressed.connect(start_scenario.bind(id))
 		start_panel.add_child(button)
@@ -265,6 +276,7 @@ func _refresh_battlefield_hud(live: bool) -> void:
 	if lab.ready_for_input: battle_talk.watch(lab, lab.speed_index > 0 or bool(lab.engine.get("is_full_auto_battle_enabled")))
 	_refresh_cutin_toasts()
 	_refresh_camera_center()
+	_follow_action()
 
 static func scenario_setup(id: String) -> Dictionary:
 	# The engine start setup of a scenario ({} = the untouched default battle).
@@ -273,7 +285,32 @@ static func scenario_setup(id: String) -> Dictionary:
 	for unit_id in ENEMY_IDS: overrides[unit_id] = {"troops_ratio":WIN_PRACTICE_RATIO}
 	return {"unit_overrides":overrides}
 
+static func _naval_table() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(NAVAL_TRIAL))
+
+## The engine start setup of one trial battle: every slot is a ship from the first round, turned as the board says.
+static func naval_setup(board_id: String) -> Dictionary:
+	var table := _naval_table()
+	var terrain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(str(BoardProfile.profile(board_id).terrain_path)))
+	var overrides := {}
+	for battle in table.battles:
+		if battle.board != board_id: continue
+		for side in NAVAL_SLOTS:
+			var fleet: Array = table.fleets[battle[side]]
+			for index in NAVAL_SLOTS[side].size():
+				var ship: Dictionary = fleet[index]
+				overrides[NAVAL_SLOTS[side][index]] = {"unit_type": ship.unit_type, "hero_id": ship.hero_id, "troops": int(ship.troops), "facing": terrain.facing[side]}
+	return {"battle_type": "naval", "unit_overrides": overrides, "arrival_round_overrides": {"ally_reinforce_01": 0, "ally_reinforce_02": 0, "enemy_reinforce_01": 0, "enemy_reinforce_02": 0}}
+
 func start_scenario(id: String) -> void:
+	if naval_trial and BoardProfile.NAVAL.has(id):
+		_close_lab()
+		scenario = id
+		worldmap_context_mode = false
+		BoardProfile.battle_board = id
+		Engine.set_meta(SETUP_KEY, naval_setup(id)) # read and removed by the engine in its _ready
+		_open_lab()
+		return
 	if not SCENARIO_LABELS.has(id): return
 	_close_lab()
 	scenario = id
@@ -378,6 +415,7 @@ func _close_lab() -> void:
 	centred_turn = ""
 	manual_camera_turn = ""
 	if is_instance_valid(camera_tween): camera_tween.kill()
+	manual_round = -1
 	if Engine.has_meta(SETUP_KEY): Engine.remove_meta(SETUP_KEY) # never left for the next battle
 	if lab == null or not is_instance_valid(lab): return
 	var grid = lab.queries.grid # the engine's ISO grid projection lives outside the tree
@@ -679,6 +717,24 @@ func _refresh_camera_center() -> void:
 	camera_tween = create_tween()
 	camera_tween.tween_property(lab, "focus", camera_target, CAMERA_CENTER_SEC).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
+func _follow_action() -> void:
+	# On the large battlefields the fight walks out of the view on auto and in the enemy turn. When a move or an attack
+	# leaves the area the HUD keeps free, the camera goes there; the player's own camera input stops this for the round.
+	if lab == null or not is_instance_valid(lab) or not lab.ready_for_input or lab.hud_cutin_hold or manual_round == lab.current_round: return
+	if is_instance_valid(camera_tween) and camera_tween.is_running(): return
+	var points: Array = lab.action_points()
+	if points.is_empty(): return
+	var free := camera_free_rect()
+	var safe := free.grow_individual(-free.size.x * 0.08, -free.size.y * 0.16, -free.size.x * 0.08, -free.size.y * 0.08) # the plates stand above the units
+	if points.all(func(point): return safe.has_point(lab.camera.unproject_position(point))): return
+	var middle := Vector3.ZERO
+	for point in points: middle += point / points.size()
+	var goal := CameraCenter.focus_for(lab.camera, lab.focus, middle, free.get_center(), Vector2(lab.board.PLAY_SIZE.x * lab.board.CELL, lab.board.PLAY_SIZE.y * lab.board.CELL))
+	if goal.distance_to(lab.focus) < 0.5: return # already as near as the board's edge allows
+	if is_instance_valid(camera_tween): camera_tween.kill()
+	camera_tween = create_tween()
+	camera_tween.tween_property(lab, "focus", goal, CAMERA_CENTER_SEC).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
 func _input(event: InputEvent) -> void:
 	# The player's own camera input stops the centring for the current ally turn (the lab still handles the event).
 	if lab == null or not is_instance_valid(lab) or not lab.ready_for_input: return
@@ -686,11 +742,13 @@ func _input(event: InputEvent) -> void:
 		or (event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_MIDDLE])
 	if not manual: return
 	manual_camera_turn = camera_turn_key()
+	if manual_camera_turn.is_empty() or lab.engine.get("is_full_auto_battle_enabled"): manual_round = lab.current_round
 	if is_instance_valid(camera_tween): camera_tween.kill()
 
 func _on_edge_scrolled() -> void:
 	# Block 4-4: the edge scroll is the player's own camera input too (stops this turn's centring, like WASD).
 	manual_camera_turn = camera_turn_key()
+	if manual_camera_turn.is_empty() or lab.engine.get("is_full_auto_battle_enabled"): manual_round = lab.current_round
 	if is_instance_valid(camera_tween): camera_tween.kill()
 
 func _place_lab_top_labels() -> void:
