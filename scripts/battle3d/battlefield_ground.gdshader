@@ -1,7 +1,7 @@
 shader_type spatial;
 uniform sampler2D c0:filter_linear_mipmap,repeat_disable; uniform sampler2D c1:filter_linear_mipmap,repeat_disable;
 uniform sampler2DArray alb:source_color,filter_linear_mipmap_anisotropic,repeat_enable; uniform sampler2DArray nrm:filter_linear_mipmap_anisotropic,repeat_enable;
-uniform float paddy=0.;uniform sampler2D c2:filter_linear_mipmap,repeat_disable; uniform float wetmud=0.; uniform vec3 haze:source_color=vec3(.6,.62,.6); uniform float haze_k=.55;
+uniform float beach=0.;uniform float paddy=0.;uniform sampler2D c2:filter_linear_mipmap,repeat_disable; uniform float wetmud=0.; uniform vec3 haze:source_color=vec3(.6,.62,.6); uniform float haze_k=.55;
 uniform sampler2D nzt:filter_linear_mipmap,repeat_enable;uniform float sat=1.;uniform vec3 tint=vec3(1.);uniform vec3 dry=vec3(1.);uniform float mk=0.;uniform float dn=0.;uniform float nk=.85;uniform float ck=0.;uniform float hbk=1.6;uniform vec3 cdark=vec3(.7);uniform vec2 coff=vec2(.2,.6);
 varying vec3 wp; varying vec3 wn;
 void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;wn=NORMAL;}
@@ -28,6 +28,7 @@ void fragment(){
  add(c,n,H,lay(6,p,.16).rgb,nl(6,p,.16)*vec3(.7,.7,1.),b.g*(1.-k*.75));
  float ao=b.a;c*=mix(.45,1.,ao);
  float wet=0.;
+ if(beach>0.){float sw=smoothstep(.2,.6,a.a);c=mix(c,c*vec3(1.04,1.12,1.06),sw);float ws=(1.-smoothstep(.03,.17,wp.y+.05*(z3.r-.5)+.04*(z2.g-.5)))*beach;c*=mix(vec3(1.),vec3(.74,.73,.73),ws);wet=ws*.35;}
  wet=max(wet,wetmud*smoothstep(.4,.9,mud)*.3);
  c*=mix(1.,.55,wet);if(paddy>.5){vec4 f=texture(c2,u);float nz=texture(c1,u*9.).z;float n4=texture(c1,u*31.).z;vec3 wa=mix(vec3(.120,.125,.090),vec3(.265,.295,.285),smoothstep(.25,.75,texture(c1,u*2.3+.4).z+.25*(nz-.5)));wa=mix(vec3(.20,.17,.11),wa,smoothstep(.55,1.,f.r));
  vec2 q=vec2(p.x/.30,p.y/.42);vec2 id=floor(q);vec2 fr=fract(q)-.5;fr+=(vec2(fract(sin(dot(id,vec2(12.9,78.2)))*43758.5),fract(sin(dot(id,vec2(39.3,11.1)))*24634.6))-.5)*.25;float dt=1.-smoothstep(.16,.44,length(fr*vec2(.85,1.15)));float bl=smoothstep(.2,.45,1.-abs(fr.y)*2.);

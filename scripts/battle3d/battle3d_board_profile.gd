@@ -50,6 +50,8 @@ const LAND := {
 	"bf07_paddy": {"blocked_types": ["forest", "river", "mountain", "castle_wall", "castle_gate", "castle_keep", "house"]},
 	"bf08_steppe": {}, "bf09_loess": {},
 	"bf10_snow": {"water_level_y": -0.40},
+	# landing beach: opened by where the attacker comes from (the sea), not by the city (battle3d_battlefield_router.gd)
+	"bf16_beach": {"water_level_y": 0.0, "blocked_types": ["forest", "river", "mountain", "castle_wall", "castle_gate", "castle_keep", "house"]},
 }
 
 ## Set by tests and by the capture tool; "" = decide from the run.
@@ -60,6 +62,8 @@ static var override := ""
 static var battle_board := ""
 ## Whose castle stands on it: "cn", "kr", "jp"; "" = the one its terrain file names.
 static var battle_castle := ""
+## Whose ships lie on the landing beach: the attacker's nation "cn", "kr", "jp"; "" = the ones drawn with it.
+static var battle_ships := ""
 
 
 static func has_board(id: String) -> bool:

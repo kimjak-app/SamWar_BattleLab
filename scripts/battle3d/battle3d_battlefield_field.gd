@@ -9,7 +9,7 @@ const SHARED := "res://assets/battle3d/battlefields/bf05_river/ground/"   # that
 ## The colours of 강과 여울. A battlefield's own look.json replaces what differs; without one it looks like this.
 const LOOK := {
 	"haze": [0.665, 0.671, 0.615], "haze_k": 0.35,
-	"sat": 0.86, "tint": [1.02, 1.0, 0.92], "dry": [1.24, 1.04, 0.70], "mk": 0.6, "dn": 1.3, "nk": 1.35, "ck": 0.38, "cdark": [0.55, 0.60, 0.72], "hbk": 1.15, "paddy": 0.0, "wetmud": 0.0,
+	"sat": 0.86, "tint": [1.02, 1.0, 0.92], "dry": [1.24, 1.04, 0.70], "mk": 0.6, "dn": 1.3, "nk": 1.35, "ck": 0.38, "cdark": [0.55, 0.60, 0.72], "hbk": 1.15, "paddy": 0.0, "wetmud": 0.0, "beach": 0.0,
 	"leaf": [0.98, 1.0752, 0.6084], "rock": [0.9, 0.92, 0.86], "grass": [[1.05, 1.02, 0.44], [0.8, 0.76, 0.46]], "card_sat": 0.82, "card_shade": 0.68,
 	"water": {},
 	"sun": [1.0, 0.7998, 0.512], "sun_energy": 1.3176, "fill_energy": 0.16, "ambient": [0.5456, 0.684, 0.9632], "ambient_energy": 0.4725,
@@ -44,6 +44,7 @@ func _ready() -> void:
 	_build_props()
 	_build_bridge()
 	_build_houses()
+	_build_ships()
 	_build_click_surface()
 	_build_light()
 
@@ -136,7 +137,7 @@ func _build_ground(heights: Image) -> void:
 	var set_to := {"alb": _array(colours, 1024), "nrm": _array(normals, 1024), "c0": _texture(_image(folder + "/map_c0.png")),
 		"c1": _texture(_image(folder + "/map_c1.png")), "nzt": _noise, "haze": _colour(look.haze),
 		"tint": _vector(look.tint), "dry": _vector(look.dry), "cdark": _vector(look.cdark)}
-	for key in ["haze_k", "sat", "mk", "dn", "nk", "ck", "hbk", "paddy", "wetmud"]: set_to[key] = look[key]
+	for key in ["haze_k", "sat", "mk", "dn", "nk", "ck", "hbk", "paddy", "wetmud", "beach"]: set_to[key] = look[key]
 	if float(look.paddy) > 0.0: set_to["c2"] = _texture(_image(folder + "/map_c2.png"))
 	for key in set_to: material.set_shader_parameter(key, set_to[key])
 	var ground := MeshInstance3D.new()
@@ -335,6 +336,43 @@ func _build_houses() -> void:
 		top.mesh = roof
 		top.material_override = thatch
 		root.add_child(top)
+
+
+const SHIPS := "res://assets/battle3d/naval/"
+## Big and small ship of each nation, what tones the painted hull down to wood, and the sail.
+const FLEETS := {
+	"kr": [["panokseon_game_v2", "panokseon_game_v2"], Color(0.72, 0.76, 0.76), Color("#1D3F63")],
+	"jp": [["jp_atakebune_game_v1", "jp_sekibune_game_v1"], Color(0.84, 0.85, 0.82), Color("#6E2618")],
+	"cn": [["cn_mengchong_game_v1", "cn_doujian_game_v1"], Color(0.60, 0.80, 0.86), Color("#B8903F")],
+}
+
+
+## The ships the attacker came in (props.json "ships": x, z in metres, turn in degrees, length, 0 big / 1 small). Scenery only.
+func _build_ships() -> void:
+	var ships: Array = JSON.parse_string(FileAccess.get_file_as_string(folder + "/props.json")).get("ships", [])
+	var nation := preload("res://scripts/battle3d/battle3d_board_profile.gd").battle_ships
+	var fleet: Array = FLEETS.get(nation, FLEETS.jp)
+	for index in ships.size():
+		var place: Array = ships[index]
+		var ship: Node3D = (load(SHIPS + fleet[0][int(place[4])] + ".glb") as PackedScene).instantiate()
+		ship.name = "LandingShip_%d" % index
+		add_child(ship)
+		var size := float(place[3])
+		var line := ship.find_child("WaterLine", true, false) as Node3D
+		ship.scale = Vector3.ONE * size
+		ship.position = Vector3(place[0], water_y + 0.02 - (line.position.y if line != null else 0.07) * size, place[1])
+		ship.rotation.y = deg_to_rad(place[2])
+		for furled in ship.find_children("Sail_Furled*", "Node3D", true, false): furled.visible = false
+		for part in ship.find_children("*", "MeshInstance3D", true, false):
+			for surface in part.mesh.get_surface_count():
+				var made: Material = part.mesh.surface_get_material(surface)
+				if not made is BaseMaterial3D: continue
+				var painted := made.duplicate() as BaseMaterial3D
+				painted.metallic = 0.0
+				painted.roughness = 0.85
+				if made.resource_name == "Sail_Mat": painted.albedo_color = fleet[2]
+				else: painted.albedo_color *= fleet[1]
+				part.set_surface_override_material(surface, painted)
 
 
 func _roof_mesh() -> ArrayMesh:

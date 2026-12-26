@@ -21,14 +21,34 @@ static func profile_for(context: Dictionary) -> String:
 	if not table is Dictionary or not (table as Dictionary).get("cities") is Dictionary: return ""
 	var city := str(context.get("target_city_id", context.get("defender_city_id", "")))
 	var profile := str(table.cities.get(city, ""))
+	if profile != "" and comes_by_sea(context): profile = str(table.get("from_sea", profile))
 	return profile if BoardProfile.has_board(profile) and BoardProfile.files_present(profile) else ""
+
+
+## The attacker's city and the target are joined by a sea route: they land on a beach (김작 2026-12-26). Where both a road
+## and a sea route join them, the road is taken.
+static func comes_by_sea(context: Dictionary) -> bool:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(CITIES))
+	if not data is Dictionary: return false
+	var from := str(context.get("source_city_id", context.get("attacker_city_id", "")))
+	var to := str(context.get("target_city_id", context.get("defender_city_id", "")))
+	var joined := func(pairs: Array) -> bool: return pairs.any(func(pair): return (str(pair[0]) == from and str(pair[1]) == to) or (str(pair[0]) == to and str(pair[1]) == from))
+	return joined.call(data.get("sea_routes", [])) and not joined.call(data.get("roads", []))
 
 
 ## Whose castle the attacked city has: its own building_style on the world map ("cn", "kr", "jp"), "" = not known.
 static func castle_for(context: Dictionary) -> String:
+	return _style_of(str(context.get("target_city_id", context.get("defender_city_id", ""))))
+
+
+## Whose ships brought the attacker, by the same mark of the city they sailed from.
+static func ships_for(context: Dictionary) -> String:
+	return _style_of(str(context.get("source_city_id", context.get("attacker_city_id", ""))))
+
+
+static func _style_of(id: String) -> String:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(CITIES))
 	if not data is Dictionary: return ""
-	var id := str(context.get("target_city_id", context.get("defender_city_id", "")))
 	for city in data.get("cities", []):
 		if str(city.id) == id: return str(city.get("building_style", ""))
 	return ""

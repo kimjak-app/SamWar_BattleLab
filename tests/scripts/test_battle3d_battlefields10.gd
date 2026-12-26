@@ -1,5 +1,5 @@
 extends SceneTree
-# The nine other land battlefields: each opens as a real battle, its files are all there, its start cells are free and
+# The other land battlefields (nine for the cities, the landing beach for an attack from the sea): each opens as a real battle, its files are all there, its start cells are free and
 # joined to each other, units stand on the drawn ground, and the attacked city's own castle stands on it.
 const Profile := preload("res://scripts/battle3d/battle3d_board_profile.gd")
 const Marker := preload("res://scripts/battle3d/battle3d_castle_marker.gd")
@@ -25,7 +25,7 @@ func _files(id: String) -> void:
 	var cards: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "/cards/cards_meta.json"))
 	for card in cards.paths: _check(ResourceLoader.exists(cards.paths[card]) and cards.meta.has(card), "%s card %s" % [id, card])
 	if look.water is Dictionary and look.water.has("iced"): _check(ResourceLoader.exists(look.water.iced), "ice picture")
-	var levels := {"bf06_swamp": -0.36, "bf10_snow": -0.40}
+	var levels := {"bf06_swamp": -0.36, "bf10_snow": -0.40, "bf16_beach": 0.0}
 	_check((look.water is Dictionary) == levels.has(id), id + " has water only where it was drawn")
 	if levels.has(id): _check(is_equal_approx(float(Profile.profile(id).water_level_y), levels[id]), id + " water level")
 
@@ -50,7 +50,7 @@ func _open(id: String) -> void:
 			if type in Profile.blocked_types(): closed[Vector2i(x, y)] = true
 	_check(int(count.get("castle_wall", 0)) == 14 and count.get("castle_gate") == 1 and count.get("castle_keep") == 1, id + " has one 4x4 castle")
 	_check(lab.blocked_cells().size() == closed.size(), id + " closes what its terrain says")
-	_check((id == "bf07_paddy") == count.has("house"), id + " houses")
+	_check((id in ["bf07_paddy", "bf16_beach"]) == count.has("house"), id + " houses")
 	var starts: Dictionary = board.terrain_data.start_cells
 	var used := {}
 	for side in ["ally", "enemy"]:
@@ -91,6 +91,9 @@ func _open(id: String) -> void:
 		var model: Node = other.get_node("CastleModel")
 		_check(other.nation == nation and model.scene_file_path == "res://assets/battle3d/castles/castle_%s_4x4.glb" % nation, "%s takes a %s castle" % [id, nation])
 		other.free()
+	# only the landing beach has ships; they are the attacker's
+	var landed: Array = lab.find_children("LandingShip_*", "Node3D", true, false)
+	_check(landed.size() == (4 if id == "bf16_beach" else 0), "%s ships %d" % [id, landed.size()])
 	Profile.override = ""
 	shell.queue_free()
 	await process_frame
@@ -114,11 +117,29 @@ func _every_city() -> void:
 	Router.allow_headless = false
 	_check(count == {"bf01_field": 8, "bf02_hills": 11, "bf03_forest": 7, "bf04_gorge": 5, "bf05_river": 11, "bf06_swamp": 4, "bf07_paddy": 6, "bf08_steppe": 5, "bf09_loess": 3, "bf10_snow": 5}, "cities per battlefield %s" % [count])
 
+## Any city attacked over a sea route is fought on the landing beach; the same city attacked by road keeps its own (김작 2026-12-26).
+func _from_the_sea() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Router.CITIES))
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Router.TABLE)).cities
+	Router.allow_headless = true
+	for pairs in [[data.sea_routes, true], [data.roads, false]]:
+		for pair in pairs[0]:
+			for turn in [[pair[0], pair[1]], [pair[1], pair[0]]]:
+				var context := {"type": "attack", "source": "player_attack", "mode": "manual", "source_city_id": turn[0], "attacker_city_id": turn[0], "target_city_id": turn[1]}
+				var want: String = "bf16_beach" if pairs[1] else str(table[turn[1]])
+				_check(Router.profile_for(context) == want, "%s to %s opens %s" % [turn[0], turn[1], want])
+	Router.allow_headless = false
+	for city in {"hizen": "jp", "naju": "kr", "yangzhou": "cn", "": ""}: _check(Router.ships_for({"source_city_id": city}) == {"hizen": "jp", "naju": "kr", "yangzhou": "cn", "": ""}[city], "ships of " + city)
+	var field := preload("res://scripts/battle3d/battle3d_battlefield_field.gd")
+	for nation in field.FLEETS:
+		for ship in field.FLEETS[nation][0]: _check(ResourceLoader.exists(field.SHIPS + ship + ".glb"), "ship file " + ship)
+
 func _run() -> void:
 	for id in Profile.LAND: _files(id)
 	var styles := {"hanseong": "kr", "luoyang": "cn", "kyoto": "jp", "no_such_city": ""}
 	for city in styles: _check(Router.castle_for({"target_city_id": city}) == styles[city], "castle of " + city)
 	_every_city()
+	_from_the_sea()
 	for id in Profile.LAND: await _open(id)
 	_check(Profile.current_id() == Profile.DEFAULT, "the usual board is back")
 	print("[LAND10] checks=", checks, " failures=", failures)
