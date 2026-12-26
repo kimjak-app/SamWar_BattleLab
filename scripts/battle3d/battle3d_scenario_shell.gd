@@ -331,7 +331,9 @@ func start_worldmap_context() -> void:
 	BoardProfile.battle_ships = BattlefieldRouter.ships_for(context) if BoardProfile.battle_board != "" else ""
 	BoardProfile.battle_fleets = BattlefieldRouter.fleets_for(context) if BoardProfile.is_naval() else {}
 	_open_lab()
-	if worldmap_context_applied(): return
+	if worldmap_context_applied():
+		if context is Dictionary and str(context.get("sea_note", "")) != "": lab.engine.call("_append_battle_log", context.sea_note)
+		return
 	push_warning("[BATTLE3D_CONTEXT] worldmap battle context not applied; back to the start panel")
 	worldmap_context_mode = false
 	_close_lab()
@@ -381,15 +383,17 @@ func retreat() -> void:
 	retreat_pressed_frame = Engine.get_process_frames()
 	top_commands.show_retreat_state(false)
 	var at_sea := not BoardProfile.battle_fleets.is_empty() # cleared when the engine leaves this scene
+	var ashore := int((lab.engine.get("worldmap_battle_context") as Dictionary).get("sea_ashore", 0))
 	lab.request_retreat()
-	if at_sea: _mark_sea_result()
+	if at_sea: _mark_sea_result(ashore)
 
-func _mark_sea_result() -> void:
+func _mark_sea_result(ashore: int) -> void:
 	# A battle at sea takes no city: to the worldmap the fleet comes home, whoever won ("sea_won" tells).
 	if not Engine.has_meta(RESULT_KEY): return
 	var result: Variant = Engine.get_meta(RESULT_KEY)
 	if not result is Dictionary: return
 	result["sea_battle"] = true
+	result["defender_healthy_survivors"] = int(result.get("defender_healthy_survivors", 0)) + ashore # the garrison that did not sail
 	result["sea_won"] = str(result.get("winner", "")) == "attacker"
 	if not result.sea_won: return # a lost battle is settled as any lost attack
 	result["result"] = "retreat"
@@ -403,8 +407,9 @@ func return_to_worldmap() -> void:
 	worldmap_button.disabled = true
 	var before = Engine.get_meta(RESULT_KEY) if Engine.has_meta(RESULT_KEY) else null
 	var at_sea := not BoardProfile.battle_fleets.is_empty() # cleared when the engine leaves this scene
+	var ashore := int((lab.engine.get("worldmap_battle_context") as Dictionary).get("sea_ashore", 0))
 	lab.request_return_to_worldmap()
-	if at_sea: _mark_sea_result()
+	if at_sea: _mark_sea_result(ashore)
 	if not Engine.has_meta(RESULT_KEY) or Engine.get_meta(RESULT_KEY) == before: worldmap_button.disabled = false
 
 func choose_scenario() -> void:

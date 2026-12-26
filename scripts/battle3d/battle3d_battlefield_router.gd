@@ -19,13 +19,19 @@ static func profile_for(context: Dictionary) -> String:
 	if str(context.get("mode", "")) != "manual": return ""
 	var table: Variant = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
 	if not table is Dictionary or not (table as Dictionary).get("cities") is Dictionary: return ""
-	if sea_battle(context): # before the landing: ships against ships off the target's harbour
-		var water := str(table.get("sea_battle", ""))
+	if sea_battle(context): # before the landing: ships against ships on the sea between the two cities
+		var ends := [str(context.get("source_city_id", context.get("attacker_city_id", ""))), city_of(context)]
+		ends.sort()
+		var water := str((table.get("sea_battles", {}) as Dictionary).get("|".join(ends), ""))
 		return water if BoardProfile.NAVAL.has(water) and BoardProfile.files_present(water) else ""
 	var city := str(context.get("target_city_id", context.get("defender_city_id", "")))
 	var profile := str(table.cities.get(city, ""))
 	if profile != "" and comes_by_sea(context): profile = str(table.get("from_sea", profile))
 	return profile if BoardProfile.has_board(profile) and BoardProfile.files_present(profile) else ""
+
+
+static func city_of(context: Dictionary) -> String:
+	return str(context.get("target_city_id", context.get("defender_city_id", "")))
 
 
 ## The worldmap says that this attack is the battle at sea before the landing (김작 2026-12-26: sea first, landing next turn).

@@ -1,10 +1,11 @@
 extends SceneTree
-# A battle at sea before the landing: the worldmap context of Sabi -> Gaeseong with "sea_battle", fought off the harbour with
-# the worldmap's commanders on ships, then settled: the soldiers left come home and Gaeseong keeps its owner.
+# The worldmap's own attack Sabi -> Gaeseong opens as a battle at sea: the defending commander decides how many sail, the
+# worldmap's commanders fight on ships; won, the soldiers left come home, Gaeseong keeps its owner and the garrison that stayed,
+# the sea is ours for good, and the attack of a later turn lands. Then the commanders' choices one by one.
 const WORLDMAP := "res://WorldMap.tscn"
 const Profile := preload("res://scripts/battle3d/battle3d_board_profile.gd")
 const Router := preload("res://scripts/battle3d/battle3d_battlefield_router.gd")
-const CONTEXT := "samwar_worldmap_battle_context"
+const Sea := preload("res://scripts/worldmap/naval_siege/sea_battle_service.gd")
 const RESULT := "samwar_worldmap_battle_result"
 var checks := 0
 var failures := 0
@@ -56,34 +57,27 @@ func _run() -> void:
 		"supply_cost": {"food_type": kind, "food": food, "gold": int(cost.get("gold", 0)), "salt": int(cost.get("salt", 0)), kind: food}}
 	var verdict: Dictionary = map.call("_validate_player_attack_deployment", order)
 	_expect(bool(verdict.get("ok", false)), "the worldmap accepts the attack: %s" % verdict.get("message", ""))
-	Router.allow_headless = false # keep the map from opening the landing: only its context is wanted
+	var garrison := int(map.call("_get_city_troops_for_battle_context", "gaeseong"))
 	map.call("_confirm_player_attack_deployment", order)
 	await _frames(1)
 	var skip := InputEventKey.new()
 	skip.pressed = true
 	skip.keycode = KEY_ENTER
 	map.call("_input", skip)
-	for i in 5:
-		if Engine.has_meta(CONTEXT): break
-		await process_frame
-	_expect(Engine.has_meta(CONTEXT), "the worldmap hands a context over")
-	if not Engine.has_meta(CONTEXT):
-		_finish()
-		return
-	var context: Dictionary = Engine.get_meta(CONTEXT)
-	context["sea_battle"] = true
-	Router.allow_headless = true
-	_expect(Router.profile_for(context) == "bf15_harbor" and Router.scene_for(context, "x") == Router.SHELL_SCENE, "a battle at sea opens the harbour")
-	Engine.set_meta(CONTEXT, context)
-	var sent: Dictionary = context.duplicate(true)
-	change_scene_to_file(Router.SHELL_SCENE)
 	await _frames(4)
 	var shell := current_scene
 	for i in 900:
 		await process_frame
 		if shell.lab != null and shell.lab.ready_for_input: break
 	var lab: Node = shell.lab
-	_expect(lab.ready_for_input and shell.worldmap_context_mode and Profile.current_id() == "bf15_harbor" and Profile.is_naval(), "ready off the harbour")
+	var sent: Dictionary = lab.engine.worldmap_battle_context.duplicate(true)
+	var crews: Dictionary = sent.get("defender_troop_allocation", {})
+	var sailed := 0
+	for id in crews: sailed += int(crews[id])
+	print("[SEA_BATTLE] note=", sent.get("sea_note", ""), " garrison=", garrison, " crews=", crews)
+	_expect(bool(sent.get("sea_battle", false)) and sailed > 0 and sailed < garrison and sailed + int(sent.sea_ashore) == garrison, "part of the garrison sails (%d of %d)" % [sailed, garrison])
+	_expect(lab.queries.alive_units.filter(func(u): return u.side == "enemy" and lab.views[u.unit_id].visible).size() == crews.size(), "one ship for each commander who sails")
+	_expect(lab.ready_for_input and shell.worldmap_context_mode and Profile.current_id() == "bf14_estuary" and Profile.is_naval(), "ready on the sea between them")
 	var blocked := {}
 	for cell in lab.blocked_cells(): blocked[cell] = true
 	for unit in lab.queries.alive_units:
@@ -108,9 +102,44 @@ func _run() -> void:
 	_expect(map.scene_file_path == WORLDMAP, "back on the worldmap")
 	_expect(str(map.call("_get_city_owner_id_for_battle_context", "gaeseong")) == str(sent.defender_owner), "Gaeseong keeps its owner")
 	_expect(home > 0 and int(map.call("_get_city_troops_for_battle_context", "sabi")) == before - total + home, "the soldiers are home: %d = %d - %d + %d" % [int(map.call("_get_city_troops_for_battle_context", "sabi")), before, total, home])
+	var after := int(map.call("_get_city_troops_for_battle_context", "gaeseong"))
+	_expect(after >= int(sent.sea_ashore) and after <= garrison, "the garrison that stayed is still there (%d of %d)" % [after, int(sent.sea_ashore)])
+	var now_state: Dictionary = map.get("_player_state")
+	_expect(Sea.holder(now_state, "sabi", "gaeseong") == "baekje_faction", "the sea is ours")
+	_expect(not Sea.block_reason(now_state, "sabi", "gaeseong").is_empty(), "the landing is not for the same turn")
+	var again: Dictionary = sent.duplicate(true)
+	for key in ["sea_battle", "sea_note"]: again.erase(key)
+	for later in [1, 40]:
+		now_state["turn_number"] = int(now_state.get("turn_number", 1)) + later
+		_expect(Sea.block_reason(now_state, "sabi", "gaeseong").is_empty() and not Sea.prepare(again, now_state, false).has("sea_battle"), "%d turns on, the attack lands at once" % later)
+	var kept: Dictionary = map.call("_serialize_worldmap_state")
+	map.call("_apply_worldmap_state", kept)
+	_expect(Sea.holder(map.get("_player_state"), "gaeseong", "sabi") == "baekje_faction", "a save keeps it")
+	Sea.settle({"sea_battle": true, "winner": "defender", "attacker_city_id": "sabi", "defender_city_id": "gaeseong", "attacker_owner": "baekje_faction", "defender_owner": "x"}, now_state)
+	_expect(Sea.holder(now_state, "sabi", "gaeseong") == "x" and Sea.prepare(again, now_state, false).has("sea_battle"), "beaten there, it is theirs and we fight for it again")
+	_expect(not Sea.prepare(again, now_state, true).has("sea_battle"), "nobody's city has no ships")
 	for id in allocation: _expect((map.call("_get_city_stationed_hero_ids_for_battle_context", "sabi") as Array).has(id), "%s is home" % id)
 	print("[SEA_BATTLE] sent=", total, " home=", home, " gaeseong before=", sent.defender_troops, " after=", map.call("_get_city_troops_for_battle_context", "gaeseong"))
+	_choices()
+	_routes()
 	_finish()
+
+func _routes() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Router.CITIES))
+	for pair in data.sea_routes:
+		for way in [[pair[0], pair[1]], [pair[1], pair[0]]]:
+			var context := {"type": "attack", "source": "player_attack", "mode": "manual", "source_city_id": way[0], "target_city_id": way[1]}
+			_expect(Router.profile_for(context) == "bf16_beach", "%s -> %s lands on the beach" % way)
+			context["sea_battle"] = true
+			_expect(Profile.NAVAL.has(Router.profile_for(context)), "%s -> %s has its sea" % way)
+
+func _choices() -> void:
+	# [commander, his soldiers, ours, least share, most share]
+	for row in [["jang_bo_go", 1000, 800, 0.7, 0.9], ["zhou_yu", 1000, 300, 0.6, 0.9], ["gang_gam_chan", 1000, 3000, 0.0, 0.0], ["gang_gam_chan", 1000, 100, 0.25, 0.45], ["lu_bu", 1000, 5000, 0.4, 0.5], ["zhang_fei", 1000, 5000, 0.4, 0.5]]:
+		var plan: Dictionary = Sea.fleet_plan({"defender_main_hero_ids": [row[0]], "defender_governor_id": row[0], "defender_troops": row[1], "attacker_troops": row[2], "defender_heroes": [{"hero_id": row[0], "display_name": row[0]}]})
+		var share: float = float(plan.crews.get(row[0], 0)) / float(row[1])
+		print("[SEA_BATTLE] ", row, " -> ", share, " ", plan.note)
+		_expect(share >= row[3] and share <= row[4] and not str(plan.note).is_empty(), "%s sends %.2f" % [row[0], share])
 
 func _finish() -> void:
 	Router.allow_headless = false

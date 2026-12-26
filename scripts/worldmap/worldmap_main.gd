@@ -152,6 +152,7 @@ const WORLDMAP_BATTLE_CONTEXT_META_KEY := "samwar_worldmap_battle_context"
 const WORLDMAP_BATTLE_RESULT_META_KEY := "samwar_worldmap_battle_result"
 const WORLDMAP_BATTLE_SCENE_PATH := "res://scenes/battle/Battle_Main.tscn"
 const WORLDMAP_BATTLEFIELD_ROUTER := preload("res://scripts/battle3d/battle3d_battlefield_router.gd")
+const WORLDMAP_SEA_BATTLE := preload("res://scripts/worldmap/naval_siege/sea_battle_service.gd")
 const PLAYER_ATTACK_CONTEXT_SOURCE := "player_attack"
 const INVASION_RESULT_DEFENDER_WIN := BattleResultServiceScript.RESULT_DEFENDER_WIN
 const INVASION_RESULT_ATTACKER_WIN := BattleResultServiceScript.RESULT_ATTACKER_WIN
@@ -911,6 +912,7 @@ var _player_state := {
 	"pending_invasion_event": {},
 	"pending_battle_context": {},
 	"applied_battle_result_ids": [],
+	"held_seas": {},
 	"korea_unification_victory": false,
 	"korea_player_defeat": false,
 	"turn_resolution_state": {},
@@ -6391,6 +6393,9 @@ func _get_player_attack_block_reason(target_city_id: String) -> String:
 	var unlock_block_reason := _get_player_naval_siege_attack_unlock_block_reason_mvp(source_city_id, target_city_id)
 	if not unlock_block_reason.is_empty():
 		return unlock_block_reason
+	var sea_block_reason := WORLDMAP_SEA_BATTLE.block_reason(_player_state, source_city_id, target_city_id)
+	if not sea_block_reason.is_empty():
+		return sea_block_reason
 	if _get_available_player_attack_main_hero_ids(source_city_id).is_empty():
 		return "출전 가능한 장수가 없습니다."
 	var source_troops := _get_city_troops_for_battle_context(source_city_id)
@@ -6555,6 +6560,7 @@ func _confirm_player_attack_deployment(deployment: Dictionary) -> void:
 	battle_context["scenario_id"] = str(_player_state.get("active_scenario_id", "korea_mvp"))
 	battle_context["player_faction_id"] = _get_current_player_faction_id()
 	battle_context["result_return_destination"] = "res://WorldMap.tscn"
+	battle_context = WORLDMAP_SEA_BATTLE.prepare(battle_context, _player_state, WorldMapEmptyCityMilitia.is_militia_city(self, target_city_id))
 	var departure := _ensure_player_attack_deployment_service().apply_departure(battle_context, selected_hero_ids, supply_cost)
 	if not bool(departure.get("ok", false)):
 		_set_save_management_status(_format_player_attack_deployment_error(departure))
@@ -7080,6 +7086,7 @@ func _apply_returned_battle_result_mvp(result: Dictionary) -> void:
 	if not bool((result["_settlement_report"] as Dictionary).get("ok", false)) and str(settlement_plan.get("result_kind", "")) != INVASION_RESULT_UNKNOWN:
 		_set_save_management_status(_format_battle_settlement_rejection(result["_settlement_report"] as Dictionary))
 		return
+	WORLDMAP_SEA_BATTLE.settle(result, _player_state)
 	if str(settlement_plan.get("settlement_profile", "standard")) == "standard" and bool((result["_settlement_report"] as Dictionary).get("ok", false)):
 		_rebuild_occupation_runtime_indexes_mvp()
 		(result["_settlement_report"] as Dictionary)["indexes_rebuilt"] = true
@@ -7184,7 +7191,7 @@ func _apply_t02_player_attack_result(result: Dictionary) -> void:
 	_refresh_city_info_attack_action_state(target_city_id)
 	var result_kind := str(plan.get("result_kind", ""))
 	var attacker_won := result_kind == INVASION_RESULT_ATTACKER_WIN
-	var outcome_label := "점령 성공" if attacker_won else ("후퇴" if result_kind == INVASION_RESULT_RETREAT or str(result.get("result_reason", "")) == "retreat" else ("30턴 제한 패배" if str(result.get("result_reason", "")) == "turn_limit" else "공격 패배"))
+	var outcome_label := "점령 성공" if attacker_won else "해전 승리" if bool(result.get("sea_won", false)) else ("후퇴" if result_kind == INVASION_RESULT_RETREAT or str(result.get("result_reason", "")) == "retreat" else ("30턴 제한 패배" if str(result.get("result_reason", "")) == "turn_limit" else "공격 패배"))
 	_set_save_management_status("%s · 정상병 %d / 부상병 %d / 전사 %d / 이탈 %d" % [outcome_label, healthy, wounded, int(result.get("attacker_dead", 0)), int(result.get("attacker_deserters", 0))])
 	var result_lines: Array[String] = [
 		"정상병 %d · 부상병 %d · 전사 %d · 이탈 %d" % [healthy, wounded, int(result.get("attacker_dead", 0)), int(result.get("attacker_deserters", 0))],
@@ -7200,6 +7207,8 @@ func _apply_t02_player_attack_result(result: Dictionary) -> void:
 			result_lines.append("적 장수 %d명이 인접한 적 도시로 피신했습니다." % int(disposition.get("escaped_count", 0)))
 		if bool(disposition.get("faction_defeated", false)):
 			result_lines.append("%s가 멸망했습니다." % _format_faction_label(str(disposition.get("defeated_faction_id", ""))))
+	if bool(result.get("sea_won", false)):
+		result_lines.append("%s로 가는 바다는 이제 우리 바다입니다. 다음 턴부터 포구에 상륙할 수 있습니다." % _format_city_name_by_id(target_city_id, target_city_id))
 	if bool(_player_state.get("korea_unification_victory", false)):
 		result_lines.append("한반도 네 도시를 모두 장악했습니다. T05 승리 화면 연결 대기 중입니다.")
 	_show_post_battle_result_summary({"message_title": outcome_label, "message_lines": result_lines})
