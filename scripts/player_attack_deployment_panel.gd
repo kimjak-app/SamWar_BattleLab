@@ -455,6 +455,10 @@ func _fill_sensibly() -> void:
 			left -= given
 	var total := 0
 	for hero_id in chosen:
+		if pool > 0 and int(share[hero_id]) <= 0:
+			# Fewer soldiers than commanders: one without a soldier stays home (the game refuses to send him).
+			(_hero_controls[hero_id]["check"] as CheckBox).button_pressed = false
+			continue
 		(_hero_controls[hero_id]["spin"] as SpinBox).value = float(share[hero_id])
 		total += int(share[hero_id])
 	if not _is_defense_deployment():
@@ -801,6 +805,8 @@ func _refresh_state() -> void:
 		var spin := controls.get("spin", null) as SpinBox
 		if check == null or spin == null or not check.button_pressed:
 			continue
+		if int(spin.value) <= 0 and total_troops > 0:
+			warnings.append("%s에게 병력을 1명 이상 주거나 선택을 풀어 주세요." % _get_hero_display_name(hero_id))
 		var command_limit := maxi(0, int(controls.get("command_limit", 0)))
 		if int(spin.value) > command_limit:
 			warnings.append("%s 병력이 지휘한계를 초과했습니다." % _get_hero_display_name(hero_id))

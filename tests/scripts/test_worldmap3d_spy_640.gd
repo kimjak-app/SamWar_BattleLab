@@ -49,6 +49,28 @@ func _verify(tag:String)->void:
 	_check(panel.chance_value.text=="%d%%"%int(val.success_chance),tag+" actual chance")
 	_check(panel.risk_value.text=="%d%%"%int(val.detection_chance),tag+" actual detection")
 	_check(panel.escape_value.text=="%d%%"%int(val.escape_chance),tag+" actual escape")
+func _public_people()->void:
+	var city:Dictionary=w.call("_get_city_hud_entry",panel.city_id);var before:=str(city.governor_id)
+	var lord:=WorldMapFactionNames.ruler_label(panel.selected_faction)
+	_check(not lord.is_empty() and panel.ruler_name.text=="군주 "+lord and panel.ruler_face.visible,"ruler known without spying "+panel.ruler_name.text)
+	_check(panel.governor_name.text=="태수 "+hud.known_governor_name(panel.city_id) and panel.governor_face.visible and not hud.known_governor_name(panel.city_id).is_empty(),"governor known without spying "+panel.governor_name.text)
+	# An old report must not keep an old governor on screen: this one names the first, the city has another, then none.
+	var payload:Dictionary={"governor":before,"troops":200}
+	var report:={"turn":1,"fields":["governor","troops"],"payload":payload}
+	var state:Dictionary=w.get("_player_state")
+	if not state.has("city_intel"):state["city_intel"]={}
+	var store:Dictionary=state.city_intel;store[panel.city_id]=report
+	for id in (w.get("_hero_runtime_states") as Dictionary):
+		if str(id)!=before:city.governor_id=str(id);break
+	panel.call("_refresh")
+	_check(panel.snapshot_values[0].text=="200","the old report is the one on screen "+panel.snapshot_values[0].text)
+	var now:=str(w.call("_get_hero_entry",city.governor_id).get("name",""))
+	_check(not now.is_empty() and panel.governor_name.text=="태수 "+now and panel.snapshot_values[4].text==now,"present governor over the old report "+panel.governor_name.text)
+	city.governor_id="";panel.call("_refresh")
+	_check(panel.governor_name.text=="태수 없음" and panel.snapshot_values[4].text=="없음" and not panel.governor_face.visible,"dismissed governor is gone "+panel.governor_name.text)
+	city.governor_id=before
+	store.erase(panel.city_id)
+	panel.call("_refresh")
 func _run()->void:
 	root.size=Vector2i(1920,1080)
 	WorldMap3DSettings.path="user://spy640.cfg";WorldMap3DSettings.set_wants_3d(true)
@@ -58,7 +80,7 @@ func _run()->void:
 	_check(current_scene.get_node("Panel").visible and not current_scene.get_node("TitleMenu").visible,"actual title enters existing faction selection")
 	await _click(current_scene.get_node("Panel/Margin/VBox/HanseongButton").get_global_rect().get_center());await _frames(20)
 	w=current_scene;hud=w.get_node("TopNavCanvas/TopNav/Hud623");router=hud.nav.menu_router;panel=hud.intel_window
-	await _open();_verify("1920");await _capture("SPY640_gather_1920")
+	await _open();_verify("1920");await _capture("SPY640_gather_1920");_public_people()
 	var first:=_selected()
 	for id in panel.SPY_ACTIONS:
 		await _click(panel.action_buttons[id].get_global_rect().get_center())

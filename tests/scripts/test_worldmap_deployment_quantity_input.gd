@@ -108,6 +108,21 @@ func _run() -> void:
 	await process_frame
 	print("LAYOUT: ", root.size, " ", panel.get_global_rect())
 	_check(panel.get_global_rect().end.x <= root.size.x and panel.get_global_rect().end.y <= root.size.y, "panel fits test viewport")
+	# 752: fewer soldiers than chosen commanders. "Fill sensibly" must not leave a chosen one without soldiers.
+	var few := _payload()
+	few.source_troops = 2
+	few.max_deployable_troops = 1
+	panel.call("open", few)
+	await process_frame
+	for id in ["h1", "h2"]: (panel._hero_controls[id]["check"] as CheckBox).button_pressed = true
+	(panel._hero_controls["h1"]["spin"] as SpinBox).value = 1
+	(panel._hero_controls["h2"]["spin"] as SpinBox).value = 0
+	_check(panel._confirm_button.disabled and panel._button_hint_label.text.contains("1명 이상"), "a chosen commander without soldiers blocks the sortie")
+	panel._fill_sensibly()
+	var left: Array = []
+	for id in ["h1", "h2"]:
+		if (panel._hero_controls[id]["check"] as CheckBox).button_pressed: left.append(int((panel._hero_controls[id]["spin"] as SpinBox).value))
+	_check(left == [1] and not panel._confirm_button.disabled, "filling with one soldier leaves one commander and can be sent %s %s" % [left, panel._button_hint_label.text])
 	panel.queue_free()
 	await process_frame
 	print("DEPLOYMENT_QUANTITY: %d/%d passed" % [_checks - _failed, _checks])

@@ -40,6 +40,7 @@ var legacy:Button
 var send_button:Button
 var player_label:Label
 var center_portrait:TextureRect
+var governor_face:TextureRect
 var center_crest:TextureRect
 var center_disc:Panel
 var trade_threshold_marker:ColorRect
@@ -154,6 +155,16 @@ func _right_text(parent:Node,key:String,t:String,at:Vector2,dim:Vector2,sz:int,c
 func _heading(parent:Node,key:String,t:String,y:float,w:float)->Label:
 	var l:=_text(parent,key,t,Vector2(18,y),Vector2(w-36,40),27,Color("#ffe3a3"),true);_line(parent,Vector2(0,y+46),w);return l
 
+## A round head in an existing slot; no hero, no picture.
+func _set_face(slot:TextureRect,hero:Dictionary)->void:
+	var face:AtlasTexture=_headshot(hero) if not hero.is_empty() else null
+	slot.texture=face;slot.visible=face!=null
+	if face==null:return
+	var round_crop:=_round_material.duplicate() as ShaderMaterial
+	round_crop.set_shader_parameter("atlas_origin",face.region.position/face.atlas.get_size())
+	round_crop.set_shader_parameter("atlas_scale",face.region.size/face.atlas.get_size())
+	slot.material=round_crop
+
 func _headshot(hero:Dictionary)->Texture2D:
 	var source:=WorldMapHeroPortraitHelper.load_hero_face_texture(hero)
 	if source==null:return null
@@ -202,6 +213,7 @@ func _build()->void:
 	center_faction=_text(_center,"Faction","",Vector2(61,720),Vector2(548,44),25,Color("#e9cd88"),true);_shadow(center_faction)
 	center_name=_text(_center,"Representative","",Vector2(61,764),Vector2(550,72),57,IVORY,true);_shadow(center_name,4)
 	center_city=_text(_center,"City","",Vector2(61,837),Vector2(550,40),24,IVORY,true);_shadow(center_city)
+	governor_face=_art(_center,"GovernorFace",null,Vector2(63,840),Vector2(42,42),true)
 	center_help=_text(_center,"TargetHint","",Vector2(61,884),Vector2(550,56),20,MUTED);center_help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var rail:=ColorRect.new();rail.name="RelationTrack";rail.position=Vector2(61,962);rail.size=Vector2(500,10);rail.color=Color("#34454a");rail.mouse_filter=MOUSE_FILTER_IGNORE;_center.add_child(rail)
 	center_bar=ColorRect.new();center_bar.name="RelationFill";center_bar.position=rail.position;center_bar.size=Vector2(0,10);center_bar.color=GOLD;center_bar.mouse_filter=MOUSE_FILTER_IGNORE;_center.add_child(center_bar)
@@ -449,23 +461,19 @@ func _refresh_center()->void:
 	center_relation.text="관계 %d"%int(_relation.get("score",0)) if not target.is_empty() else ""
 	center_bar.size.x=500.0*clampf(float(_relation.get("score",0))/100.0,0.0,1.0)
 	var st:=str(_relation.get("status",""));center_bar.color=GREEN if st=="allied" else (WARN if st in ["hostile","suspended"] else GOLD)
-	var hero:Dictionary={}
-	# Preserve the already-approved enemy city intel visibility gate.
+	# Who rules and who governs is common knowledge and always the present one (김작 12-26); only strength needs spying.
+	var lord:Dictionary={};var governor:Dictionary={}
 	if not target.is_empty():
-		var record:Dictionary=hud.right.call("_get_enemy_city_intel",city_id)
-		var fields:Array[String]=hud.right.call("_get_enemy_city_intel_fields",record)
-		var payload:Dictionary=hud.right.call("_get_enemy_city_intel_payload",record)
-		if bool(hud.right.call("_has_enemy_intel_payload_for_field",fields,payload,"governor")):
-			var id:=str(payload.get("governor",""))
-			if not id.is_empty():hero=world_map.call("_get_hero_entry",id)
-		center_help.text=STATUS.format_diplomacy_relation_status_for_ui(st)+( "" if hero.is_empty() else " · 정탐 기록 기준")
+		lord=world_map.call("_get_hero_entry",WorldMapFactionNames.ruler_hero_id(target));governor=hud.known_governor(city_id)
+		center_help.text=STATUS.format_diplomacy_relation_status_for_ui(st)
 	else:center_help.text="왼쪽 목록에서 외교 대상 세력을 선택하세요."
-	center_name.text=str(hero.get("display_name",hero.get("name",_label_faction(target)))) if not target.is_empty() else "외교 대상"
-	center_faction.visible=not hero.is_empty()
-	if not hero.is_empty():center_city.text=_label_city(city_id)+" 태수"
-	elif not target.is_empty():
-		var lord:=WorldMapFactionNames.ruler_label(target);var governor:String=hud.known_governor_name(city_id)
-		center_city.text=("" if lord.is_empty() else "군주 "+lord+" · ")+_label_city(city_id)+" 태수 "+("없음" if governor.is_empty() else governor)
+	var hero:=lord
+	var lord_name:=WorldMapFactionNames.ruler_label(target) if not target.is_empty() else ""
+	center_name.text="외교 대상" if target.is_empty() else (_label_faction(target) if lord_name.is_empty() else lord_name)
+	center_faction.visible=not lord_name.is_empty()
+	if not target.is_empty():center_city.text=_label_city(city_id)+" 태수 "+(str(governor.get("name","")) if not governor.is_empty() else "없음")
+	_set_face(governor_face,governor)
+	center_city.position.x=117.0 if governor_face.visible else 61.0
 	trade_threshold_marker.visible=not target.is_empty() and trade_threshold>0
 	trade_threshold_hint.visible=trade_threshold_marker.visible
 	var key:=target+":"+str(hero.get("hero_id",hero.get("id","")))

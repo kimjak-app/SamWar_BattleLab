@@ -52,12 +52,21 @@ func _view(tag:String)->void:
 		_check(panel.officer_buttons.has(str(row.hero_id)) and panel.officer_values[str(row.hero_id)].text=="정치 %d"%WorldMapOfficerDispatch.stat(row.hero,"politics"),tag+" actual politics "+str(row.hero_id))
 	_check(not w.get_node("WorldMapUI/TurnEndCompass").visible,tag+" turn hidden")
 	_check(not panel.selected_faction.is_empty() and panel.city_id==_selected() and panel.selected_faction==_owner(_selected()),tag+" real target")
-	# Existing intel gate must not accidentally expose target's hidden governor.
-	var record:Dictionary=hud.right.call("_get_enemy_city_intel",_selected())
-	var fields:Array[String]=hud.right.call("_get_enemy_city_intel_fields",record)
-	var payload:Dictionary=hud.right.call("_get_enemy_city_intel_payload",record)
-	if not bool(hud.right.call("_has_enemy_intel_payload_for_field",fields,payload,"governor")):
-		_check(not panel.center_portrait.visible and panel.center_crest.visible and panel.center_disc.visible and panel.center_name.text==panel._label_faction(panel.selected_faction) and panel.center_city.text.contains(" 태수 "+hud.known_governor_name(panel.city_id)) and not hud.known_governor_name(panel.city_id).is_empty(),tag+" governor known without spying (김작 12-26)")
+	# Ruler and governor are public and always the present ones (김작 12-26); only numbers need spying.
+	var lord:=WorldMapFactionNames.ruler_label(panel.selected_faction);var governor:Dictionary=hud.known_governor(panel.city_id)
+	_check(not lord.is_empty() and panel.center_name.text==lord and panel.center_portrait.visible and not panel.center_crest.visible,tag+" present ruler name and portrait without spying")
+	_check(not governor.is_empty() and panel.center_city.text.ends_with(" 태수 "+str(governor.name)) and panel.governor_face.visible,tag+" present governor name and portrait without spying")
+## An old report names the first governor; the city then gets another one, then none.
+func _governor_changes()->void:
+	var city:Dictionary=w.call("_get_city_hud_entry",panel.city_id);var before:=str(city.governor_id);var other:=""
+	for id in (w.get("_hero_runtime_states") as Dictionary):
+		if str(id)!=before:other=str(id);break
+	city.governor_id=other;panel.call("_refresh_center")
+	var name_now:=str(w.call("_get_hero_entry",other).get("name",""))
+	_check(not name_now.is_empty() and panel.center_city.text.ends_with(" 태수 "+name_now) and panel.governor_face.visible,"new governor shown at once "+panel.center_city.text)
+	city.governor_id="";panel.call("_refresh_center")
+	_check(panel.center_city.text.ends_with(" 태수 없음") and not panel.governor_face.visible,"dismissed governor is gone "+panel.center_city.text)
+	city.governor_id=before;panel.call("_refresh_center")
 func _actual_validation(id:String)->Dictionary:
 	var old:=WorldMapEnvoyMission.requested_officer_id
 	WorldMapEnvoyMission.requested_officer_id=panel.selected_officer_id
@@ -113,6 +122,7 @@ func _run()->void:
 	_check(panel.judgement_result.text==str(ctx.get("acceptance_score")) and panel.judgement_explanation.text.contains(str(SERVICE.ALLIANCE_ACCEPTANCE_THRESHOLD)),"authoritative alliance acceptance score and threshold")
 	_check(not first.is_empty() and first!=second,"actual second officer selected")
 	await _capture("DIP640_alliance_1920")
+	_governor_changes()
 	root.size=Vector2i(1280,720);await _frames(6);_view("1280")
 	_check(panel.selected_action=="alliance_proposal" and panel.selected_officer_id==second,"resize preserves action and envoy")
 	# Exercise actual scrolling: full four-row viewport, no half-row after one wheel step.

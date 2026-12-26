@@ -1151,9 +1151,12 @@ func _ruler_face(hero: Dictionary) -> Texture2D:
 	return _icon_cache[key]
 
 ## Who rules a country and who governs a city is known without spying (김작 12-26); only strength needs it.
-func known_governor_name(cid: String) -> String:
+func known_governor(cid: String) -> Dictionary:
 	var id := str(world_map.call("_get_city_hud_entry",cid).get("governor_id",""))
-	return "" if id.is_empty() or id=="<null>" else str(world_map.call("_get_hero_entry",id).get("name",""))
+	return {} if id.is_empty() or id=="<null>" else world_map.call("_get_hero_entry",id)
+
+func known_governor_name(cid: String) -> String:
+	return str(known_governor(cid).get("name",""))
 
 func _city_ruler_text(e: Dictionary, own: bool) -> String:
 	var ruler_name := "" if own or _owner(e).is_empty() else WorldMapFactionNames.ruler_label(_owner(e))

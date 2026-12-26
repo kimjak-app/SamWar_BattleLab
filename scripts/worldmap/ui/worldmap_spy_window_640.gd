@@ -20,6 +20,9 @@ var city_disc:Panel
 var city_crest:TextureRect
 var city_title:Label
 var nation_title:Label
+var ruler_face:TextureRect
+var ruler_name:Label
+var governor_name:Label
 var report_status:Label
 var chance_caption:Label
 var chance_bar:ColorRect
@@ -55,6 +58,9 @@ func _build()->void:
 	city_crest=_art(city_disc,"Crest",null,Vector2(12,12),Vector2(60,60))
 	city_title=_text(_center,"CityName","",Vector2(211,713),Vector2(355,70),58,IVORY,true);_shadow(city_title,4)
 	nation_title=_text(_center,"Nation","",Vector2(213,785),Vector2(355,42),25,GOLD,true)
+	# Ruler and governor are common knowledge (김작 12-26): always the present ones, spied or not.
+	ruler_face=_art(_center,"RulerFace",null,Vector2(102,612),Vector2(84,84),true);ruler_name=_text(_center,"RulerName","",Vector2(196,636),Vector2(140,36),22,IVORY,true);_shadow(ruler_name)
+	governor_face=_art(_center,"GovernorFace",null,Vector2(344,612),Vector2(84,84),true);governor_name=_text(_center,"GovernorName","",Vector2(438,636),Vector2(150,36),22,IVORY,true);_shadow(governor_name)
 	_line(_center,Vector2(62,853),520)
 	for i in range(6):
 		var x:=62.0+i*87.0
@@ -229,7 +235,6 @@ func _snapshot(id:String)->void:
 			if res.has("rice") and res.has("barley") and res.has("seafood") and not unknown.has("resources.rice") and not unknown.has("resources.barley") and not unknown.has("resources.seafood"):vals[1]=_count(int(res.rice)+int(res.barley)+int(res.seafood))
 			if res.has("gold") and not unknown.has("resources.gold"):vals[2]=_count(int(res.gold))
 	if presenter.call("has_enemy_intel_payload",fields,payload,"loyalty"):vals[3]=str(payload.loyalty)
-	if presenter.call("has_enemy_intel_payload",fields,payload,"governor"):vals[4]=str(world_map.call("_format_hero_name_by_id",str(payload.governor),"?"))
 	if presenter.call("has_enemy_intel_payload",fields,payload,"heroes"):vals[5]=str((payload.heroes as Array).size())+"명"
 	for i in range(6):
 		snapshot_values[i].text=str(vals[i]);snapshot_values[i].tooltip_text=str(vals[i]);snapshot_values[i].add_theme_color_override("font_color",MUTED if vals[i]=="?" else IVORY)
@@ -276,6 +281,11 @@ func _refresh()->void:
 	city_title.text=_label_city(city_id) if valid_target else "대상 선택";nation_title.text=_label_faction(selected_faction) if valid_target else ""
 	city_disc.visible=valid_target
 	city_disc.add_theme_stylebox_override("panel",_box(_faction_color(selected_faction).darkened(.15),GOLD,42))
+	var lord:Dictionary=world_map.call("_get_hero_entry",WorldMapFactionNames.ruler_hero_id(selected_faction)) if valid_target else {}
+	var governor:Dictionary=hud.known_governor(city_id) if valid_target else {}
+	var lord_name:=WorldMapFactionNames.ruler_label(selected_faction) if valid_target else ""
+	_set_face(ruler_face,lord);ruler_name.text="군주 "+lord_name if not lord_name.is_empty() else ""
+	_set_face(governor_face,governor);governor_name.text=("태수 "+(str(governor.get("name","")) if not governor.is_empty() else "없음")) if valid_target else ""
 	if valid_target:hud.dress_crest(city_disc,city_crest,selected_faction,84.0)
 	else:city_crest.texture=null
 	if valid_target:

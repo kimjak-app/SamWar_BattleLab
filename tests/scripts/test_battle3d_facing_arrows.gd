@@ -20,6 +20,9 @@ func settle(lab, b) -> void:
 		if b.is_demo_animating or lab._enemy_presentation_busy() or lab._presentation_busy(): continue
 		if b.current_phase in ["ally_turn", "facing_select"] or not lab.battle_result.is_empty(): break
 	for i in range(3): await process_frame
+	# The turn's camera centring (0.35 s) moves the board under the pointer: a screen point read while it runs is
+	# another cell a few frames later, so a slow machine clicked beside the move cell. Click once the camera rests.
+	while is_instance_valid(h.shell.camera_tween) and h.shell.camera_tween.is_running(): await process_frame
 
 func push(at: Vector2, kind: String) -> void:
 	var e: InputEvent
