@@ -4,7 +4,15 @@ extends PanelContainer
 signal deployment_confirmed(deployment: Dictionary)
 signal deployment_cancelled()
 
-const UI163_PANEL := preload("res://assets/worldmap/ui/ui163/lacquer_panel.tres")
+const BODY := preload("res://assets/ui/worldmap/confirmed623/rev625/Pretendard-Bold.otf")
+const SERIF := preload("res://assets/font/noto_serif_kr/NotoSerifKR-Bold.otf")
+const CRAFT := "res://assets/ui/worldmap/crafted/"
+const GOLD := Color("#c0a56a")
+const IVORY := Color("#fff6df")
+const MUTED := Color("#a8b8b9")
+const GREEN := Color("#8fe0a8")
+const WARN := Color("#f1a38c")
+const UNIT_KO := {"infantry": "보병", "archer": "궁병", "gunner": "총병", "gun": "총병", "cavalry": "기병", "horse_archer": "궁기병", "support": "지원"}
 const QuantityDialog := preload("res://scripts/deployment_quantity_dialog.gd")
 const SupplyCalculator := preload("res://scripts/t02/expedition_supply_calculator.gd")
 
@@ -15,7 +23,7 @@ var _title_label: Label
 var _city_label: Label
 var _allocation_summary_label: Label
 var _hero_list: VBoxContainer
-var _cargo_row: HBoxContainer
+var _cargo_row: Control
 var _food_type_option: OptionButton
 var _gold_spin: SpinBox
 var _food_spin: SpinBox
@@ -29,16 +37,44 @@ var _quantity_target: SpinBox
 var _quantity_button: Button
 var _unapplied_food_amount := -1
 
+# The full-screen window: laid out for 1920 x 1080, drawn at the screen's own size.
+var _canvas: Control
+var _backdrop: ColorRect
+var _left: Control
+var _center: Control
+var _right: Control
+var _footer: Control
+var _portrait: TextureRect
+var _portrait_material: ShaderMaterial
+var _round_material: ShaderMaterial
+var _hero_title: Label
+var _troops_big: Label
+var _remain_big: Label
+var _remain_caption: Label
+var _source_disc: Panel
+var _target_disc: Panel
+var _source_label: Label
+var _target_label: Label
+var _source_note: Label
+var _target_note: Label
+var _endurance_label: Label
+var _hero_heading: Label
+var _fill_button: Button
+var _caption: Label
+var _food_buttons: Array[Button] = []
+var _food_icon: TextureRect
+var _focus_hero_id := ""
+
 
 func _ready() -> void:
 	visible = false
-	custom_minimum_size = Vector2(560.0, 390.0)
-	size = custom_minimum_size
-	position = Vector2(12.0, 12.0)
 	z_index = 320
-	add_theme_stylebox_override("panel", UI163_PANEL)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	get_viewport().size_changed.connect(_clamp_to_viewport)
 	_build_layout()
+	_clamp_to_viewport()
 
 
 func open(payload: Dictionary) -> void:
@@ -59,99 +95,374 @@ func close() -> void:
 	_hero_controls.clear()
 
 
+func _box(color: Color, border := GOLD, radius := 8) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(radius)
+	style.corner_detail = clampi(6 + radius / 4, 8, 32)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	return style
+
+
+func _text(parent: Node, text: String, at: Vector2, dims: Vector2, font_size: int, color := IVORY, serif := false, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.position = at
+	label.size = dims
+	label.horizontal_alignment = align
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_override("font", SERIF if serif else BODY)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	parent.add_child(label)
+	return label
+
+
+func _rule(parent: Node, at: Vector2, width: float) -> void:
+	var line := ColorRect.new()
+	line.color = Color(.75, .65, .39, .55)
+	line.position = at
+	line.size = Vector2(width, 1.5)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(line)
+
+
+func _heading(parent: Node, text: String, y: float, width: float) -> Label:
+	var label := _text(parent, text, Vector2(18, y), Vector2(width - 36, 40), 27, Color("#ffe3a3"), true)
+	_rule(parent, Vector2(0, y + 46), width)
+	return label
+
+
+func _style_button(button: Button, radius := 8, font_size := 22) -> void:
+	button.add_theme_font_override("font", BODY)
+	button.add_theme_font_size_override("font_size", font_size)
+	button.add_theme_color_override("font_color", IVORY)
+	button.add_theme_color_override("font_hover_color", IVORY)
+	button.add_theme_color_override("font_pressed_color", IVORY)
+	button.add_theme_color_override("font_disabled_color", MUTED.darkened(.25))
+	button.add_theme_stylebox_override("normal", _box(Color("#1a333c"), GOLD, radius))
+	button.add_theme_stylebox_override("hover", _box(Color("#294d57"), GOLD, radius))
+	button.add_theme_stylebox_override("pressed", _box(Color("#66522f"), GOLD, radius))
+	button.add_theme_stylebox_override("disabled", _box(Color(.035, .065, .075, .8), Color(.34, .39, .38, .5), radius))
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
+
+func _art(parent: Node, texture: Texture2D, at: Vector2, dims: Vector2, circle := false) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if circle else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.texture = texture
+	rect.position = at
+	rect.size = dims
+	if circle:
+		rect.material = _round_material
+	parent.add_child(rect)
+	return rect
+
+
+func _group(at: Vector2, dims: Vector2) -> Control:
+	var group := Control.new()
+	group.position = at
+	group.size = dims
+	group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.add_child(group)
+	return group
+
+
+## The knob, the filled bar and the trough shared by every slider of this window.
+func _style_slider(slider: HSlider) -> void:
+	var trough := _box(Color(.10, .16, .17, .95), Color(.29, .34, .34, .8), 5)
+	trough.set_content_margin_all(3)
+	var filled := _box(Color("#bd9c52"), Color("#bd9c52"), 5)
+	filled.set_content_margin_all(3)
+	var lit := _box(Color("#e3c46f"), Color("#e3c46f"), 5)
+	lit.set_content_margin_all(3)
+	slider.add_theme_stylebox_override("slider", trough)
+	slider.add_theme_stylebox_override("grabber_area", filled)
+	slider.add_theme_stylebox_override("grabber_area_highlight", lit)
+	var knob := _knob()
+	for state in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		slider.add_theme_icon_override(state, knob)
+
+
+static var _knob_texture: Texture2D
+static var _check_on: Texture2D
+static var _check_off: Texture2D
+
+
+static func _svg(source: String, scale := 1.0) -> Texture2D:
+	var image := Image.new()
+	image.load_svg_from_string(source, scale)
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+static func _knob() -> Texture2D:
+	if _knob_texture == null:
+		_knob_texture = _svg('<svg width="24" height="24" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="g" cx="35%" cy="30%"><stop stop-color="#fff8d8"/><stop offset="1" stop-color="#c3a35e"/></radialGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#g)" stroke="#5b4a26" stroke-width="1.2"/></svg>')
+	return _knob_texture
+
+
 func _build_layout() -> void:
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 12)
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_right", 12)
-	margin.add_theme_constant_override("margin_bottom", 10)
-	add_child(margin)
+	var round_shader := Shader.new()
+	round_shader.code = "shader_type canvas_item; uniform vec2 atlas_origin=vec2(0.0); uniform vec2 atlas_scale=vec2(1.0); void fragment(){vec4 c=COLOR;float d=distance((UV-atlas_origin)/atlas_scale,vec2(.5));float w=max(fwidth(d),.0005);c.a*=1.0-smoothstep(.49-w,.49+w,d);COLOR=c;}"
+	_round_material = ShaderMaterial.new()
+	_round_material.shader = round_shader
+	if _check_on == null:
+		_check_off = _svg('<svg width="34" height="34" xmlns="http://www.w3.org/2000/svg"><circle cx="17" cy="17" r="14.5" fill="#0d1d23" stroke="#8d7d56" stroke-width="1.6"/></svg>')
+		_check_on = _svg('<svg width="34" height="34" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ecd08a"/><stop offset="1" stop-color="#a9874a"/></linearGradient></defs><circle cx="17" cy="17" r="14.5" fill="url(#g)" stroke="#fff0c4" stroke-width="1.4"/><path d="M10.5 17.5 l4.6 4.8 L24 12.4" fill="none" stroke="#1b2a2e" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+	# PanelContainer resets the scale of its own children, so the scaled sheet sits inside a plain holder.
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(holder)
+	_backdrop = ColorRect.new()
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var wash := Shader.new()
+	wash.code = "shader_type canvas_item;uniform sampler2D screen_tex:hint_screen_texture,filter_linear_mipmap;void fragment(){vec3 map=textureLod(screen_tex,SCREEN_UV,4.0).rgb;float mid=smoothstep(.20,.43,UV.x)*(1.0-smoothstep(.52,.66,UV.x));vec3 ink=vec3(.027,.065,.079);COLOR=vec4(mix(ink,map*.32,mid*.72),1.0);}"
+	var wash_material := ShaderMaterial.new()
+	wash_material.shader = wash
+	_backdrop.material = wash_material
+	holder.add_child(_backdrop)
+	_canvas = Control.new()
+	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(_canvas)
 
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 8)
-	margin.add_child(content)
+	_center = _group(Vector2(490, 0), Vector2(720, 1080))
+	var fade := Shader.new()
+	fade.code = "shader_type canvas_item;uniform bool opaque_fallback=false;void fragment(){vec4 c=COLOR;float edge=smoothstep(0.0,.06,UV.x)*(1.0-smoothstep(.94,1.0,UV.x));if(opaque_fallback){edge=smoothstep(0.0,.18,UV.x)*(1.0-smoothstep(.82,1.0,UV.x))*smoothstep(0.0,.13,UV.y);}c.a*=edge*(1.0-smoothstep(.66,.97,UV.y));COLOR=c;}"
+	_portrait_material = ShaderMaterial.new()
+	_portrait_material.shader = fade
+	_portrait = _art(_center, null, Vector2(0, 55), Vector2(720, 860))
+	_portrait.material = _portrait_material
+	_hero_title = _text(_center, "", Vector2(40, 735), Vector2(640, 52), 34, IVORY, true)
+	_text(_center, "나가는 병력", Vector2(42, 795), Vector2(260, 30), 20, MUTED)
+	_troops_big = _text(_center, "", Vector2(40, 822), Vector2(300, 84), 62)
+	_remain_caption = _text(_center, "성에 남는 병력", Vector2(372, 795), Vector2(260, 30), 20, MUTED)
+	_remain_big = _text(_center, "", Vector2(370, 822), Vector2(320, 84), 62, GREEN)
+	_allocation_summary_label = _text(_center, "", Vector2(42, 908), Vector2(640, 34), 20, MUTED)
 
-	_title_label = Label.new()
-	_title_label.text = "출정 준비"
-	_title_label.add_theme_font_size_override("font_size", 20)
-	_title_label.add_theme_color_override("font_color", Color(0.96, 0.88, 0.62, 1.0))
-	content.add_child(_title_label)
+	_left = _group(Vector2(34, 0), Vector2(440, 1080))
+	_title_label = _text(_left, "출진", Vector2(0, 28), Vector2(400, 54), 38, IVORY, true)
+	_city_label = _text(_left, "", Vector2(2, 84), Vector2(430, 32), 20, MUTED)
+	_heading(_left, "어디로 가나", 150, 440)
+	_source_disc = _disc(_left, Vector2(18, 216), 72)
+	_source_label = _text(_left, "", Vector2(106, 214), Vector2(320, 42), 28, IVORY, true)
+	_source_note = _text(_left, "", Vector2(106, 254), Vector2(320, 32), 19, MUTED)
+	_text(_left, "↓", Vector2(38, 290), Vector2(40, 40), 26, GOLD)
+	_target_disc = _disc(_left, Vector2(18, 332), 72)
+	_target_label = _text(_left, "", Vector2(106, 330), Vector2(320, 42), 28, IVORY, true)
+	_target_note = _text(_left, "", Vector2(106, 370), Vector2(320, 32), 19, MUTED)
 
-	_city_label = Label.new()
-	_city_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_city_label.add_theme_font_size_override("font_size", 16)
-	content.add_child(_city_label)
-
-
-	_allocation_summary_label = Label.new()
-	_allocation_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_allocation_summary_label.add_theme_color_override("font_color", Color(0.82, 0.92, 1.0, 1.0))
-	content.add_child(_allocation_summary_label)
-
-	var hero_title := Label.new()
-	hero_title.text = "출전 장수"
-	hero_title.add_theme_font_size_override("font_size", 14)
-	content.add_child(hero_title)
-
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0.0, 144.0)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content.add_child(scroll)
-
-	_hero_list = VBoxContainer.new()
-	_hero_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_hero_list.add_theme_constant_override("separation", 6)
-	scroll.add_child(_hero_list)
-
-	_cargo_row = HBoxContainer.new()
-	_cargo_row.add_theme_constant_override("separation", 6)
-	content.add_child(_cargo_row)
+	_cargo_row = Control.new()
+	_cargo_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cargo_row.position = Vector2(0, 446)
+	_cargo_row.size = Vector2(440, 480)
+	_left.add_child(_cargo_row)
+	_heading(_cargo_row, "가져갈 것", 0, 440)
 	_food_type_option = OptionButton.new()
 	for food_type in SupplyCalculator.FOOD_TYPES:
 		_food_type_option.add_item(_food_type_label(food_type))
 	_food_type_option.item_selected.connect(_on_food_type_changed)
+	_food_type_option.hide()
 	_cargo_row.add_child(_food_type_option)
-	_gold_spin = _make_cargo_spin("금 ")
-	_food_spin = _make_cargo_spin("식량 ")
-	_salt_spin = _make_cargo_spin("소금 ")
-	for spin: SpinBox in [_gold_spin, _food_spin, _salt_spin]:
-		_add_quantity_field(_cargo_row, spin)
-		if spin == _food_spin:
-			spin.set_meta("quantity_role", "food")
+	_gold_spin = _make_cargo_spin("금")
+	_food_spin = _make_cargo_spin("식량")
+	_salt_spin = _make_cargo_spin("소금")
+	_food_spin.set_meta("quantity_role", "food")
+	_cargo_line(_gold_spin, "gold", 64)
+	_food_icon = _cargo_line(_food_spin, "rice", 154)
+	for index in SupplyCalculator.FOOD_TYPES.size():
+		var pick := Button.new()
+		pick.toggle_mode = true
+		pick.text = _food_type_label(SupplyCalculator.FOOD_TYPES[index])
+		pick.position = Vector2(84 + index * 100, 240)
+		pick.size = Vector2(92, 36)
+		pick.focus_mode = Control.FOCUS_NONE
+		_style_button(pick, 18, 18)
+		pick.pressed.connect(_pick_food.bind(index))
+		_cargo_row.add_child(pick)
+		_food_buttons.append(pick)
+	_cargo_line(_salt_spin, "salt", 290)
+	_rule(_cargo_row, Vector2(0, 384), 440)
+	_endurance_label = _text(_cargo_row, "", Vector2(18, 394), Vector2(404, 60), 21, IVORY)
+	_endurance_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
+	_right = _group(Vector2(1240, 0), Vector2(632, 1080))
+	_hero_heading = _heading(_right, "누가 나갈까", 150, 632)
+	_fill_button = Button.new()
+	_fill_button.text = "알맞게 채우기"
+	_fill_button.position = Vector2(462, 146)
+	_fill_button.size = Vector2(170, 40)
+	_fill_button.focus_mode = Control.FOCUS_NONE
+	_style_button(_fill_button, 20, 19)
+	_fill_button.tooltip_text = "고른 장수에게 병력을 고르게 나누고, 금과 식량과 소금을 싸울 수 있는 만큼 싣습니다."
+	_fill_button.pressed.connect(_fill_sensibly)
+	_right.add_child(_fill_button)
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(0, 198)
+	scroll.size = Vector2(632, 640)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_right.add_child(scroll)
+	_hero_list = VBoxContainer.new()
+	_hero_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hero_list.add_theme_constant_override("separation", 0)
+	scroll.add_child(_hero_list)
 
-	_button_hint_label = Label.new()
+	_footer = _group(Vector2(1240, 0), Vector2(632, 1080))
+	_button_hint_label = _text(_footer, "", Vector2(0, 928), Vector2(300, 90), 19, WARN, false, HORIZONTAL_ALIGNMENT_RIGHT)
 	_button_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_button_hint_label.add_theme_font_size_override("font_size", 11)
-	content.add_child(_button_hint_label)
-
-	var button_row := HBoxContainer.new()
-	button_row.add_theme_constant_override("separation", 8)
-	content.add_child(button_row)
-
-	_confirm_button = Button.new()
-	_confirm_button.text = "출정"
-	_confirm_button.add_theme_color_override("font_color", Color(0.96, 0.88, 0.62))
-	_confirm_button.custom_minimum_size = Vector2(132.0, 34.0)
-	_confirm_button.pressed.connect(_on_confirm_pressed)
-	button_row.add_child(_confirm_button)
-
 	_cancel_button = Button.new()
 	_cancel_button.text = "취소"
-	_cancel_button.custom_minimum_size = Vector2(96.0, 34.0)
+	_cancel_button.position = Vector2(318, 944)
+	_cancel_button.size = Vector2(112, 54)
+	_style_button(_cancel_button, 27, 22)
 	_cancel_button.pressed.connect(_on_cancel_pressed)
-	button_row.add_child(_cancel_button)
+	_footer.add_child(_cancel_button)
+	_confirm_button = Button.new()
+	_confirm_button.position = Vector2(458, 883)
+	_confirm_button.size = Vector2(174, 174)
+	_style_button(_confirm_button, 87)
+	_confirm_button.pressed.connect(_on_confirm_pressed)
+	_footer.add_child(_confirm_button)
+	_art(_confirm_button, load("res://assets/ui/turn_button/sky_1_day.png"), Vector2(6, 6), Vector2(162, 162), true)
+	_art(_confirm_button, load(CRAFT + "ring.png"), Vector2(-1, -1), Vector2(176, 176))
+	_caption = _text(_confirm_button, "출진", Vector2(6, 100), Vector2(162, 53), 34, IVORY, true, HORIZONTAL_ALIGNMENT_CENTER)
+	_caption.add_theme_color_override("font_shadow_color", Color(0, 0, 0, .85))
+	_caption.add_theme_constant_override("shadow_offset_y", 3)
 
 	_confirm_dialog = ConfirmationDialog.new()
-	_confirm_dialog.title = "출정 최종 확인"
+	_confirm_dialog.title = "출진 확인"
 	_confirm_dialog.confirmed.connect(_emit_confirmed_deployment)
+	_confirm_dialog.theme = QuantityDialog.window_theme()
+	_confirm_dialog.ok_button_text = "출진"
+	_confirm_dialog.cancel_button_text = "취소"
 	add_child(_confirm_dialog)
+	for button in [_confirm_dialog.get_ok_button(), _confirm_dialog.get_cancel_button()]:
+		button.custom_minimum_size = Vector2(150, 48)
 
 	_quantity_dialog = QuantityDialog.new()
 	_quantity_dialog.connect("quantity_applied", _apply_quantity)
 	_quantity_dialog.visibility_changed.connect(_on_quantity_visibility_changed)
 	add_child(_quantity_dialog)
+
+
+func _disc(parent: Node, at: Vector2, diameter: float) -> Panel:
+	var disc := Panel.new()
+	disc.position = at
+	disc.size = Vector2.ONE * diameter
+	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(disc)
+	_art(disc, null, Vector2.ZERO, disc.size).name = "Crest"
+	return disc
+
+
+## One supply: picture, slider, and the number that opens the keypad.
+func _cargo_line(spin: SpinBox, icon: String, y: float) -> TextureRect:
+	var picture := _art(_cargo_row, load(CRAFT + "res_" + icon + ".png"), Vector2(18, y + 8), Vector2(52, 52))
+	_text(_cargo_row, spin.prefix.strip_edges(), Vector2(84, y), Vector2(120, 34), 21, IVORY)
+	_add_quantity_field(_cargo_row, spin, "", Rect2(302, y - 2, 120, 38), Rect2(84, y + 42, 338, 26))
+	return picture
+
+
+func _pick_food(index: int) -> void:
+	_food_type_option.select(index)
+	_on_food_type_changed(index)
+
+
+func _world() -> Node:
+	var node := get_parent()
+	while node != null and not node.has_method("_get_city_hud_entry"):
+		node = node.get_parent()
+	return node
+
+
+func _hud() -> Control:
+	var world := _world()
+	return world.get_node_or_null("TopNavCanvas/TopNav/Hud623") as Control if world != null else null
+
+
+func _count(value: int) -> String:
+	return preload("res://scripts/worldmap/ui/worldmap_nation_window_640.gd").format_count(value)
+
+
+func _show_city(city_id: String, disc: Panel) -> String:
+	var world := _world()
+	var hud := _hud()
+	var faction := ""
+	if world != null:
+		faction = str(world.call("_get_city_owner_faction_id_for_trade_display", city_id))
+	disc.visible = not faction.is_empty() and hud != null
+	if disc.visible:
+		disc.add_theme_stylebox_override("panel", _box(Color("#254652"), GOLD, 36))
+		hud.call("dress_crest", disc, disc.get_node("Crest"), faction, disc.size.x)
+	return str(world.call("_format_faction_label", faction)) if world != null and not faction.is_empty() else ""
+
+
+func _focus_hero(hero_id: String) -> void:
+	_focus_hero_id = hero_id
+	for id in _hero_controls:
+		(_hero_controls[id]["row"] as Button).set_pressed_no_signal(id == hero_id)
+	_hero_title.text = _get_hero_display_name(hero_id) if not hero_id.is_empty() else ""
+	var entry := _hero_entry(hero_id)
+	var path := WorldMapHeroPortraitHelper.get_hero_large_portrait_path(entry)
+	var square := path.begins_with("res://assets/heroes/portraits_cutout/")
+	_portrait.texture = WorldMapHeroPortraitHelper.load_hero_large_portrait_texture(entry)
+	_portrait.size = Vector2(720, 720) if square else Vector2(720, 860)
+	_portrait.position.y = WorldMapHeroPortraitHelper.large_portrait_top_y(_portrait.texture, 55.0)
+	_portrait_material.set_shader_parameter("opaque_fallback", not square and not path.contains("governor_"))
+
+
+func _hero_entry(hero_id: String) -> Dictionary:
+	var world := _world()
+	return world.call("_get_hero_entry", hero_id) if world != null and not hero_id.is_empty() else {}
+
+
+## Even split of the garrison over the chosen commanders, then supplies for the whole battle as far as the stores allow.
+func _fill_sensibly() -> void:
+	var chosen: Array[String] = []
+	for hero_id in _hero_controls:
+		if (_hero_controls[hero_id]["check"] as CheckBox).button_pressed:
+			chosen.append(hero_id)
+	if chosen.is_empty():
+		return
+	# An attack keeps a fifth of the garrison at home; a defence may use everyone.
+	var pool := maxi(0, int(_payload.get("max_deployable_troops", 0)))
+	if not _is_defense_deployment():
+		pool = mini(pool, int(floor(int(_payload.get("source_troops", 0)) * .8)))
+	var food_total := int(_food_spin.max_value)
+	if not _is_defense_deployment():
+		pool = mini(pool, int(SupplyCalculator.deployment_limits(pool, int(_gold_spin.max_value), food_total, pool).get("maximum", 0)))
+	var share := {}
+	for hero_id in chosen:
+		share[hero_id] = 0
+	var left := pool
+	while left > 0:
+		var open_heroes := chosen.filter(func(id: String) -> bool: return int(share[id]) < int((_hero_controls[id]["spin"] as SpinBox).max_value))
+		if open_heroes.is_empty():
+			break
+		var each := maxi(1, int(floor(float(left) / open_heroes.size())))
+		for hero_id in open_heroes:
+			var room := int((_hero_controls[hero_id]["spin"] as SpinBox).max_value) - int(share[hero_id])
+			var given := mini(mini(each, room), left)
+			share[hero_id] = int(share[hero_id]) + given
+			left -= given
+	var total := 0
+	for hero_id in chosen:
+		(_hero_controls[hero_id]["spin"] as SpinBox).value = float(share[hero_id])
+		total += int(share[hero_id])
+	if not _is_defense_deployment():
+		_unapplied_food_amount = -1
+		_gold_spin.value = float(mini(int(_gold_spin.max_value), SupplyCalculator.minimum_gold(total)))
+		_salt_spin.value = float(mini(int(_salt_spin.max_value), SupplyCalculator.salt_per_turn(total) * SupplyCalculator.BATTLE_MAX_TURNS))
+		_food_spin.value = float(mini(food_total, SupplyCalculator.food_per_turn(total, false) * SupplyCalculator.BATTLE_MAX_TURNS))
+	for spin: SpinBox in [_gold_spin, _food_spin, _salt_spin]:
+		_sync_quantity_field(spin)
+	_refresh_state()
 
 
 func _populate() -> void:
@@ -162,11 +473,11 @@ func _populate() -> void:
 
 	var is_defense := _is_defense_deployment()
 	if is_defense:
-		_title_label.text = "방어 준비"
-		_confirm_button.text = "방어 확정"
+		_title_label.text = "방어"
+		_caption.text = "막는다"
 	else:
-		_title_label.text = "출정 준비"
-		_confirm_button.text = "출정"
+		_title_label.text = "출진"
+		_caption.text = "출진"
 	if is_defense:
 		_city_label.text = "%s의 침공을 %s에서 방어" % [
 			str(_payload.get("target_city_name", "침공 도시")),
@@ -177,6 +488,18 @@ func _populate() -> void:
 			str(_payload.get("source_city_name", "출발 도시")),
 			str(_payload.get("target_city_name", "대상 도시")),
 		]
+	_hero_heading.text = "누가 막을까" if is_defense else "누가 나갈까"
+	_remain_caption.text = "예비 병력" if is_defense else "성에 남는 병력"
+	var source_id := str(_payload.get("source_city_id", ""))
+	var target_id := str(_payload.get("target_city_id", ""))
+	_source_label.text = str(_payload.get("source_city_name", ""))
+	_target_label.text = str(_payload.get("target_city_name", ""))
+	_source_note.text = "%s · 병력 %s" % [_show_city(source_id, _source_disc), _count(int(_payload.get("source_troops", 0)))]
+	var known: Variant = null
+	var hud := _hud()
+	if hud != null and hud.get("right") != null:
+		known = hud.call("intel_value", hud.get("right"), target_id, "troops")
+	_target_note.text = "%s · 병력 %s" % [_show_city(target_id, _target_disc), "?" if known == null else _count(int(known))]
 	_cargo_row.visible = not is_defense
 	_unapplied_food_amount = -1
 	for spin: SpinBox in [_gold_spin, _food_spin, _salt_spin]:
@@ -193,38 +516,71 @@ func _populate() -> void:
 	for index in range(heroes.size()):
 		var hero: Dictionary = heroes[index]
 		_add_hero_row(hero, index == 0)
+	_focus_hero(str(heroes[0].get("hero_id", "")) if not heroes.is_empty() else "")
 
 
 func _add_hero_row(hero: Dictionary, default_selected: bool) -> void:
 	var hero_id := str(hero.get("hero_id", ""))
 	if hero_id.is_empty():
 		return
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	var row := Button.new()
+	row.toggle_mode = true
+	row.focus_mode = Control.FOCUS_NONE
+	row.custom_minimum_size = Vector2(620, 112)
+	row.add_theme_stylebox_override("normal", _box(Color(.02, .055, .065, .16), Color(.52, .48, .35, .0), 0))
+	row.add_theme_stylebox_override("hover", _box(Color(.13, .23, .25, .6), Color(.52, .48, .35, .0), 0))
+	row.add_theme_stylebox_override("pressed", _box(Color(.22, .19, .12, .7), GOLD, 0))
+	row.add_theme_stylebox_override("hover_pressed", _box(Color(.26, .22, .14, .8), GOLD, 0))
+	row.pressed.connect(_focus_hero.bind(hero_id))
 	_hero_list.add_child(row)
+	_rule(row, Vector2(0, 111), 620)
 
 	var check := CheckBox.new()
+	check.position = Vector2(8, 38)
+	check.focus_mode = Control.FOCUS_NONE
+	check.add_theme_icon_override("checked", _check_on)
+	check.add_theme_icon_override("unchecked", _check_off)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		check.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	check.button_pressed = default_selected
 	check.toggled.connect(_on_selection_changed.bind(hero_id))
 	row.add_child(check)
 
-	var name_label := Label.new()
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.text = str(hero.get("display_name", hero_id))
+	var entry := _hero_entry(hero_id)
+	var face := WorldMapHeroPortraitHelper.load_hero_face_texture(entry)
+	if face != null:
+		var ground := Panel.new()
+		ground.position = Vector2(60, 18)
+		ground.size = Vector2(76, 76)
+		ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ground.add_theme_stylebox_override("panel", _box(Color("#29383e"), Color("#29383e"), 38))
+		row.add_child(ground)
+		var side := minf(face.get_width(), face.get_height()) / 1.8
+		var head := AtlasTexture.new()
+		head.atlas = face
+		head.region = Rect2((face.get_width() - side) * .5, maxf(0.0, (face.get_height() - side) * .12), side, side)
+		var picture := _art(row, head, Vector2(60, 18), Vector2(76, 76), true)
+		var own_mask := _round_material.duplicate() as ShaderMaterial
+		own_mask.set_shader_parameter("atlas_origin", head.region.position / face.get_size())
+		own_mask.set_shader_parameter("atlas_scale", head.region.size / face.get_size())
+		picture.material = own_mask
+		_art(row, load(CRAFT + "ring.png"), Vector2(57, 15), Vector2(82, 82))
+
+	var name_label := _text(row, str(hero.get("display_name", hero_id)), Vector2(154, 10), Vector2(240, 40), 26, IVORY, true)
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_label.tooltip_text = "%s | 무 %d, 지 %d, 통 %d | 지휘 한도 %d명" % [
-		name_label.text, int(hero.get("war", 0)), int(hero.get("intelligence", 0)),
-		int(hero.get("leadership", hero.get("command", 0))), int(hero.get("command_limit", 0)),
-	]
-	row.add_child(name_label)
-
+	var unit := str(UNIT_KO.get(str(entry.get("unit_type", "")), ""))
+	var facts := PackedStringArray()
+	if not unit.is_empty():
+		facts.append(unit)
+	facts.append("통솔 %d" % int(hero.get("leadership", hero.get("command", 0))))
+	facts.append("무력 %d" % (WorldMapOfficerDispatch.stat(entry, "martial") if not entry.is_empty() else int(hero.get("war", 0))))
+	var facts_label := _text(row, " · ".join(facts), Vector2(154, 50), Vector2(250, 26), 18, MUTED)
+	row.tooltip_text = "이끌 수 있는 병력 %d명" % int(hero.get("command_limit", 0))
 	var status := _format_state_badge_for_row(str(hero.get("state_badge", "")))
 	if status != "정상":
-		var state_label := Label.new()
-		state_label.text = status
-		state_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.38))
-		row.add_child(state_label)
+		facts_label.text += " · " + status
+		facts_label.add_theme_color_override("font_color", Color("#ffc761"))
 
 	var hero_command_limit := maxi(0, int(hero.get("command_limit", _payload.get("max_deployable_troops", 0))))
 	var max_for_hero := mini(hero_command_limit, maxi(0, int(_payload.get("max_deployable_troops", 0))))
@@ -232,17 +588,17 @@ func _add_hero_row(hero: Dictionary, default_selected: bool) -> void:
 	spin.min_value = 0.0
 	spin.max_value = float(max_for_hero)
 	spin.step = 1.0
-	spin.prefix = "병력 "
-	spin.custom_minimum_size.x = 118.0
+	spin.prefix = "병력"
 	spin.value = 0.0
 	if default_selected and max_for_hero > 0:
 		spin.value = 1.0
 	spin.editable = default_selected and max_for_hero > 0
 	spin.value_changed.connect(_on_troop_value_changed.bind(hero_id))
-	_add_quantity_field(row, spin, name_label.text)
+	_add_quantity_field(row, spin, name_label.text, Rect2(446, 12, 160, 42), Rect2(154, 78, 452, 26))
 
 	_hero_controls[hero_id] = {
 		"check": check,
+		"row": row,
 		"spin": spin,
 		"command_limit": hero_command_limit,
 	}
@@ -279,15 +635,33 @@ func _make_cargo_spin(prefix_text: String) -> SpinBox:
 	return spin
 
 
-func _add_quantity_field(parent: Container, spin: SpinBox, hero_name: String = "") -> void:
+## `spin` keeps the value and its limits; the number button and the slider are two hands on the same value.
+func _add_quantity_field(parent: Control, spin: SpinBox, hero_name: String, button_rect: Rect2, slider_rect: Rect2) -> void:
 	spin.hide()
 	parent.add_child(spin)
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(110.0, 32.0)
-	button.size_flags_horizontal = spin.size_flags_horizontal
-	button.add_theme_color_override("font_color", Color(0.96, 0.88, 0.62))
+	button.position = button_rect.position
+	button.size = button_rect.size
+	_style_button(button, 6, 24)
+	button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var well := _box(Color(.012, .035, .045, .92), Color(.55, .49, .33, .8), 6)
+	button.add_theme_stylebox_override("normal", well)
 	parent.add_child(button)
 	spin.set_meta("quantity_button", button)
+	var slider := HSlider.new()
+	slider.position = slider_rect.position
+	slider.size = slider_rect.size
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.step = 1.0
+	_style_slider(slider)
+	parent.add_child(slider)
+	spin.set_meta("quantity_slider", slider)
+	slider.value_changed.connect(func(value: float) -> void:
+		if spin == _food_spin:
+			_unapplied_food_amount = -1
+		spin.value = value
+		_sync_quantity_field(spin)
+		_refresh_state())
 	var label := spin.prefix.strip_edges()
 	if not hero_name.is_empty():
 		label = "%s %s" % [hero_name, label]
@@ -302,9 +676,14 @@ func _sync_quantity_field(spin: SpinBox) -> void:
 		return
 	var pending := spin == _food_spin and _unapplied_food_amount >= 0
 	var shown := _unapplied_food_amount if pending else int(spin.value)
-	button.text = "%s %d%s" % [spin.prefix.strip_edges(), shown, " !" if pending else ""]
+	button.text = "%d%s" % [shown, " !" if pending else ""]
 	button.disabled = not spin.editable or spin.max_value <= 0.0
-	button.tooltip_text = "수량 입력 · 최대 %d" % int(spin.max_value)
+	button.tooltip_text = "눌러서 숫자로 넣기 · 최대 %d" % int(spin.max_value)
+	var slider := spin.get_meta("quantity_slider") as HSlider
+	slider.max_value = maxf(spin.max_value, 1.0)
+	slider.set_value_no_signal(spin.value)
+	slider.editable = not button.disabled
+	slider.modulate.a = .35 if button.disabled else 1.0
 
 
 func _open_quantity(spin: SpinBox, label: String, button: Button) -> void:
@@ -431,7 +810,18 @@ func _refresh_state() -> void:
 		var current_limits := SupplyCalculator.deployment_limits(max_deployable, loaded_gold, loaded_food, max_deployable)
 		if total_troops > int(current_limits.get("maximum", 0)):
 			warnings.append("현재 적재한 금·식량 기준 출전 가능 상한을 초과했습니다.")
-	_allocation_summary_label.text = "장수 %d명, 배정 %d명 / 최대 %d명" % [selected_count, total_troops, max_deployable]
+	_allocation_summary_label.text = "장수 %d명 · 보낼 수 있는 병력 최대 %s" % [selected_count, _count(max_deployable)]
+	_troops_big.text = _count(total_troops)
+	_remain_big.text = _count(maxi(0, source_troops - total_troops))
+	_remain_big.add_theme_color_override("font_color", WARN if source_troops - total_troops < source_troops * .2 else GREEN)
+	for index in _food_buttons.size():
+		_food_buttons[index].set_pressed_no_signal(index == _food_type_option.selected)
+	_food_icon.texture = load(CRAFT + "res_" + food_type + ".png")
+	if not _is_defense_deployment():
+		var forecast := SupplyCalculator.predict_supply(total_troops, loaded_food, int(_salt_spin.value))
+		var turns := int(forecast.get("sustained_turns", 0))
+		_endurance_label.text = "" if total_troops <= 0 else ("전투가 끝날 때까지 식량이 버팁니다." if bool(forecast.get("reaches_turn_limit", false)) else "이 식량으로 %d턴 버팁니다. 전투는 최대 %d턴입니다." % [turns, SupplyCalculator.BATTLE_MAX_TURNS])
+		_endurance_label.add_theme_color_override("font_color", GREEN if bool(forecast.get("reaches_turn_limit", false)) else Color("#ffc761"))
 	if not _is_defense_deployment():
 		_gold_spin.tooltip_text = "최소 %d / 보유 %d" % [minimum_gold, int(_gold_spin.max_value)]
 		_food_spin.tooltip_text = "%s 최소 %d / 보유 %d" % [_food_type_label(food_type), minimum_food, int(_food_spin.max_value)]
@@ -469,10 +859,19 @@ func _format_state_badge_for_row(raw_badge: String) -> String:
 
 func _clamp_to_viewport() -> void:
 	var viewport_size := get_viewport_rect().size
-	var target_size := size
-	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0 or _canvas == null:
 		return
-	position = ((viewport_size - target_size) * 0.5).floor().max(Vector2(12.0, 12.0))
+	position = Vector2.ZERO
+	size = viewport_size
+	var k := minf(viewport_size.x / 1920.0, viewport_size.y / 1080.0)
+	var logical := viewport_size / k
+	_backdrop.size = viewport_size
+	_canvas.scale = Vector2.ONE * k
+	_canvas.size = logical
+	var extra := logical - Vector2(1920, 1080)
+	_center.position.x = 490.0 + extra.x * .5
+	_right.position.x = 1240.0 + extra.x
+	_footer.position = Vector2(1240.0 + extra.x, extra.y)
 
 
 func _collect_deployment() -> Dictionary:
@@ -548,7 +947,7 @@ func _on_confirm_pressed() -> void:
 	if _is_defense_deployment():
 		deployment_confirmed.emit(deployment)
 		return
-	_confirm_dialog.dialog_text = "금 %d, %s %d, 소금 %d\n승리하면 남은 보급은 점령 도시로 옮겨집니다. 패배하거나 30턴 제한으로 철수하면 잃습니다.\n출정하시겠습니까?" % [
+	_confirm_dialog.dialog_text = "금 %d, %s %d, 소금 %d\n승리하면 남은 보급은 점령 도시로 옮겨집니다. 패배하거나 30턴 제한으로 철수하면 잃습니다.\n출진할까요?" % [
 		int(deployment.get("attacker_carried_gold", 0)),
 		_food_type_label(str(deployment.get("attacker_food_type", "rice"))),
 		int(deployment.get("attacker_food_amount", 0)),

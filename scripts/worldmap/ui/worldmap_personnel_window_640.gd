@@ -141,7 +141,7 @@ func _heading(parent:Node,key:String,t:String,y:float,w:float)->Label:
 	var l:=_text(parent,key,t,Vector2(18,y),Vector2(w-36,40),27,Color("#ffe3a3"),true);_line(parent,Vector2(0,y+46),w);return l
 
 func _headshot(hero:Dictionary)->Texture2D:
-	var source:=WorldMapHeroPortraitHelper.load_hero_portrait_texture(hero)
+	var source:=WorldMapHeroPortraitHelper.load_hero_face_texture(hero)
 	if source==null:return null
 	var dim:=source.get_size()
 	# 640 reference: portrait background-size 180%, upper 12% framing.

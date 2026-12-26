@@ -20,7 +20,7 @@ signal city_selected(city_id: String, region_index: int)   # v2.2: left click (c
 @export var castle_min_scale := 1.0
 @export var castle_max_scale := 14.0
 @export var castle_model_scale := 1.85  # 614 review: original GLB child scale, independent of camera root scaling
-@export var castle_model_brightness := 1.7
+@export var castle_model_brightness := 3.1
 @export var show_region_labels := true                       # v2.4: map_config "region_labels" (painterly region names)
 @export var show_rivers := true
 @export var show_roads := true
@@ -417,6 +417,17 @@ func castle_model_path(c: Dictionary) -> String:
 		return ""
 	return CASTLE_MODEL_DIR + "castle_%s_%d.glb" % [style, grade]
 
+## Castles share the map's sunlit, slightly earthy colours: walls are weathered stone instead of pure white, roofs a little greyer.
+func _castle_tint(base: Color) -> Color:
+	var c := Color(base.r * castle_model_brightness, base.g * castle_model_brightness, base.b * castle_model_brightness, base.a)
+	var grey := c.get_luminance()
+	c = c.lerp(Color(grey * 1.08, grey * .98, grey * .80, c.a), .42)
+	var bright := c.get_luminance()
+	if bright > .46:      # soft shoulder: the brightest walls stop well below white
+		c = c * ((.46 + (bright - .46) * .22) / bright)
+		c.a = base.a
+	return c
+
 func _apply_castle_materials(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
@@ -429,7 +440,7 @@ func _apply_castle_materials(node: Node) -> void:
 				if not _castle_model_materials.has(key):
 					var material := source.duplicate() as StandardMaterial3D
 					var base := material.albedo_color
-					material.albedo_color = Color(base.r * castle_model_brightness, base.g * castle_model_brightness, base.b * castle_model_brightness, base.a)
+					material.albedo_color = _castle_tint(base)
 					_castle_model_materials[key] = material
 				mi.set_surface_override_material(i, _castle_model_materials[key])
 	for child in node.get_children():

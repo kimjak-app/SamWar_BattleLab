@@ -165,7 +165,7 @@ func _refresh_targets()->void:
 		b.add_theme_stylebox_override("normal",_box(Color(.02,.055,.065,.12),Color.TRANSPARENT,0));b.add_theme_stylebox_override("hover",_box(Color(.13,.23,.25,.65),GOLD,0))
 		_setup_row_selection(b);_set_row_selection(b,id==target_id)
 		var disc:=Panel.new();disc.position=Vector2(12,9);disc.size=Vector2(66,66);disc.mouse_filter=MOUSE_FILTER_IGNORE;disc.add_theme_stylebox_override("panel",_box(_faction_color(nation).darkened(.25),GOLD,33));b.add_child(disc)
-		_art(disc,"Crest",hud.call("_crest",nation),Vector2(8,8),Vector2(50,50))
+		var crest:=_art(disc,"Crest",null,Vector2(8,8),Vector2(50,50));hud.dress_crest(disc,crest,nation,66.0)
 		_text(b,"TargetName",label,Vector2(82,4),Vector2(280,40),26,IVORY,true)
 		var eff:float=controller.get_trade_efficiency_for_cities(city_id,id) if not internal else 1.0
 		var relation:=str(world_map.call("_format_faction_relation_status_for_ui",world_map.call("_get_faction_relation_status",_owner(city_id),nation))) if not internal else ""
@@ -187,7 +187,7 @@ func _rebuild_rows()->void:
 		var row:=Control.new();row.name="Row_"+rid;row.position=Vector2(0,i*72);row.size=Vector2(1404,70);row.mouse_filter=MOUSE_FILTER_IGNORE;table.add_child(row)
 		if i%2==1:
 			var shade:=ColorRect.new();shade.color=Color(.15,.20,.19,.46);shade.size=row.size;shade.mouse_filter=MOUSE_FILTER_IGNORE;row.add_child(shade)
-		_art(row,"Icon",load(ART+"res_"+rid+".png"),Vector2(14,9),Vector2(50,50))
+		_art(row,"Icon",load(hud.CRAFT+"res_"+rid+".png"),Vector2(14,9),Vector2(50,50))
 		_text(row,"Resource",NAMES[rid],Vector2(76,8),Vector2(135,54),28,IVORY,true)
 		var stock:=_text(row,"Stock","",Vector2(205,8),Vector2(145,54),25)
 		var price:=_text(row,"Price","",Vector2(365,8),Vector2(155,54),25,GOLD)

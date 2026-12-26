@@ -63,6 +63,25 @@ static func confirmed_ruler_label(faction_id: String) -> String:
 	return "이성계" if faction_id == "player" else ""
 
 
+const RULERS_PATH := "res://data/worldmap/faction_rulers.json"
+static var _rulers: Dictionary = {}
+
+## Who rules a faction, for display only (data/worldmap/faction_rulers.json). "" for an unknown faction.
+static func ruler_label(faction_id: String) -> String:
+	return str(_ruler_row(faction_id).get("name", ""))
+
+
+static func ruler_hero_id(faction_id: String) -> String:
+	return str(_ruler_row(faction_id).get("hero_id", ""))
+
+
+static func _ruler_row(faction_id: String) -> Dictionary:
+	if _rulers.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(RULERS_PATH))
+		_rulers = parsed.get("rulers", {}) if parsed is Dictionary else {}
+	return _rulers.get(faction_id, {})
+
+
 ## The ids of `faction_ids` that have no display name (sorted) - what the tests and load_placement check.
 static func missing(faction_ids: Array) -> Array[String]:
 	var table := names()

@@ -3,6 +3,7 @@ extends Control
 const ART := "res://assets/ui/worldmap/confirmed623/"
 const SERIF = preload("res://assets/font/noto_serif_kr/NotoSerifKR-Bold.otf")
 const REV := ART + "rev625/"
+const CRAFT := "res://assets/ui/worldmap/crafted/"
 const BODY = preload("res://assets/ui/worldmap/confirmed623/rev625/Pretendard-Bold.otf")
 const GOLD := Color("#bb9b5a")
 const IVORY := Color("#fff6df")
@@ -22,8 +23,11 @@ var resource_labels := []
 var _was_active := false
 var _crests: Dictionary = {}
 var _crest_textures: Dictionary = {}
+var _medal_ground: StyleBoxTexture
 var portrait: TextureRect
 var nation_crest: TextureRect
+var nation_badge: Panel
+var portrait_ring: TextureRect
 var nation_disc: Panel
 var monarch: TextureRect
 var portrait_frame: Panel
@@ -83,6 +87,7 @@ var _icon_cache: Dictionary = {}
 const FAR_ZOOM := 0.45
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
 	size=Vector2(1920,1080)
 	process_priority = 3000
@@ -126,6 +131,8 @@ func _update_layout() -> void:
 	_layout_scale=minf(viewport_size.x/1920.0,viewport_size.y/1080.0)
 	_logical_size=viewport_size/_layout_scale
 	scale=Vector2.ONE*_layout_scale
+	# The HUD is laid out for 1080p and enlarged as a whole. Letters must be drawn at the real size, not enlarged pictures of 1080p ones.
+	get_viewport().oversampling_override=maxf(_layout_scale,1.0)
 	size=_logical_size
 	var dx := _logical_size.x-1920.0
 	var dy := _logical_size.y-1080.0
@@ -160,6 +167,26 @@ func _cached_art(path: String) -> Texture2D:
 	if not _icon_cache.has(path): _icon_cache[path]=load(path)
 	return _icon_cache[path]
 
+## The crafted medallion of a faction: colour, engraved ground and raised crest in one picture. null = no picture yet.
+func crest_medal(faction: String) -> Texture2D:
+	var path := CRAFT+"crest_"+faction+".png"
+	return _cached_art(path) if not faction.is_empty() and ResourceLoader.exists(path) else null
+
+## Puts a faction's medallion on a round panel. Without a medallion the panel keeps its own colour and the flat crest.
+func dress_crest(disc: Panel, crest: TextureRect, faction: String, diameter: float) -> void:
+	var medal := crest_medal(faction)
+	crest.texture = medal if medal != null else _crest(faction)
+	crest.size = Vector2.ONE*diameter*(1.04 if medal != null else .80)
+	crest.position = Vector2.ONE*diameter*(-.02 if medal != null else .10)
+	if medal != null:
+		if _medal_ground == null:
+			_medal_ground = StyleBoxTexture.new()
+			_medal_ground.texture = _cached_art(CRAFT+"disc_shadow.png")
+		var ground := disc.get_theme_stylebox("panel") as StyleBoxTexture
+		if ground == null: ground = _medal_ground.duplicate()
+		ground.set_expand_margin_all(diameter*.5)
+		disc.add_theme_stylebox_override("panel",ground)
+
 func _crest(faction: String) -> Texture2D:
 	if not _crest_textures.has(faction):
 		var path := str(_crests.get(faction,""))
@@ -184,6 +211,7 @@ func _box(bg: Color, radius: int) -> StyleBoxFlat:
 	s.border_color = GOLD
 	s.set_border_width_all(1)
 	s.set_corner_radius_all(radius)
+	s.corner_detail=clampi(6+radius/4,8,32)   # a round frame needs many short edges or its curve looks broken on a large monitor
 	return s
 class MarkerShield extends Control:
 	var hud: Control
@@ -217,45 +245,24 @@ func _icon_button(icon: String, label: String, diameter: float, callback: Callab
 		b.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	b.pressed.connect(callback)
 	# Independent sibling shadows are painted underneath all discs.
-	var shadow := _art_rect(self,REV+"btn_shadow.png",Vector2.ZERO,Vector2.ONE*diameter*2)
+	var shadow := _art_rect(self,CRAFT+"disc_shadow.png",Vector2.ZERO,Vector2.ONE*diameter*2)
 	shadow.z_index=-1
 	b.set_meta("shadow",shadow)
 	var layer := Control.new()
 	layer.mouse_filter=MOUSE_FILTER_IGNORE
 	layer.size=b.size
 	b.add_child(layer)
-	_art_rect(layer,REV+("btn_disc_red.png" if red else "btn_disc_teal.png"),Vector2.ONE*-diameter*.5,Vector2.ONE*diameter*2)
-	var pattern := _art_rect(layer,ART+"pt_"+icon+".png",Vector2(3,3),Vector2.ONE*(diameter-6))
-	pattern.modulate.a=0.24
-	var mask_shader := Shader.new()
-	mask_shader.code="shader_type canvas_item; void fragment(){ vec4 c=COLOR; c.a*=1.0-smoothstep(0.48,0.5,distance(UV,vec2(0.5))); COLOR=c; }"
-	var clip_mask := ShaderMaterial.new()
-	clip_mask.shader=mask_shader
-	pattern.material=clip_mask
-	_art_rect(layer,REV+"btn_rim.png",Vector2.ONE*-diameter*.5,Vector2.ONE*diameter*2)
-	var icon_size := 38.0 if diameter>60 else 34.0
-	var icon_at := Vector2((diameter-icon_size)*.5,9 if diameter>60 else 10)
-	var small_shadow := _art_rect(layer,ART+"ic_"+icon+".png",icon_at+Vector2(0,2),Vector2.ONE*icon_size)
-	small_shadow.modulate=Color(0,0,0,.65)
-	var blur := Shader.new()
-	blur.code="shader_type canvas_item; void fragment(){vec2 p=vec2(0.04);float a=texture(TEXTURE,UV).a*0.4; a+=0.15*(texture(TEXTURE,UV+vec2(p.x,0)).a+texture(TEXTURE,UV-vec2(p.x,0)).a+texture(TEXTURE,UV+vec2(0,p.y)).a+texture(TEXTURE,UV-vec2(0,p.y)).a); COLOR=vec4(0,0,0,a*0.65);}"
-	var blur_mat := ShaderMaterial.new()
-	blur_mat.shader=blur
-	small_shadow.material=blur_mat
-	var t := _art_rect(layer,ART+"ic_"+icon+".png",icon_at,Vector2.ONE*icon_size)
-	var l := _label(layer,label,Vector2(0,49.0 if diameter>60 else diameter+1),Vector2(diameter,23),16,true)
+	var face := _art_rect(layer,CRAFT+"btn_"+icon+("_red" if red else "")+".png",Vector2.ZERO,Vector2.ONE*diameter)
+	var l := _label(layer,label,Vector2(-diameter*.25,diameter+1),Vector2(diameter*1.5,23),17 if diameter>60 else 16,true)
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	b.set_meta("pattern",pattern)
-	b.set_meta("icon",t)
-	b.set_meta("icon_shadow",small_shadow)
+	b.set_meta("face",face)
 	b.set_meta("label",l)
 	b.set_meta("layer",layer)
-	var disc: TextureRect=layer.get_child(0)
 	var disabled_shader := Shader.new()
 	disabled_shader.code="shader_type canvas_item; uniform bool gray=false; void fragment(){vec4 c=COLOR; if(gray) c.rgb=vec3(dot(c.rgb,vec3(.299,.587,.114))); COLOR=c;}"
 	var disabled_mat := ShaderMaterial.new()
 	disabled_mat.shader=disabled_shader
-	disc.material=disabled_mat
+	face.material=disabled_mat
 	b.set_meta("disc_mat",disabled_mat)
 	add_child(b)
 	return b
@@ -299,30 +306,32 @@ func _build() -> void:
 	nation_disc.size = Vector2(172,172)
 	nation_disc.mouse_filter = MOUSE_FILTER_IGNORE
 	var ruler_frame := _box(Color("#243236"),100)
-	ruler_frame.set_border_width_all(3)
+	ruler_frame.set_border_width_all(0)
 	nation_disc.add_theme_stylebox_override("panel",ruler_frame)
 	add_child(nation_disc)
 	monarch = _art_rect(nation_disc,REV+"monarch_yi_seong_gye.webp",Vector2(5,5),Vector2(162,162))
-	var ruler_crop := monarch.texture.get_image().get_region(Rect2i(0,0,701,701))
+	var ruler_image := monarch.texture.get_image()
+	ruler_image.clear_mipmaps()
+	var ruler_crop := ruler_image.get_region(Rect2i(0,0,701,701))
+	ruler_crop.generate_mipmaps()
 	_ruler_art=ImageTexture.create_from_image(ruler_crop)
 	var round_shader := Shader.new()
-	round_shader.code="shader_type canvas_item; void fragment(){ vec4 c=COLOR; c.a*=1.0-smoothstep(.48,.5,distance(UV,vec2(.5))); COLOR=c; }"
+	round_shader.code="shader_type canvas_item; void fragment(){ vec4 c=COLOR; float d=distance(UV,vec2(.5)); float w=max(fwidth(d),.0005); c.a*=1.0-smoothstep(.494-w,.494+w,d); COLOR=c; }"
 	var round_mask := ShaderMaterial.new()
 	round_mask.shader=round_shader
 	monarch.material=round_mask
-	var badge := Panel.new()
-	badge.position = Vector2(150,134)
-	badge.size = Vector2(56,56)
-	badge.mouse_filter = MOUSE_FILTER_IGNORE
-	badge.add_theme_stylebox_override("panel",_box(Color("#24436a"),30))
-	add_child(badge)
+	_art_rect(nation_disc,CRAFT+"ring.png",Vector2(-2,-2),Vector2(176,176))
+	nation_badge = Panel.new()
+	nation_badge.position = Vector2(148,132)
+	nation_badge.size = Vector2(60,60)
+	nation_badge.mouse_filter = MOUSE_FILTER_IGNORE
+	nation_badge.add_theme_stylebox_override("panel",_box(Color("#24436a"),30))
+	add_child(nation_badge)
 	nation_crest = TextureRect.new()
-	nation_crest.position = Vector2(158,142)
-	nation_crest.size = Vector2(40,40)
 	nation_crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	nation_crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	nation_crest.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(nation_crest)
+	nation_badge.add_child(nation_crest)
 	nation_name = _label(self,"",Vector2(222,55),Vector2(300,65),48,true)
 	ruler = _label(self,"군주 미설정",Vector2(222,124),Vector2(300,32),21,true)
 	_resource_icon("troops",Vector2(724,5),40)
@@ -345,18 +354,20 @@ func _build() -> void:
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.mouse_filter = MOUSE_FILTER_IGNORE
 	var shader := Shader.new()
-	shader.code = "shader_type canvas_item; uniform bool round_portrait=false; void fragment(){ vec4 c=COLOR; c.a *= round_portrait ? 1.0-smoothstep(.47,.5,distance(UV,vec2(.5))) : (1.0-smoothstep(0.78,1.0,UV.x)) * (1.0-smoothstep(0.88,1.0,UV.y)); COLOR=c; }"
+	shader.code = "shader_type canvas_item; uniform bool round_portrait=false; void fragment(){ vec4 c=COLOR; float d=distance(UV,vec2(.5)); float w=max(fwidth(d),.0005); c.a *= round_portrait ? 1.0-smoothstep(.494-w,.494+w,d) : (1.0-smoothstep(0.78,1.0,UV.x)) * (1.0-smoothstep(0.88,1.0,UV.y)); COLOR=c; }"
 	var fade := ShaderMaterial.new()
 	fade.shader=shader
 	portrait.material=fade
 	portrait_fade=fade
 	portrait_frame=Panel.new()
-	portrait_frame.position=Vector2(75,730)
-	portrait_frame.size=Vector2(300,300)
+	portrait_frame.position=Vector2(107,747)
+	portrait_frame.size=Vector2(266,266)
 	portrait_frame.mouse_filter=MOUSE_FILTER_IGNORE
 	portrait_frame.add_theme_stylebox_override("panel",_box(Color("#263f49"),150))
 	add_child(portrait_frame)
 	add_child(portrait)
+	portrait_ring=_art_rect(portrait,CRAFT+"ring.png",Vector2.ZERO,Vector2.ONE)
+	portrait_ring.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	title = _label(self,"",Vector2(425,891),Vector2(420,85),54,true)
 	subtitle = _label(self,"",Vector2(574,905),Vector2(560,55),21,true)
 	stats = _label(self,"",Vector2(425,990),Vector2(950,90),28)
@@ -372,10 +383,10 @@ func _build() -> void:
 		commands.append(_icon_button(["sortie","domestic","people","scheme"][i],["출진","내정","인사","계략"][i],80,_command.bind(i),i==0))
 func _resource_icon(id: String, at: Vector2, diameter: float) -> void:
 	var t := TextureRect.new()
-	t.texture = load(ART+"res_"+id+".png")
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE   # before the size, or the picture's own size wins
+	t.texture = load(CRAFT+"res_"+id+".png")
 	t.position = at
 	t.size = Vector2.ONE*diameter
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.mouse_filter = MOUSE_FILTER_IGNORE
 	t.tooltip_text = RES_KO[RES.find(id)] if RES.has(id) else "총병력"
 	add_child(t)
@@ -828,7 +839,7 @@ func _nation_map_item(key:String,kind:String,caption:String,faction:String,diame
 	if kind=="faction":
 		var disc:Panel=item.get_node("Disc");disc.size=Vector2.ONE*diameter;disc.position=Vector2((width-diameter)*0.5,0)
 		var st:=_box(color.darkened(.25),64);st.border_color=IVORY if diameter>=44.0 else GOLD;st.set_border_width_all(2);disc.add_theme_stylebox_override("panel",st)
-		var crest:TextureRect=disc.get_node("Crest");crest.texture=_crest(faction);crest.size=Vector2.ONE*diameter*.80;crest.position=Vector2.ONE*diameter*.10
+		var crest:TextureRect=disc.get_node("Crest");dress_crest(disc,crest,faction,diameter)
 	var caption_y:=diameter+3.0 if kind=="faction" else 0.0
 	caption_label.position=Vector2(0,caption_y);caption_label.size=Vector2(width,28)
 	item.size=Vector2(width,caption_y+28.0);caption_label.show()
@@ -1014,16 +1025,14 @@ func _layout_markers(selected: String) -> void:
 		var l: Label = plate.get_child(1)
 		var diameter := (40.0 if cid==selected else 30.0) if far else (66.0 if cid==selected else 48.0)
 		disc.size = Vector2.ONE*diameter
-		crest.size = Vector2.ONE*(diameter*.80)
-		crest.position = Vector2.ONE*(diameter*.10)
-		crest.texture = _crest(_owner(e))
 		var c := Color("#656d6b")
 		if old != null and old._body != null: c = old._body.modulate
 		var disc_style := _box(c.darkened(0.25),64)
 		disc_style.set_border_width_all(2)
 		disc_style.shadow_color=Color("#102027")
 		disc_style.shadow_size=2
-		disc.add_theme_stylebox_override("panel",disc_style)
+		if crest_medal(_owner(e)) == null: disc.add_theme_stylebox_override("panel",disc_style)
+		dress_crest(disc,crest,_owner(e),diameter)
 		var plate_style := _box(Color("#13252f"),5)
 		plate_style.set_border_width_all(0)
 		plate.add_theme_stylebox_override("panel",plate_style)
@@ -1112,22 +1121,43 @@ func _layout_commands(cid: String,_delta: float) -> void:
 			var icons := ["sortie","domestic","people","scheme"] if own else ["sortie","spy","scheme","envoy"]
 			b.tooltip_text = labels[i]
 			b.get_meta("label").text = labels[i]
-			b.get_meta("pattern").texture = _cached_art(ART+"pt_"+icons[i]+".png")
-			b.get_meta("icon").texture = _cached_art(ART+"ic_"+icons[i]+".png")
-			b.get_meta("icon_shadow").texture = b.get_meta("icon").texture
+			b.get_meta("face").texture = _cached_art(CRAFT+"btn_"+icons[i]+("_red" if i==0 else "")+".png")
 			b.disabled = (own and i==3) or (i==0 and not own and not bool(world_map.call("_can_player_attack_city",cid)))
 			if own and i==3: b.tooltip_text="계략: 우리 성에 적용할 첩보 공작 없음"
+## The upper square of a ruler's cutout (head and shoulders), kept per ruler.
+func _ruler_face(hero: Dictionary) -> Texture2D:
+	if hero.is_empty(): return null
+	var path := WorldMapHeroPortraitHelper.get_hero_large_portrait_path(hero)
+	if not path.contains("/governor_"): return WorldMapHeroPortraitHelper.load_hero_portrait_texture(hero)
+	var key := "face:"+path
+	if not _icon_cache.has(key):
+		var image: Image = (load(path) as Texture2D).get_image()
+		if image.is_compressed(): image.decompress()
+		image.clear_mipmaps()
+		var side := int(image.get_width()*.80)
+		var face := image.get_region(Rect2i(int((image.get_width()-side)*.5),0,side,side))
+		face.generate_mipmaps()
+		_icon_cache[key]=ImageTexture.create_from_image(face)
+	return _icon_cache[key]
+
+func _city_ruler_text(e: Dictionary, own: bool) -> String:
+	var ruler_name := "" if own or _owner(e).is_empty() else WorldMapFactionNames.ruler_label(_owner(e))
+	return "" if ruler_name.is_empty() else "군주 "+ruler_name+" · "
+
 func _refresh(cid: String) -> void:
 	var faction := str(world_map.call("_get_current_player_faction_id"))
 	nation_name.text = str(world_map.call("_format_faction_label",faction))
-	nation_crest.texture = _crest(faction)
-	monarch.texture=_ruler_art if faction=="player" else _crest(faction)
-	var ruler_name:=WorldMapFactionNames.confirmed_ruler_label(faction)
+	dress_crest(nation_badge,nation_crest,faction,60.0)
+	var ruler_hero: Dictionary = world_map.call("_get_hero_entry",WorldMapFactionNames.ruler_hero_id(faction)) if faction!="player" else {}
+	var ruler_face := _ruler_face(ruler_hero)
+	monarch.texture=_ruler_art if faction=="player" else (ruler_face if ruler_face!=null else (crest_medal(faction) if crest_medal(faction)!=null else _crest(faction)))
+	var ruler_name:=WorldMapFactionNames.ruler_label(faction)
 	ruler.text="군주 "+ruler_name if not ruler_name.is_empty() else ""
 	var ruler_style := _box(Color("#732b29") if faction=="player" else Color("#243236"),100)
-	ruler_style.set_border_width_all(3)
-	ruler_style.shadow_color=GOLD.darkened(.35)
-	ruler_style.shadow_size=3
+	ruler_style.set_border_width_all(0)
+	ruler_style.shadow_color=Color(0,0,0,.45)
+	ruler_style.shadow_size=7
+	ruler_style.shadow_offset=Vector2(0,3)
 	nation_disc.add_theme_stylebox_override("panel",ruler_style)
 	var stock: Dictionary = world_map.call("_get_player_national_resource_stock_mvp")
 	var pstate: Dictionary = world_map.get("_player_state")
@@ -1151,7 +1181,7 @@ func _refresh(cid: String) -> void:
 		return
 	var e: Dictionary = world_map.call("_get_city_hud_entry",cid)
 	var own := _owner(e)==faction
-	var g = e.get("governor_id") if own else intel_value(right,cid,"governor")
+	var g = e.get("governor_id")   # who rules a city is common knowledge; only its strength needs spying
 	var troop = e.get("troops") if own else intel_value(right,cid,"troops")
 	var food: Variant = null
 	if own: food = int(world_map.call("_get_city_supply_resource_amount",cid,"rice")) + int(world_map.call("_get_city_supply_resource_amount",cid,"barley")) + int(world_map.call("_get_city_supply_resource_amount",cid,"seafood"))
@@ -1171,7 +1201,7 @@ func _refresh(cid: String) -> void:
 	title.text=str(e.get("name",cid))
 	subtitle.position.x = 425+title.get_minimum_size().x+20
 	var hero: Dictionary = world_map.call("_get_hero_entry",str(g)) if g != null and not str(g).is_empty() else {}
-	subtitle.text=("" if own else str(world_map.call("_format_faction_label",_owner(e)))+" · ")+"태수 "+str(hero.get("name", "미설정" if own else "?"))
+	subtitle.text=("" if own else str(world_map.call("_format_faction_label",_owner(e)))+" · ")+_city_ruler_text(e,own)+"태수 "+str(hero.get("name","미설정"))
 	if own: subtitle.text += "\n"+("수도 · 직할" if cid==str(pstate.get("capital_city_id","")) else "소유 도시")
 	if not own:
 		var record: Dictionary = right.call("_get_enemy_city_intel",cid)
@@ -1192,14 +1222,17 @@ func _refresh(cid: String) -> void:
 		var path := REV+"governor_"+str(g)+".webp"
 		var full := ResourceLoader.exists(path)
 		portrait_fade.set_shader_parameter("round_portrait",not full)
-		portrait_frame.visible=not full
-		if not full:
-			var crest_bg := _selected_color.darkened(.65)
-			crest_bg.a=.7
-			portrait_frame.add_theme_stylebox_override("panel",_box(crest_bg,150))
-		portrait.position=Vector2(-40,603) if full else Vector2(90,745)
-		portrait.size=Vector2(470,627) if full else (Vector2(250,250) if hero.is_empty() else Vector2(270,270))
-		portrait.texture=load(path) if full else (WorldMapHeroPortraitHelper.load_hero_portrait_texture(hero) if not hero.is_empty() else _crest(_owner(e)))
+		var medal := crest_medal(_owner(e)) if hero.is_empty() else null
+		portrait_frame.visible=not full and medal==null
+		portrait_ring.visible=not full and medal==null
+		if portrait_frame.visible:
+			var ground := _box(_selected_color.darkened(.65),150)
+			ground.set_border_width_all(0)
+			ground.shadow_color=Color(0,0,0,.5);ground.shadow_size=10
+			portrait_frame.add_theme_stylebox_override("panel",ground)
+		portrait.position=Vector2(-40,603) if full else Vector2(105,745)
+		portrait.size=Vector2(470,627) if full else Vector2(270,270)
+		portrait.texture=load(path) if full else (WorldMapHeroPortraitHelper.load_hero_portrait_texture(hero) if not hero.is_empty() else (medal if medal!=null else _crest(_owner(e))))
 		if full:
 			portrait_frame.visible=false
 		portrait.modulate.a=1.0 if full or own else .75

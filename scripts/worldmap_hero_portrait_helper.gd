@@ -119,6 +119,15 @@ static func load_hero_large_portrait_texture(hero_data: Dictionary) -> Texture2D
 	return ResourceLoader.load(path) as Texture2D if not path.is_empty() else null
 
 
+## The picture a small round face is cut from: the full clean cutout (3:4, whole head) when there is one, else the
+## square portrait with its studio wall. Both frame the head the same way (centre, upper 12 percent of the free height).
+static func load_hero_face_texture(hero_data: Dictionary) -> Texture2D:
+	var path := get_hero_large_portrait_path(hero_data)
+	if path.contains("/governor_"):
+		return ResourceLoader.load(path) as Texture2D
+	return load_hero_portrait_texture(hero_data)
+
+
 ## 657: a cutout whose actual first alpha row is occupied is framed as
 ## continuing beyond the viewport, rather than visibly ending at an inset.
 ## A padded or entirely opaque fallback keeps the caller's normal top.

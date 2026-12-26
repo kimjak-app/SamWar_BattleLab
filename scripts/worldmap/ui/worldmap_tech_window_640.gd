@@ -82,7 +82,7 @@ func _build()->void:
 	cost_row=HBoxContainer.new();cost_row.name="ActualResourceCosts";cost_row.position=Vector2(233,168);cost_row.size=Vector2(310,53);cost_row.add_theme_constant_override("separation",12);cost_row.mouse_filter=MOUSE_FILTER_IGNORE;_footer.add_child(cost_row)
 	for key in ["gold","food_group"]:
 		var item:=HBoxContainer.new();item.name=key;item.add_theme_constant_override("separation",7);item.mouse_filter=MOUSE_FILTER_IGNORE;cost_row.add_child(item)
-		var icon:=TextureRect.new();icon.name="Icon";icon.texture=load(ART+("res_gold.png" if key=="gold" else "res_rice.png"));icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;icon.custom_minimum_size=Vector2(42,42);icon.mouse_filter=MOUSE_FILTER_IGNORE;item.add_child(icon)
+		var icon:=TextureRect.new();icon.name="Icon";icon.texture=load(hud.CRAFT+("res_gold.png" if key=="gold" else "res_rice.png"));icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;icon.custom_minimum_size=Vector2(42,42);icon.mouse_filter=MOUSE_FILTER_IGNORE;item.add_child(icon)
 		var amount:=Label.new();amount.name="Amount";amount.add_theme_font_override("font",BODY);amount.add_theme_font_size_override("font_size",28);amount.add_theme_color_override("font_color",IVORY);amount.mouse_filter=MOUSE_FILTER_IGNORE;item.add_child(amount)
 		cost_values[key]={"row":item,"icon":icon,"label":amount}
 	cost_row.hide()

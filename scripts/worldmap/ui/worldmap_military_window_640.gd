@@ -143,8 +143,8 @@ func _build()->void:
 	_heading(_left_group,"CostHeading","드는 것",442,440)
 	_text(_left_group,"GoldCaption","금",Vector2(18,503),Vector2(200,30),20,MUTED)
 	_text(_left_group,"FoodCaption","식량",Vector2(220,503),Vector2(200,30),20,MUTED)
-	_art(_left_group,"GoldIcon",load(ART+"res_gold.png"),Vector2(18,543),Vector2(46,46))
-	_art(_left_group,"FoodIcon",load(ART+"res_rice.png"),Vector2(220,543),Vector2(46,46))
+	_art(_left_group,"GoldIcon",load(hud.CRAFT+"res_gold.png"),Vector2(18,543),Vector2(46,46))
+	_art(_left_group,"FoodIcon",load(hud.CRAFT+"res_rice.png"),Vector2(220,543),Vector2(46,46))
 	gold_cost=_text(_left_group,"GoldCost","",Vector2(77,543),Vector2(136,50),32)
 	food_cost=_text(_left_group,"FoodCost","",Vector2(279,543),Vector2(141,50),32)
 	section_city=_heading(_left_group,"CityHeading","",620,440)
@@ -221,7 +221,7 @@ func _choose(id:String)->void:
 	selected_hero_id=id;_last_result="";_refresh()
 
 func _headshot(hero:Dictionary)->Texture2D:
-	var source:=WorldMapHeroPortraitHelper.load_hero_portrait_texture(hero)
+	var source:=WorldMapHeroPortraitHelper.load_hero_face_texture(hero)
 	if source==null:return null
 	var dim:=source.get_size()
 	# 640 reference: portrait background-size 180%, upper 12% framing.

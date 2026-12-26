@@ -551,8 +551,11 @@ func _draw_top(c: Control, sheet: Vector2) -> void:
 		var d := -1.0 if ally else 1.0
 		var at := Vector2(mid + d * 459.0, 60)
 		c.draw_circle(at * k, 32.0 * k, ALLY_DEEP if ally else ENEMY_DEEP, true, -1.0, true)
-		var crest := WorldMapCrestCatalog.texture_for_faction(state.names[side + "_faction"])
-		if crest != null: c.draw_texture_rect(crest, Rect2((at - Vector2(23, 23)) * k, Vector2(46, 46) * k), false, CREAM)
+		var medal := "res://assets/ui/worldmap/crafted/crest_%s.png" % str(state.names[side + "_faction"]) # the world map's medallion
+		if ResourceLoader.exists(medal): c.draw_texture_rect(load(medal), Rect2((at - Vector2(33, 33)) * k, Vector2(66, 66) * k), false)
+		else:
+			var crest := WorldMapCrestCatalog.texture_for_faction(state.names[side + "_faction"])
+			if crest != null: c.draw_texture_rect(crest, Rect2((at - Vector2(23, 23)) * k, Vector2(46, 46) * k), false, CREAM)
 		_ring(c, at, 32, GOLD, 2.5)
 		var x := mid + d * 408.0
 		var troops := number(state[side + "_total"])

@@ -155,7 +155,7 @@ func _heading(parent:Node,key:String,t:String,y:float,w:float)->Label:
 	var l:=_text(parent,key,t,Vector2(18,y),Vector2(w-36,40),27,Color("#ffe3a3"),true);_line(parent,Vector2(0,y+46),w);return l
 
 func _headshot(hero:Dictionary)->Texture2D:
-	var source:=WorldMapHeroPortraitHelper.load_hero_portrait_texture(hero)
+	var source:=WorldMapHeroPortraitHelper.load_hero_face_texture(hero)
 	if source==null:return null
 	var dim:=source.get_size()
 	# 640 reference: portrait background-size 180%, upper 12% framing.
@@ -229,7 +229,7 @@ func _build()->void:
 		var cost:Dictionary=def.get("cost",{});var values:Dictionary={}
 		for resource in ["gold","silk"]:
 			if not cost.has(resource):continue
-			var icon:=TextureRect.new();icon.texture=load(ART+"res_"+resource+".png");icon.custom_minimum_size=Vector2(32,32);icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;icon.mouse_filter=MOUSE_FILTER_IGNORE;cost_area.add_child(icon)
+			var icon:=TextureRect.new();icon.texture=load(hud.CRAFT+"res_"+resource+".png");icon.custom_minimum_size=Vector2(32,32);icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;icon.mouse_filter=MOUSE_FILTER_IGNORE;cost_area.add_child(icon)
 			var value:=Label.new();value.name=resource;value.add_theme_font_override("font",BODY);value.add_theme_font_size_override("font_size",24);value.add_theme_color_override("font_color",IVORY);value.mouse_filter=MOUSE_FILTER_IGNORE;value.text=_count(int(cost[resource]));cost_area.add_child(value);values[resource]=value
 		action_cost[id]=values
 		action_cooldown[id]=_right_text(block,"Cooldown","",Vector2(760,15),Vector2(57,35),21,MUTED)
@@ -355,7 +355,7 @@ func _rebuild_factions(ids:Array[String])->void:
 		b.add_theme_stylebox_override("hover",_box(Color(.13,.23,.25,.65),GOLD,0))
 		_setup_row_selection(b);faction_buttons[id]=b
 		var disc:=Panel.new();disc.position=Vector2(14,20);disc.size=Vector2(60,60);disc.mouse_filter=MOUSE_FILTER_IGNORE;disc.add_theme_stylebox_override("panel",_box(_faction_color(id).darkened(.25),GOLD,30));row.add_child(disc)
-		_art(disc,"Crest",hud.call("_crest",id),Vector2(7,7),Vector2(46,46))
+		var crest:=_art(disc,"Crest",null,Vector2(7,7),Vector2(46,46));hud.dress_crest(disc,crest,id,60.0)
 		_text(row,"Nation",_label_faction(id),Vector2(91,13),Vector2(175,38),27,IVORY,true)
 		faction_scores[id]=_right_text(row,"Score","",Vector2(269,14),Vector2(65,37),27)
 		var track:=ColorRect.new();track.position=Vector2(91,58);track.size=Vector2(243,4);track.color=Color("#37494a");track.mouse_filter=MOUSE_FILTER_IGNORE;row.add_child(track)
@@ -479,6 +479,7 @@ func _refresh_center()->void:
 	center_disc.visible=center_crest.visible
 	var rim:=_box(_faction_color(target).darkened(.16),GOLD,203);rim.set_border_width_all(5);rim.corner_detail=32
 	center_disc.add_theme_stylebox_override("panel",rim)
+	if center_crest.visible:hud.dress_crest(center_disc,center_crest,target,406.0)
 
 func _cost_text(cost:Dictionary)->String:
 	var parts:Array[String]=[]

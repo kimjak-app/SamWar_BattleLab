@@ -1,0 +1,194 @@
+{
+ "schema": "eastwar_faction_rulers_v1",
+ "note": "Display only: who rules each faction. Source: Drive 603 ruler table (47 factions). Joseon's Yi Seong-gye is approved; the others are the table's first candidate and wait for approval. Never used for rules or saves.",
+ "rulers": {
+  "player": {
+   "hero_id": "yi_seong_gye",
+   "name": "이성계"
+  },
+  "goguryeo": {
+   "hero_id": "gwanggaeto",
+   "name": "광개토대왕"
+  },
+  "silla": {
+   "hero_id": "seon_deok",
+   "name": "선덕여왕"
+  },
+  "baekje_faction": {
+   "hero_id": "uija_wang",
+   "name": "의자왕"
+  },
+  "balhae": {
+   "hero_id": "dae_jo_yeong",
+   "name": "대조영"
+  },
+  "chosokabe": {
+   "hero_id": "chosokabe_kunichika",
+   "name": "조소카베 구니치카"
+  },
+  "chu": {
+   "hero_id": "xiang_yu",
+   "name": "항우"
+  },
+  "date": {
+   "hero_id": "date_masamune",
+   "name": "다테 마사무네"
+  },
+  "dong_zhuo": {
+   "hero_id": "dong_zhuo",
+   "name": "동탁"
+  },
+  "gaya": {
+   "hero_id": "kim_su_ro",
+   "name": "김수로왕"
+  },
+  "gokturk": {
+   "hero_id": "bilge_khagan",
+   "name": "빌게가한"
+  },
+  "gongsun_du": {
+   "hero_id": "g255_064",
+   "name": "공손도"
+  },
+  "gongsun_zan": {
+   "hero_id": "gongsun_zan",
+   "name": "공손찬"
+  },
+  "goryeo": {
+   "hero_id": "wang_geon",
+   "name": "왕건"
+  },
+  "han": {
+   "hero_id": "liu_bang",
+   "name": "유방"
+  },
+  "hojo": {
+   "hero_id": "hojo_ujiyasu",
+   "name": "호조 우지야스"
+  },
+  "hubaekje": {
+   "hero_id": "gyeon_hwon",
+   "name": "견훤"
+  },
+  "jurchen_jin": {
+   "hero_id": "aguda",
+   "name": "아골타"
+  },
+  "kyushu_faction": {
+   "hero_id": "shimazu_yoshihiro",
+   "name": "시마즈 요시히로"
+  },
+  "liao": {
+   "hero_id": "yelu_abaoji",
+   "name": "야율아보기"
+  },
+  "liu_biao": {
+   "hero_id": "liu_biao",
+   "name": "유표"
+  },
+  "ming": {
+   "hero_id": "zhu_yuanzhang",
+   "name": "주원장"
+  },
+  "mongol_faction": {
+   "hero_id": "genghis_khan",
+   "name": "징기스칸"
+  },
+  "mori": {
+   "hero_id": "mori_terumoto",
+   "name": "모리 데루모토"
+  },
+  "nanman": {
+   "hero_id": "g255_042",
+   "name": "맹획"
+  },
+  "oda": {
+   "hero_id": "nobunaga",
+   "name": "노부나가"
+  },
+  "qing": {
+   "hero_id": "nurhaci",
+   "name": "누르하치"
+  },
+  "shu": {
+   "hero_id": "liu_bei",
+   "name": "유비"
+  },
+  "song": {
+   "hero_id": "zhao_kuangyin",
+   "name": "조광윤"
+  },
+  "southern_han": {
+   "hero_id": "g255_052",
+   "name": "유엄"
+  },
+  "sun_jian": {
+   "hero_id": "sun_jian",
+   "name": "손견"
+  },
+  "taebong": {
+   "hero_id": "gung_ye",
+   "name": "궁예"
+  },
+  "takeda": {
+   "hero_id": "takeda_shingen",
+   "name": "다케다 신겐"
+  },
+  "tamna": {
+   "hero_id": "go_ja_gyeon",
+   "name": "고자견"
+  },
+  "tibet": {
+   "hero_id": "trisong_detsen",
+   "name": "치송데첸"
+  },
+  "tokugawa": {
+   "hero_id": "tokugawa_ieyasu",
+   "name": "도쿠가와 이에야스"
+  },
+  "toyotomi": {
+   "hero_id": "toyotomi_hideyoshi",
+   "name": "도요토미 히데요시"
+  },
+  "uesugi": {
+   "hero_id": "kenshin",
+   "name": "우에스기 겐신"
+  },
+  "uyghur": {
+   "hero_id": "bogu_khagan",
+   "name": "부구가한"
+  },
+  "wei": {
+   "hero_id": "cao_cao",
+   "name": "조조"
+  },
+  "wu": {
+   "hero_id": "sun_ce",
+   "name": "손책"
+  },
+  "wuge": {
+   "hero_id": "g255_049",
+   "name": "올돌골"
+  },
+  "wuyue": {
+   "hero_id": "qian_liu",
+   "name": "전류"
+  },
+  "xiliang": {
+   "hero_id": "ma_teng",
+   "name": "마등"
+  },
+  "xixia": {
+   "hero_id": "li_yuan_hao",
+   "name": "이원호"
+  },
+  "yuan_shao": {
+   "hero_id": "yuan_shao",
+   "name": "원소"
+  },
+  "zhang_jiao": {
+   "hero_id": "zhang_jiao",
+   "name": "장각"
+  }
+ }
+}

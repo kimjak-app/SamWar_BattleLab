@@ -40,12 +40,11 @@ func _ready()->void:
 	var veil:=ColorRect.new();veil.name="TitleVeil";veil.size=size;veil.mouse_filter=MOUSE_FILTER_IGNORE
 	var veils:=Shader.new();veils.code="shader_type canvas_item;void fragment(){float l=1.0-smoothstep(.28,.46,UV.x);float b=smoothstep(.68,.99,UV.y);float a=max(l*.97,b*.98);COLOR=vec4(.027,.071,.090,a);}"
 	var vm:=ShaderMaterial.new();vm.shader=veils;veil.material=vm;add_child(veil)
-	var title:=_text(self,"Title","삼국워",Vector2(96,108),Vector2(580,166),136,Color("#e9c878"),BLACK)
+	var title:=_text(self,"Title","EASTWAR",Vector2(92,120),Vector2(640,150),112,Color("#e9c878"),BLACK)
 	_shadow(title,5)
 	var title_shader:=Shader.new()
-	title_shader.code="shader_type canvas_item;varying float ty;void vertex(){ty=VERTEX.y;}void fragment(){vec4 c=COLOR;float y=smoothstep(.18,.95,ty/166.0);if(dot(c.rgb,vec3(.299,.587,.114))>.18)c.rgb=mix(vec3(1.0,.965,.83),vec3(.66,.46,.22),y);COLOR=c;}"
+	title_shader.code="shader_type canvas_item;varying float ty;void vertex(){ty=VERTEX.y;}void fragment(){vec4 c=COLOR;float y=smoothstep(.18,.95,ty/150.0);if(dot(c.rgb,vec3(.299,.587,.114))>.18)c.rgb=mix(vec3(1.0,.965,.83),vec3(.66,.46,.22),y);COLOR=c;}"
 	var title_mat:=ShaderMaterial.new();title_mat.shader=title_shader;title.material=title_mat
-	var english:=_text(self,"Subtitle","E A S T W A R",Vector2(96,274),Vector2(560,52),31,Color("#d9cfb4"),SERIF);_shadow(english,2)
 	continue_button=_row("Continue","이어하기",Vector2(72,400),Vector2(560,112),Callable(host,"_on_continue_pressed"),40)
 	continue_details=_text(continue_button,"SaveSummary","",Vector2(26,68),Vector2(510,36),18,GOLD,BODY)
 	new_button=_row("NewGame","새 게임",Vector2(72,512),Vector2(560,75),Callable(host,"_show_faction_pick"))
@@ -62,7 +61,7 @@ func _ready()->void:
 	# Existing controls, but use an explicitly shown embedded modal window on title.
 	# A platform popup can lose focus immediately on the actual mouse release.
 	settings.set_flag(Window.FLAG_POPUP,false)
-	_confirmed_quit=ConfirmationDialog.new();_confirmed_quit.title="게임 끝내기";_confirmed_quit.dialog_text="삼국워를 종료하시겠습니까?";_confirmed_quit.ok_button_text="끝내기";_confirmed_quit.cancel_button_text="취소"
+	_confirmed_quit=ConfirmationDialog.new();_confirmed_quit.title="게임 끝내기";_confirmed_quit.dialog_text="게임을 끝낼까요?";_confirmed_quit.ok_button_text="끝내기";_confirmed_quit.cancel_button_text="취소"
 	_confirmed_quit.confirmed.connect(func():get_tree().quit());add_child(_confirmed_quit)
 	refresh_save()
 

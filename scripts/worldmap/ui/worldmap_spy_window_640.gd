@@ -76,7 +76,7 @@ func _build()->void:
 		var area:=HBoxContainer.new();area.position=Vector2(524,12);area.size=Vector2(185,44);area.mouse_filter=MOUSE_FILTER_IGNORE;block.add_child(area)
 		var costs:Dictionary=definitions[id];var values:Dictionary={}
 		for res in costs:
-			var icon:=TextureRect.new();icon.texture=load(ART+"res_"+str(res)+".png");icon.custom_minimum_size=Vector2(30,30);icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;icon.mouse_filter=MOUSE_FILTER_IGNORE;area.add_child(icon)
+			var icon:=TextureRect.new();icon.texture=load(hud.CRAFT+"res_"+str(res)+".png");icon.custom_minimum_size=Vector2(30,30);icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;icon.mouse_filter=MOUSE_FILTER_IGNORE;area.add_child(icon)
 			var value:=Label.new();value.text=_count(int(costs[res]));value.add_theme_font_override("font",BODY);value.add_theme_font_size_override("font_size",22);value.mouse_filter=MOUSE_FILTER_IGNORE;area.add_child(value);values[res]=value
 		if costs.is_empty():_text(block,"Free","없음",Vector2(525,13),Vector2(145,40),20,GREEN)
 		action_cost[id]=values
@@ -201,7 +201,7 @@ func _rebuild_cities(ids:Array[String])->void:
 		var row:=Control.new();row.custom_minimum_size=Vector2(350,106);row.mouse_filter=MOUSE_FILTER_IGNORE;faction_rows.add_child(row)
 		var b:=_button(row,"City_"+id,"",Vector2.ZERO,Vector2(350,106),_choose_city.bind(id),0);b.toggle_mode=true;b.add_theme_stylebox_override("normal",_box(Color(.02,.055,.065,.12),Color.TRANSPARENT,0));_setup_row_selection(b);city_buttons[id]=b
 		var disc:=Panel.new();disc.position=Vector2(14,20);disc.size=Vector2(60,60);disc.mouse_filter=MOUSE_FILTER_IGNORE;disc.add_theme_stylebox_override("panel",_box(_faction_color(_owner(id)).darkened(.2),GOLD,30));row.add_child(disc)
-		_art(disc,"Crest",hud.call("_crest",_owner(id)),Vector2(7,7),Vector2(46,46))
+		var crest:=_art(disc,"Crest",null,Vector2(7,7),Vector2(46,46));hud.dress_crest(disc,crest,_owner(id),60.0)
 		var title_label:=_text(row,"City",_label_city(id),Vector2(92,10),Vector2(155,42),27,IVORY,true);title_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		var title_width:=title_label.get_theme_font("font").get_string_size(title_label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,title_label.get_theme_font_size("font_size")).x
 		var owner_x:=92.0+minf(title_width,155.0)+8.0
@@ -272,8 +272,10 @@ func _refresh()->void:
 		city_states[id].add_theme_color_override("font_color",WARN if entry.is_empty() else GOLD if WorldMapSpyMission.is_stale(int(entry.get("turn",0)),WorldMapOfficerDispatch.current_turn(world_map)) else GREEN)
 	var valid_target:=ids.has(city_id)
 	city_title.text=_label_city(city_id) if valid_target else "대상 선택";nation_title.text=_label_faction(selected_faction) if valid_target else ""
-	city_crest.texture=hud.call("_crest",selected_faction) if valid_target else null;city_disc.visible=valid_target
+	city_disc.visible=valid_target
 	city_disc.add_theme_stylebox_override("panel",_box(_faction_color(selected_faction).darkened(.15),GOLD,42))
+	if valid_target:hud.dress_crest(city_disc,city_crest,selected_faction,84.0)
+	else:city_crest.texture=null
 	if valid_target:
 		_focus_city(city_id);_snapshot(city_id)
 	else:
