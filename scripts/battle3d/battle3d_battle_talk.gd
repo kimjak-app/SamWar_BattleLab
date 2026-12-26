@@ -121,7 +121,7 @@ func _open(lab: Node) -> void:
 				elif _is(ours, pair.second) and _is(theirs, pair.first): people = [_person(theirs, pair.first_line), _person(ours, pair.second_line)]
 	if people.is_empty():
 		for side in ["ally", "enemy"]:
-			var own: Array = here[side].filter(func(id): return not _own_lines("시작_장수전용", id).is_empty())
+			var own: Array = here[side].filter(func(each): return not _own_lines("시작_장수전용", each).is_empty())
 			var id: String = here[side][0] if own.is_empty() else own[0]
 			people.append(_person(id, _pick_for("시작", id)))
 	waiting = {"kind": "start", "moment": "", "people": people}
@@ -363,7 +363,6 @@ func _slide(person: Dictionary) -> float:
 
 func _draw_scene() -> void:
 	if scene.is_empty() or hud.state.is_empty(): return
-	var k: float = hud.k
 	var wide: float = hud._sheet_size().x
 	var spent := (Time.get_ticks_msec() - int(scene.at)) / 1000.0
 	var fade := 1.0
@@ -373,14 +372,14 @@ func _draw_scene() -> void:
 	_band(wide, fade, both)
 	for i in scene.people.size():
 		var person: Dictionary = scene.people[i]
-		var shift := _slide(person)
+		var slide := _slide(person)
 		var rest: float
 		if both: rest = 150.0 if person.ally else wide - 150.0 - FACE
 		else: rest = 270.0 if person.ally else wide - 270.0 - FACE
 		var tone := Color.WHITE if not both or i == int(scene.step) else Color(0.42, 0.42, 0.45)
-		var ghosts := 3 if absf(shift) > 12.0 else 0
+		var ghosts := 3 if absf(slide) > 12.0 else 0
 		for ghost in range(ghosts, -1, -1):
-			var trail := shift * (1.0 + ghost * 0.10) + (signf(shift) * ghost * 16.0)
+			var trail := slide * (1.0 + ghost * 0.10) + (signf(slide) * ghost * 16.0)
 			_face(person, rest + trail, Color(tone, (1.0 if ghost == 0 else 0.20) * fade))
 	var speaker: Dictionary = scene.people[int(scene.step)]
 	var shift := _slide(speaker) * 0.55

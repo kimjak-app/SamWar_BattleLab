@@ -97,9 +97,9 @@ func _button(parent:Node,key:String,t:String,at:Vector2,dim:Vector2,callback:Cal
 	if callback.is_valid():b.pressed.connect(callback)
 	parent.add_child(b);return b
 
-func _art(parent:Node,key:String,texture:Texture2D,at:Vector2,dim:Vector2,round:=false)->TextureRect:
+func _art(parent:Node,key:String,texture:Texture2D,at:Vector2,dim:Vector2,circle:=false)->TextureRect:
 	var t:=TextureRect.new();t.name=key;t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;t.mouse_filter=MOUSE_FILTER_IGNORE
-	if round:
+	if circle:
 		t.material=_round_material;t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		if texture is AtlasTexture:
 			var atlas:=texture as AtlasTexture

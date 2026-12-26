@@ -370,7 +370,7 @@ func _arc(side: String, plate: Dictionary, wide: float) -> Array:
 	return out
 
 
-func _choose_menu(id: String, plate: Dictionary, commands: Dictionary) -> Array:
+func _choose_menu(id: String, plate: Dictionary, _commands: Dictionary) -> Array:
 	var blocked := rects()
 	for other in plates:
 		blocked.append(_plate_area(plates[other]))
@@ -596,8 +596,8 @@ func _draw_roster(c: Control, sheet: Vector2, side: String) -> void:
 			continue
 		var fade := 0.42 if card.gone else (0.55 if card.acted else 1.0)
 		var tone := Color(1, 1, 1, fade)
-		if card.chosen: _glow(c, Rect2(22 if ally else sheet.x - 278.0, y - step * 0.5 + 1, 256, step - 2), ally)
-		var face := Vector2(56 if ally else sheet.x - 56.0, y)
+		if card.chosen: _glow(c, Rect2(22.0 if ally else sheet.x - 278.0, y - step * 0.5 + 1, 256, step - 2), ally)
+		var face := Vector2(56.0 if ally else sheet.x - 56.0, y)
 		c.draw_circle(face * k, 26.0 * k, Color(ALLY_DEEP if ally else ENEMY_DEEP, fade), true, -1.0, true)
 		_disc(c, face, 25, state.lab.hud_portrait(card.id), Color(0.55, 0.55, 0.55, 0.9) if card.gone or card.acted else Color.WHITE, true)
 		_ring(c, face, 26, GOLD if card.chosen else Color(CREAM, 0.55), 2.0)
@@ -615,7 +615,7 @@ func _draw_roster(c: Control, sheet: Vector2, side: String) -> void:
 			_text(c, Vector2(sheet.x - 271, y + 3), number(card.troops), SANS, 20, troops_color * tone)
 			_bar(c, Rect2(sheet.x - 271, y + 14, 178, 4), float(card.troops) / card.most, Color(ENEMY, fade), true)
 			_status_row(c, Vector2(sheet.x - 302, y - 1), card.status, -1.0)
-		if card.gone: _text(c, Vector2(182 if ally else sheet.x - 182.0, y + 8), "퇴각", SERIF, 26, CREAM, 1)
+		if card.gone: _text(c, Vector2(182.0 if ally else sheet.x - 182.0, y + 8), "퇴각", SERIF, 26, CREAM, 1)
 		y += step
 	if waiting.is_empty(): return
 	var x := 56.0 if ally else sheet.x - 56.0

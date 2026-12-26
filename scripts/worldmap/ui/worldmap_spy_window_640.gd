@@ -181,8 +181,8 @@ func _collect_cities()->Array[String]:
 		own_regions[str(own_entry.get("region_key",""))]=true
 		for target in world_map.call("_get_city_neighbors_mvp",str(source)):nearby[str(target)]=true
 	for key in world_map.get("_city_markers_by_id"):
-		var id:=str(key);var owner:=_owner(id)
-		if not owner.is_empty() and owner!=player and not WorldMapUnclaimedCityRules.is_unclaimed_owner(owner):
+		var id:=str(key);var nation:=_owner(id)
+		if not nation.is_empty() and nation!=player and not WorldMapUnclaimedCityRules.is_unclaimed_owner(nation):
 			ids.append(id)
 			var entry:Dictionary=world_map.call("_get_city_hud_entry",id)
 			if own_regions.has(str(entry.get("region_key",""))):same_region[id]=true
@@ -285,13 +285,13 @@ func _refresh()->void:
 	var descs=["병력, 창고, 장수, 태수, 충성도를 알아낸다","민심을 떨어뜨린다","성 충성도를 떨어뜨린다","민심 50, 충성도 40 이하에서만 가능","두 세력의 관계를 떨어뜨린다"]
 	validations.clear()
 	for i in range(SPY_ACTIONS.size()):
-		var id:String=SPY_ACTIONS[i];var check:Dictionary=controller.call("validate_spy_action",id,city_id) if valid_target else {"ok":false,"message":"외국 성을 선택하세요."}
-		validations[id]=check;var b:Button=action_buttons[id];_set_row_selection(b,id==selected_action)
-		var good:=bool(check.get("ok",false));var description:Label=action_desc[id];description.text=descs[i]
-		if good and id in ["public_support_disrupt","loyalty_disrupt"] and check.has("effect_amount"):description.text=("민심을" if id=="public_support_disrupt" else "성 충성도를")+" %d 떨어뜨린다"%int(check.effect_amount)
-		if good and id=="wedge":description.text="%s ↔ %s 관계 %d"%[_label_faction(str(check.get("target_faction_id",""))),_label_faction(str(check.get("counterpart_faction_id",""))),int(check.get("relation_delta",0))]
+		var id:String=SPY_ACTIONS[i];var verdict:Dictionary=controller.call("validate_spy_action",id,city_id) if valid_target else {"ok":false,"message":"외국 성을 선택하세요."}
+		validations[id]=verdict;var b:Button=action_buttons[id];_set_row_selection(b,id==selected_action)
+		var good:=bool(verdict.get("ok",false));var description:Label=action_desc[id];description.text=descs[i]
+		if good and id in ["public_support_disrupt","loyalty_disrupt"] and verdict.has("effect_amount"):description.text=("민심을" if id=="public_support_disrupt" else "성 충성도를")+" %d 떨어뜨린다"%int(verdict.effect_amount)
+		if good and id=="wedge":description.text="%s ↔ %s 관계 %d"%[_label_faction(str(verdict.get("target_faction_id",""))),_label_faction(str(verdict.get("counterpart_faction_id",""))),int(verdict.get("relation_delta",0))]
 		description.add_theme_color_override("font_color",MUTED if good else MUTED.darkened(.25))
-		(b.get_meta("action_name") as Label).add_theme_color_override("font_color",IVORY if good else MUTED.darkened(.25));b.tooltip_text=str(check.get("message",""))
+		(b.get_meta("action_name") as Label).add_theme_color_override("font_color",IVORY if good else MUTED.darkened(.25));b.tooltip_text=str(verdict.get("message",""))
 	WorldMapSpyMission.requested_officer_id=old
 	var check:Dictionary=validations.get(selected_action,{})
 	var ok:=bool(check.get("ok",false))

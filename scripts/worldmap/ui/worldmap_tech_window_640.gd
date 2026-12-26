@@ -38,7 +38,6 @@ var detail_icon:TextureRect
 var progress:ColorRect
 var validation:Dictionary={}
 var _sig:=""
-var _rendered_state:=""
 var _show_message:=""
 var graph_canvas:Control
 
@@ -243,8 +242,8 @@ func _rebuild_graph()->void:
 	_sig=""
 
 func _connect_nodes(a:String,b:String)->void:
-	var start:Vector2=positions[a]+Vector2(202,80);var finish:Vector2=positions[b]+Vector2(0,80)
-	var l:=Line2D.new();l.width=2;l.default_color=Color("#526164");var mid:=(start.x+finish.x)*.5;l.points=PackedVector2Array([start,Vector2(mid,start.y),Vector2(mid,finish.y),finish]);graph.add_child(l);links.append({"from":a,"to":b,"line":l})
+	var start:Vector2=positions[a]+Vector2(202,80);var target:Vector2=positions[b]+Vector2(0,80)
+	var l:=Line2D.new();l.width=2;l.default_color=Color("#526164");var mid:=(start.x+target.x)*.5;l.points=PackedVector2Array([start,Vector2(mid,start.y),Vector2(mid,target.y),target]);graph.add_child(l);links.append({"from":a,"to":b,"line":l})
 
 func _choose_tech(id:String)->void:selected_tech=id;_show_message="";_refresh()
 
@@ -325,7 +324,7 @@ func _refresh_detail()->void:
 	var remaining:=int(active.get("remaining_turns",duration))
 	duration_caption.text="남은 시간" if running else "연구 기간"
 	duration_label.text="%d턴"%remaining if running else "완료" if done else "%d턴"%duration
-	progress.size.x=270 if done else 270.0*clampf(1.0-float(remaining)/maxi(1,int(active.get("duration_turns",duration))),0,1) if running else 0
+	progress.size.x=270.0 if done else 270.0*clampf(1.0-float(remaining)/maxi(1,int(active.get("duration_turns",duration))),0,1) if running else 0.0
 	send_button.disabled=not bool(validation.get("ok",false));send_button.get_node("Caption").text="연구 중" if running else "마쳤다" if done else "연구한다"
 	send_button.get_node("Sky").modulate=Color(.45,.45,.45) if send_button.disabled else Color.WHITE
 	status.text=_show_message if not _show_message.is_empty() else "연구 진행 중" if running else "연구 완료" if done else str(validation.get("message",""))

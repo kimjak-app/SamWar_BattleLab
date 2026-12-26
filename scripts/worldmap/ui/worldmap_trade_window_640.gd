@@ -158,17 +158,17 @@ func _refresh_targets()->void:
 	for child in faction_rows.get_children():faction_rows.remove_child(child);child.queue_free()
 	target_buttons.clear()
 	for id in _targets:
-		var owner:=_owner(id)
-		var label:=_label_city(id) if internal else str(world_map.call("_format_faction_label",owner))+"   "+_label_city(id)
+		var nation:=_owner(id)
+		var label:=_label_city(id) if internal else str(world_map.call("_format_faction_label",nation))+"   "+_label_city(id)
 		var b:=_button(faction_rows,"Target_"+id,"",Vector2.ZERO,Vector2(400,85),Callable(self,"_choose_target").bind(id),0)
 		b.custom_minimum_size=Vector2(380,85);b.toggle_mode=true
 		b.add_theme_stylebox_override("normal",_box(Color(.02,.055,.065,.12),Color.TRANSPARENT,0));b.add_theme_stylebox_override("hover",_box(Color(.13,.23,.25,.65),GOLD,0))
 		_setup_row_selection(b);_set_row_selection(b,id==target_id)
-		var disc:=Panel.new();disc.position=Vector2(12,9);disc.size=Vector2(66,66);disc.mouse_filter=MOUSE_FILTER_IGNORE;disc.add_theme_stylebox_override("panel",_box(_faction_color(owner).darkened(.25),GOLD,33));b.add_child(disc)
-		_art(disc,"Crest",hud.call("_crest",owner),Vector2(8,8),Vector2(50,50))
+		var disc:=Panel.new();disc.position=Vector2(12,9);disc.size=Vector2(66,66);disc.mouse_filter=MOUSE_FILTER_IGNORE;disc.add_theme_stylebox_override("panel",_box(_faction_color(nation).darkened(.25),GOLD,33));b.add_child(disc)
+		_art(disc,"Crest",hud.call("_crest",nation),Vector2(8,8),Vector2(50,50))
 		_text(b,"TargetName",label,Vector2(82,4),Vector2(280,40),26,IVORY,true)
 		var eff:float=controller.get_trade_efficiency_for_cities(city_id,id) if not internal else 1.0
-		var relation:=str(world_map.call("_format_faction_relation_status_for_ui",world_map.call("_get_faction_relation_status",_owner(city_id),owner))) if not internal else ""
+		var relation:=str(world_map.call("_format_faction_relation_status_for_ui",world_map.call("_get_faction_relation_status",_owner(city_id),nation))) if not internal else ""
 		_text(b,"Relation","내부 이송" if internal else (relation+" · 효율 %s%%" % str(roundi(eff*100)) if eff>0 else relation+" · 교역할 수 없다"),Vector2(82,46),Vector2(290,30),19,GREEN if eff>0 else WARN)
 		target_buttons[id]=b
 	target_heading.text=("연결된 아군 성" if internal else "길이 닿는 나라")+"   "+str(_targets.size())

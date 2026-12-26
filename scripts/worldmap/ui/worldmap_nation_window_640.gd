@@ -73,9 +73,9 @@ func _button(parent:Node,key:String,t:String,at:Vector2,dim:Vector2,callback:Cal
 func _line(parent:Node,at:Vector2,w:float,c:=Color(.52,.55,.51,.4)) -> void:
 	var l:=ColorRect.new();l.color=c;l.position=at;l.size=Vector2(w,1.0);l.mouse_filter=MOUSE_FILTER_IGNORE;parent.add_child(l)
 
-func _texture(parent:Node,key:String,at:Vector2,dim:Vector2,round:=false) -> TextureRect:
+func _texture(parent:Node,key:String,at:Vector2,dim:Vector2,circle:=false) -> TextureRect:
 	var t:=TextureRect.new();t.name=key;t.position=at;t.size=dim;t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;t.mouse_filter=MOUSE_FILTER_IGNORE
-	if round:t.material=_round_material
+	if circle:t.material=_round_material
 	parent.add_child(t)
 	return t
 

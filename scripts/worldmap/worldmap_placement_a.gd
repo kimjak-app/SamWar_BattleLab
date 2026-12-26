@@ -217,11 +217,11 @@ static func _apply_static_values(city: Dictionary, entry: Dictionary) -> void:
 		return
 	city["population_rating"] = int(values.population_rating)
 	city["commerce_rating"] = int(values.commerce_rating)
-	var seed: Dictionary = (city.get("resource_seed", {}) as Dictionary).duplicate(true) if city.get("resource_seed", {}) is Dictionary else {}
+	var amounts: Dictionary = (city.get("resource_seed", {}) as Dictionary).duplicate(true) if city.get("resource_seed", {}) is Dictionary else {}
 	for key in (values.resource_seed as Dictionary):
-		seed[key] = int(values.resource_seed[key])
-	city["resource_seed"] = seed
-	city["resources"] = resource_seed_text(seed)
+		amounts[key] = int(values.resource_seed[key])
+	city["resource_seed"] = amounts
+	city["resources"] = resource_seed_text(amounts)
 
 
 ## Queue 47, new game only: the start gold and food of a new city (Drive 104 A). The stock is rebuilt right after
@@ -237,10 +237,10 @@ static func _apply_start_stock(city: Dictionary, entry: Dictionary) -> void:
 
 
 ## The legacy cities' "resources" line: 쌀 ★★ / 보리 ★ / … ("-" for 0).
-static func resource_seed_text(seed: Dictionary) -> String:
+static func resource_seed_text(amounts: Dictionary) -> String:
 	var parts: Array[String] = []
 	for pair in [["rice", "쌀"], ["barley", "보리"], ["seafood", "수산물"], ["wood", "목재"], ["iron", "철"], ["horses", "말"], ["silk", "비단"], ["salt", "소금"]]:
-		var count := int(seed.get(pair[0], 0))
+		var count := int(amounts.get(pair[0], 0))
 		parts.append("%s %s" % [pair[1], "★".repeat(count) if count > 0 else "-"])
 	return " / ".join(parts)
 

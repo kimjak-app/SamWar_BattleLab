@@ -641,7 +641,7 @@ func _refresh_recruit_line(ronin_count: int = -1) -> void:
 		var last := WorldMapRecruit.summary_text(WorldMapRecruit.last_results(world_map).filter(func(result) -> bool: return str((result as Dictionary).get("city_id", "")) == _ronin_city_id))
 		if not last.is_empty():
 			lines.append("지난 턴 — %s" % last)
-	var ready := false
+	var can_ask := false
 	if own and not _recruit_target.is_empty():
 		var allowed := WorldMapRecruit.check(world_map, _ronin_city_id, _recruit_target)
 		var officer_id := _officer_picker.get_selected_hero_id() if _officer_picker.visible else ""
@@ -651,11 +651,11 @@ func _refresh_recruit_line(ronin_count: int = -1) -> void:
 		elif not officer_id.is_empty():
 			var officer: Dictionary = world_map.call("_get_hero_entry", officer_id)
 			lines.append("%s에게 %s을(를) 보냅니다. 성공 확률 %d%%" % [target_name, str(officer.get("display_name", officer.get("name", officer_id))), roundi(WorldMapRecruit.chance_for(officer) * 100.0)])
-			ready = true
+			can_ask = true
 	_popup_body.text = "\n".join(lines)
 	if send != null:
 		send.visible = own
-		send.disabled = not ready
+		send.disabled = not can_ask
 	_place_popup()
 
 
@@ -680,12 +680,12 @@ func _place_popup() -> void:
 	var viewport := get_viewport()
 	if viewport == null or _popup == null:
 		return
-	var size := _popup.get_combined_minimum_size()
-	_popup.size = size
+	var wanted := _popup.get_combined_minimum_size()
+	_popup.size = wanted
 	# Queue 43: centred on the screen as before, but kept inside the centre slot (clear of the left / right panels).
 	var slot := get_center_slot()
-	var centred := (viewport.get_visible_rect().size.x - size.x) * 0.5
-	_popup.position = Vector2(clampf(centred, slot.position.x, maxf(slot.position.x, slot.end.x - size.x)), slot.position.y)
+	var centred := (viewport.get_visible_rect().size.x - wanted.x) * 0.5
+	_popup.position = Vector2(clampf(centred, slot.position.x, maxf(slot.position.x, slot.end.x - wanted.x)), slot.position.y)
 
 
 func _add_button(node_name: String, text: String, callback: Callable) -> Button:

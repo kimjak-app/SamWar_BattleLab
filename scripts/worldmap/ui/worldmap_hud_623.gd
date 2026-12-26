@@ -20,7 +20,6 @@ var menus := []
 var commands := []
 var resource_labels := []
 var _was_active := false
-var _crest_colors := {}
 var _crests: Dictionary = {}
 var _crest_textures: Dictionary = {}
 var portrait: TextureRect
@@ -32,7 +31,6 @@ var total_value: Label
 var resource_deltas := []
 var _scheme_mode := false
 var portrait_fade: ShaderMaterial
-var _portrait_full := false
 var _ruler_art: Texture2D
 var _selected_color := GOLD
 var nation_name: Label
@@ -245,7 +243,7 @@ func _icon_button(icon: String, label: String, diameter: float, callback: Callab
 	blur_mat.shader=blur
 	small_shadow.material=blur_mat
 	var t := _art_rect(layer,ART+"ic_"+icon+".png",icon_at,Vector2.ONE*icon_size)
-	var l := _label(layer,label,Vector2(0,49 if diameter>60 else diameter+1),Vector2(diameter,23),16,true)
+	var l := _label(layer,label,Vector2(0,49.0 if diameter>60 else diameter+1),Vector2(diameter,23),16,true)
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	b.set_meta("pattern",pattern)
 	b.set_meta("icon",t)
@@ -628,8 +626,8 @@ func _process(delta: float) -> void:
 			var original_compass := world_map.get_node_or_null("WorldMapUI/TurnEndCompass") as Control
 			if original_compass != null: original_compass.call("_layout_compass"); original_compass.scale=Vector2.ONE; original_compass.visible=true
 			world_map.get_node("WorldMapUI").layer=_original_ui_layer
-			var gather = world_map.get("_spy_gather_info_button")
-			if is_instance_valid(gather): gather.visible=true
+			var spy_button = world_map.get("_spy_gather_info_button")
+			if is_instance_valid(spy_button): spy_button.visible=true
 			_scheme_mode=false
 			nav.get_node("TopMenuBar").visible = true
 			left.visible = true
@@ -805,14 +803,14 @@ func _apply_nation_border(root3d,opened:bool) -> void:
 	if not opened:
 		if _nation_terrain_mat!=null:_clear_nation_border()
 		return
-	var material:ShaderMaterial=root3d.terrain_mat
-	if material==null:return
+	var ground:ShaderMaterial=root3d.terrain_mat
+	if ground==null:return
 	var faction:=str(world_map.call("_get_current_player_faction_id"))
 	# EastAsia uses per-owner border slots; never brighten another faction's realm.
 	var slot:=float(root3d.regions.faction_slot.get(faction,0)) if root3d.regions.border_group=="owner" else 0.0
-	if material!=_nation_terrain_mat or slot!=_nation_border_slot:
-		_clear_nation_border();_nation_terrain_mat=material;_nation_border_slot=slot
-		material.set_shader_parameter("nation_highlight_slot",slot)
+	if ground!=_nation_terrain_mat or slot!=_nation_border_slot:
+		_clear_nation_border();_nation_terrain_mat=ground;_nation_border_slot=slot
+		ground.set_shader_parameter("nation_highlight_slot",slot)
 
 func _nation_map_item(key:String,kind:String,caption:String,faction:String,diameter:float,color:Color)->Control:
 	var item:Control=nation_map_labels.get(key)
@@ -877,7 +875,7 @@ func _nation_representative_before(a:String,b:String,entries:Dictionary,capital:
 	var ap:=int(ae.get("population",0));var bp:=int(be.get("population",0))
 	return ap>bp if ap!=bp else a<b
 
-func _nation_center_candidates(root3d,anchor:Vector2,owner:String,area:Rect2)->Array[Vector2]:
+func _nation_center_candidates(root3d,anchor:Vector2,nation:String,area:Rect2)->Array[Vector2]:
 	# Nearest projected ground first; use actual live region ownership, not an ID order.
 	var points:Array[Vector2]=[]
 	var grid_anchor:=anchor.round()
@@ -885,7 +883,7 @@ func _nation_center_candidates(root3d,anchor:Vector2,owner:String,area:Rect2)->A
 		var count:=1 if radius==0 else maxi(8,ceili(TAU*radius/6.0))
 		for step in count:
 			var p:=grid_anchor+(Vector2.from_angle(TAU*step/float(count))*radius).round()
-			if area.has_point(p) and _nation_owner_at(root3d,p)==owner:
+			if area.has_point(p) and _nation_owner_at(root3d,p)==nation:
 				points.append(p)
 		# A large region rarely needs more than this many nearby alternatives.
 		if points.size()>=160:break
@@ -902,13 +900,13 @@ func _layout_nation_map_labels() -> void:
 	var key:Array=[_logical_size,_layout_scale,faction,capital,root3d.get_instance_id(),root3d.camera.global_transform,root3d.camera.fov]
 	for cid in world_map.get("_city_markers_by_id"):
 		var entry:Dictionary=world_map.call("_get_city_hud_entry",cid)
-		var owner:=_owner(entry);var pos=_screen_pos(str(cid))
-		if owner.is_empty() or pos==null:continue
-		key.append([cid,owner,pos,int(entry.get("population",0)),bool(entry.get("capital",false))])
+		var nation:=_owner(entry);var pos=_screen_pos(str(cid))
+		if nation.is_empty() or pos==null:continue
+		key.append([cid,nation,pos,int(entry.get("population",0)),bool(entry.get("capital",false))])
 		if not city_area.has_point(pos):continue
-		if not owners.has(owner):owners[owner]=[]
-		owners[owner].append(str(cid));entries[cid]=entry;positions[cid]=pos
-		if owner==faction:own_cities.append(str(cid))
+		if not owners.has(nation):owners[nation]=[]
+		owners[nation].append(str(cid));entries[cid]=entry;positions[cid]=pos
+		if nation==faction:own_cities.append(str(cid))
 	if key==_nation_map_layout_key:return
 	_nation_map_layout_key=key
 	_nation_screen_owners.clear()
@@ -917,32 +915,32 @@ func _layout_nation_map_labels() -> void:
 	var occupied:Array[Rect2]=[Rect2(_logical_size.x-95,60,90,80)]
 	var ordered:Array=owners.keys();ordered.sort()
 	var options:Dictionary={};var reps:Dictionary={}
-	for owner in ordered:
-		var cities:Array=owners[owner]
-		var cap:=capital if owner==faction else ""
+	for nation in ordered:
+		var cities:Array=owners[nation]
+		var cap:=capital if nation==faction else ""
 		cities.sort_custom(func(a,b):return _nation_representative_before(a,b,entries,cap))
-		reps[owner]=cities[0]
-		var points:=_nation_center_candidates(root3d,positions[cities[0]],owner,area)
+		reps[nation]=cities[0]
+		var points:=_nation_center_candidates(root3d,positions[cities[0]],nation,area)
 		# Try other owned visible cities only after attempting the representative's vicinity.
 		for i in range(1,cities.size()):
 			if points.size()>=160:break
-			points.append_array(_nation_center_candidates(root3d,positions[cities[i]],owner,area))
-		options[owner]=points
+			points.append_array(_nation_center_candidates(root3d,positions[cities[i]],nation,area))
+		options[nation]=points
 	# The narrowest visible territories get their emblems before broad territories.
 	ordered.sort_custom(func(a,b):return options[a].size()<options[b].size() if options[a].size()!=options[b].size() else str(a)<str(b))
 	var placed:Dictionary={}
-	for owner in ordered:
-		var caption:=str(world_map.call("_format_faction_label",str(owner)))
-		var c:Color=root3d.regions.faction_color.get(owner,TEAL)
-		var diameters:Array=[48.0,42.0,34.0,26.0,22.0,18.0] if owner==faction else [34.0,26.0,22.0,18.0]
+	for nation in ordered:
+		var caption:=str(world_map.call("_format_faction_label",str(nation)))
+		var c:Color=root3d.regions.faction_color.get(nation,TEAL)
+		var diameters:Array=[48.0,42.0,34.0,26.0,22.0,18.0] if nation==faction else [34.0,26.0,22.0,18.0]
 		var item:Control
 		for diameter in diameters:
-			item=_nation_map_item("f_"+str(owner),"faction",caption,str(owner),diameter,c)
-			item.set_meta("representative_city",reps[owner])
-			for center in options[owner]:
+			item=_nation_map_item("f_"+str(nation),"faction",caption,str(nation),diameter,c)
+			item.set_meta("representative_city",reps[nation])
+			for center in options[nation]:
 				var at:Vector2=center-Vector2(item.size.x*.5,diameter*.5)
-				if _place_nation_emblem(item,at,area,occupied):placed[owner]=item;break
-			if placed.has(owner):break
+				if _place_nation_emblem(item,at,area,occupied):placed[nation]=item;break
+			if placed.has(nation):break
 	# Prioritize the player's country caption and own city names; these can never hide an emblem.
 	if placed.has(faction):_place_nation_caption(placed[faction],area,occupied)
 	for own_cid in own_cities:
@@ -956,8 +954,8 @@ func _layout_nation_map_labels() -> void:
 				if _place_nation_item(city_item,p+offset-city_item.size*.5,area,occupied):
 					located=true;break
 			if located:break
-	for owner in ordered:
-		if owner!=faction and placed.has(owner):_place_nation_caption(placed[owner],area,occupied)
+	for nation in ordered:
+		if nation!=faction and placed.has(nation):_place_nation_caption(placed[nation],area,occupied)
 
 func _layout_markers(selected: String) -> void:
 	var adapter = host.get("adapter")
@@ -982,25 +980,25 @@ func _layout_markers(selected: String) -> void:
 			b.focus_mode = FOCUS_NONE
 			b.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 			b.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
-			var plate := Panel.new()
-			plate.mouse_filter = MOUSE_FILTER_IGNORE
-			plate.add_theme_stylebox_override("panel",_box(Color("#13252f"),5))
-			b.add_child(plate)
-			var disc := Panel.new()
-			disc.mouse_filter = MOUSE_FILTER_IGNORE
-			b.add_child(disc)
-			var crest := TextureRect.new()
-			crest.mouse_filter = MOUSE_FILTER_IGNORE
-			crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			disc.add_child(crest)
-			var empty := _label(disc,"빈 성",Vector2.ZERO,Vector2(48,48),13,true)
+			var new_plate := Panel.new()
+			new_plate.mouse_filter = MOUSE_FILTER_IGNORE
+			new_plate.add_theme_stylebox_override("panel",_box(Color("#13252f"),5))
+			b.add_child(new_plate)
+			var new_disc := Panel.new()
+			new_disc.mouse_filter = MOUSE_FILTER_IGNORE
+			b.add_child(new_disc)
+			var new_crest := TextureRect.new()
+			new_crest.mouse_filter = MOUSE_FILTER_IGNORE
+			new_crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			new_crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			new_disc.add_child(new_crest)
+			var empty := _label(new_disc,"빈 성",Vector2.ZERO,Vector2(48,48),13,true)
 			empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			empty.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-			var stripe := ColorRect.new()
-			stripe.mouse_filter=MOUSE_FILTER_IGNORE
-			plate.add_child(stripe)
-			_label(plate,"",Vector2.ZERO,Vector2(120,30),18,true)
+			var new_stripe := ColorRect.new()
+			new_stripe.mouse_filter=MOUSE_FILTER_IGNORE
+			new_plate.add_child(new_stripe)
+			_label(new_plate,"",Vector2.ZERO,Vector2(120,30),18,true)
 			b.pressed.connect(_select_city.bind(cid))
 			add_child(b)
 			move_child(b,0)
@@ -1136,8 +1134,8 @@ func _refresh(cid: String) -> void:
 	var d: Dictionary = pstate.get("last_domestic_apply_result",{}).get("resource_delta",{})
 	var total := 0
 	for id in world_map.get("_city_markers_by_id"):
-		var e: Dictionary = world_map.call("_get_city_hud_entry",id)
-		if _owner(e)==faction: total += int(e.get("troops",0))
+		var entry: Dictionary = world_map.call("_get_city_hud_entry",id)
+		if _owner(entry)==faction: total += int(entry.get("troops",0))
 	total_value.text = nation_window.format_count(total) if legacy_mode=="nation" else str(total)
 	for i in range(RES.size()):
 		resource_labels[i].text = nation_window.format_count(int(stock.get(RES[i],0))) if legacy_mode=="nation" else str(int(stock.get(RES[i],0)))
@@ -1146,7 +1144,6 @@ func _refresh(cid: String) -> void:
 	var n := int(pstate.get("turn_number",1))
 	var calendar: Dictionary = world_map.call("_ensure_world_calendar_service").get_calendar(n)
 	turn.text = "%s · %d턴" % [calendar.get("season_label",""),n]
-	var compass := world_map.get_node_or_null("WorldMapUI/TurnEndCompass") as Control
 	
 	if cid.is_empty():
 		title.text=""; subtitle.text=""; stats.text=""; portrait.texture=null; portrait_frame.visible=false; portrait_key=""
@@ -1156,7 +1153,8 @@ func _refresh(cid: String) -> void:
 	var own := _owner(e)==faction
 	var g = e.get("governor_id") if own else intel_value(right,cid,"governor")
 	var troop = e.get("troops") if own else intel_value(right,cid,"troops")
-	var food = int(world_map.call("_get_city_supply_resource_amount",cid,"rice")) + int(world_map.call("_get_city_supply_resource_amount",cid,"barley")) + int(world_map.call("_get_city_supply_resource_amount",cid,"seafood")) if own else null
+	var food: Variant = null
+	if own: food = int(world_map.call("_get_city_supply_resource_amount",cid,"rice")) + int(world_map.call("_get_city_supply_resource_amount",cid,"barley")) + int(world_map.call("_get_city_supply_resource_amount",cid,"seafood"))
 	var gold = world_map.call("_get_city_supply_resource_amount",cid,"gold") if own else null
 	if not own:
 		var intel: Dictionary = right.call("_get_enemy_city_intel",cid)

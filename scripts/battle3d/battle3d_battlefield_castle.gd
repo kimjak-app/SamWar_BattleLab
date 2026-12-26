@@ -9,7 +9,7 @@ var nation := "kr"
 var bounds := AABB()
 
 
-func _setup(castle: Dictionary, board) -> void:
+func _setup(castle: Dictionary, _board) -> void:
 	var columns: Array = castle.columns
 	var rows: Array = castle.rows
 	var origin: Array = castle.model_origin_m

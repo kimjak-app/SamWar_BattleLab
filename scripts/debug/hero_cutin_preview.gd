@@ -211,7 +211,7 @@ func _fade_environment(timeline: Tween, duration: float) -> void:
 		timeline.parallel().tween_property(effect_node, "color:a", 0.0, duration * 0.65)
 	timeline.parallel().tween_property(dim_overlay, "color:a", 0.0, duration)
 
-func _impact_shake(strength: float, duration: float) -> void:
+func _impact_shake(_strength: float, _duration: float) -> void:
 	# Mode A keeps the portrait and title pixel-stable for a sharp foreground read.
 	cutin_root.position = _cutin_root_base_position
 

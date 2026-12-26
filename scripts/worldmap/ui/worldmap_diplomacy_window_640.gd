@@ -136,9 +136,9 @@ func _set_row_selection(b:Button,chosen:bool)->void:
 	(b.get_meta("selection_edge") as ColorRect).visible=chosen
 
 
-func _art(parent:Node,key:String,texture:Texture2D,at:Vector2,dim:Vector2,round:=false)->TextureRect:
+func _art(parent:Node,key:String,texture:Texture2D,at:Vector2,dim:Vector2,circle:=false)->TextureRect:
 	var t:=TextureRect.new();t.name=key;t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;t.mouse_filter=MOUSE_FILTER_IGNORE
-	if round:
+	if circle:
 		t.material=_round_material;t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		if texture is AtlasTexture:
 			var atlas:=texture as AtlasTexture
@@ -317,22 +317,22 @@ func _collect_factions()->Array[String]:
 		var own_entry:Dictionary=world_map.call("_get_city_hud_entry",own)
 		own_regions[str(own_entry.get("region_key",""))]=true
 		for n in world_map.call("_get_city_neighbors_mvp",own):
-			var owner:=_owner(str(n))
-			if not owner.is_empty() and owner!=player:nearby[owner]=true
+			var nation:=_owner(str(n))
+			if not nation.is_empty() and nation!=player:nearby[nation]=true
 	for id in world_map.get("_city_markers_by_id").keys():
-		var cid:=str(id);var owner:=_owner(cid)
-		if owner.is_empty() or owner==player:continue
+		var cid:=str(id);var nation:=_owner(cid)
+		if nation.is_empty() or nation==player:continue
 		var e:Dictionary=world_map.call("_get_city_hud_entry",cid)
 		entries[cid]=e
-		if not groups.has(owner):groups[owner]=[]
-		groups[owner].append(cid)
-		if own_regions.has(str(e.get("region_key",""))):same_region[owner]=true
+		if not groups.has(nation):groups[nation]=[]
+		groups[nation].append(cid)
+		if own_regions.has(str(e.get("region_key",""))):same_region[nation]=true
 	faction_cities.clear()
 	var ids:Array[String]=[]
-	for owner in groups:
-		var candidates:Array=groups[owner]
+	for nation in groups:
+		var candidates:Array=groups[nation]
 		candidates.sort_custom(func(a,b):return hud.call("_nation_representative_before",str(a),str(b),entries,""))
-		faction_cities[str(owner)]=str(candidates[0]);ids.append(str(owner))
+		faction_cities[str(nation)]=str(candidates[0]);ids.append(str(nation))
 	ids.sort_custom(func(a,b):
 		if nearby.has(a)!=nearby.has(b):return nearby.has(a)
 		if same_region.has(a)!=same_region.has(b):return same_region.has(a)
@@ -411,8 +411,8 @@ func _refresh()->void:
 	var cid:=str(world_map.get("selected_city_id"))
 	if cid!=city_id:
 		city_id=cid;_last_result=""
-	var owner:=_owner(city_id)
-	selected_faction=owner if not owner.is_empty() and owner!=player else ""
+	var nation:=_owner(city_id)
+	selected_faction=nation if not nation.is_empty() and nation!=player else ""
 	var ids:=_collect_factions();_rebuild_factions(ids)
 	empty_faction.visible=ids.is_empty();empty_faction.text="외교할 세력이 없습니다."
 	var pending_list:=REQUESTS.get_pending_requests(controller)
@@ -537,23 +537,23 @@ func _refresh_actions()->void:
 	var previous_envoy:=WorldMapEnvoyMission.requested_officer_id
 	WorldMapEnvoyMission.requested_officer_id=selected_officer_id
 	for id in ACTIONS:
-		var def:=SERVICE.get_action_definition(id)
-		var context:Dictionary=controller.call("_build_diplomacy_action_validation_context",id,city_id) if not selected_faction.is_empty() else {}
-		var validation:=SERVICE.validate_action(id,context) if not context.is_empty() else {"ok":false,"message":"외교 대상을 선택하세요."}
+		var rule:=SERVICE.get_action_definition(id)
+		var request:Dictionary=controller.call("_build_diplomacy_action_validation_context",id,city_id) if not selected_faction.is_empty() else {}
+		var validation:=SERVICE.validate_action(id,request) if not request.is_empty() else {"ok":false,"message":"외교 대상을 선택하세요."}
 		if not _pending.is_empty():
 			validation={"ok":false,"reason":"pending_request","message":"이미 요청을 접수했습니다. 다음 턴을 기다리세요."}
-		contexts[id]=context;validations[id]=validation
-		if id=="alliance_proposal" and context.has("acceptance_score"):
-			judgement_breakdown=_acceptance_breakdown_for_ui(context)
-		if id=="trade_agreement":_update_trade_threshold(context)
+		contexts[id]=request;validations[id]=validation
+		if id=="alliance_proposal" and request.has("acceptance_score"):
+			judgement_breakdown=_acceptance_breakdown_for_ui(request)
+		if id=="trade_agreement":_update_trade_threshold(request)
 		var b:Button=action_buttons[id];_set_row_selection(b,id==selected_action);b.tooltip_text=str(validation.get("message","")) if not bool(validation.get("ok",false)) else ""
 		var available:=bool(validation.get("ok",false))
 		var name_label:Label=b.get_meta("action_name");name_label.add_theme_color_override("font_color",IVORY if available else MUTED.darkened(.28))
-		var desc:Label=action_desc[id];desc.text=_action_explanation(id,def,context,validation);desc.add_theme_color_override("font_color",MUTED if available else MUTED.darkened(.25) if str(validation.get("reason",""))=="resources" else WARN.darkened(.1))
-		var cost:Dictionary=context.get("cost",def.get("cost",{}))
+		var desc:Label=action_desc[id];desc.text=_action_explanation(id,rule,request,validation);desc.add_theme_color_override("font_color",MUTED if available else MUTED.darkened(.25) if str(validation.get("reason",""))=="resources" else WARN.darkened(.1))
+		var price:Dictionary=request.get("cost",rule.get("cost",{}))
 		for r in action_cost[id]:
-			var value:Label=action_cost[id][r];value.text=_count(int(cost.get(r,0)));value.add_theme_color_override("font_color",IVORY if available else MUTED.darkened(.28))
-		var cool:Label=action_cooldown[id];cool.text="%d턴"%int(def.get("cooldown",0));cool.add_theme_color_override("font_color",MUTED if available else MUTED.darkened(.28))
+			var value:Label=action_cost[id][r];value.text=_count(int(price.get(r,0)));value.add_theme_color_override("font_color",IVORY if available else MUTED.darkened(.28))
+		var cool:Label=action_cooldown[id];cool.text="%d턴"%int(rule.get("cooldown",0));cool.add_theme_color_override("font_color",MUTED if available else MUTED.darkened(.28))
 	WorldMapEnvoyMission.requested_officer_id=previous_envoy
 	var valid:Dictionary=validations.get(selected_action,{})
 	var context:Dictionary=contexts.get(selected_action,{})

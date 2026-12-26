@@ -250,6 +250,7 @@ func _build_ui() -> void:
 	hover.position=Vector2(24,680)
 	hover.modulate=Color("efca80")
 	layer.add_child(hover)
+	hover.visible=debug_text_visible # cell and height: a developer line
 
 func _update_camera() -> void:
 	camera.size=zoom
@@ -293,6 +294,7 @@ func _process(delta: float) -> void:
 func _apply_debug_text() -> void:
 	# Block 4-6: show or hide the debug text (visibility only; the texts keep updating).
 	if help_label: help_label.visible=debug_text_visible
+	if hover: hover.visible=debug_text_visible
 	for id in views:
 		for child in views[id].get_children():
 			if child is Label3D and child.has_meta("unit_info"): child.visible=debug_text_visible

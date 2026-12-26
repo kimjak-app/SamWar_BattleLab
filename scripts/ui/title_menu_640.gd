@@ -90,9 +90,9 @@ func _row(key:String,caption:String,at:Vector2,dim:Vector2,callback:Callable,fon
 	add_child(b);rows.append(b)
 	var bg:=ColorRect.new();bg.size=dim;bg.mouse_filter=MOUSE_FILTER_IGNORE
 	var shader:=Shader.new();shader.code="shader_type canvas_item;void fragment(){COLOR=vec4(.92,.80,.56,.26*(1.0-smoothstep(0.0,1.0,UV.x)));}"
-	var material:=ShaderMaterial.new();material.shader=shader;bg.material=material;b.add_child(bg);bg.hide();backgrounds[b]=bg
+	var glow:=ShaderMaterial.new();glow.shader=shader;bg.material=glow;b.add_child(bg);bg.hide();backgrounds[b]=bg
 	var edge:=ColorRect.new();edge.color=GOLD;edge.size=Vector2(4,dim.y);edge.mouse_filter=MOUSE_FILTER_IGNORE;b.add_child(edge);edge.hide();selection_edges[b]=edge
-	var label:=_text(b,"MenuLabel",caption,Vector2(26,10 if key=="Continue" else 0),Vector2(510,58 if key=="Continue" else dim.y),font_size,IVORY,BLACK);_shadow(label,3)
+	var label:=_text(b,"MenuLabel",caption,Vector2(26,10 if key=="Continue" else 0),Vector2(510,58.0 if key=="Continue" else dim.y),font_size,IVORY,BLACK);_shadow(label,3)
 	var line:=ColorRect.new();line.color=Color(.91,.81,.54,.17);line.position=Vector2(0,dim.y-1);line.size=Vector2(dim.x,1);line.mouse_filter=MOUSE_FILTER_IGNORE;b.add_child(line)
 	if callback.is_valid():b.pressed.connect(callback)
 	b.mouse_entered.connect(func():if not b.disabled:_highlight(b))
@@ -158,7 +158,7 @@ func open_settings()->void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if not settings.visible:return
-	var wanted:=Vector2i(mini(620,int(rect.x)-32),maxi(ceilf(settings.get_contents_minimum_size().y),mini(650,int(rect.y)-32)))
+	var wanted:=Vector2i(mini(620,int(rect.x)-32),maxi(ceili(settings.get_contents_minimum_size().y),mini(650,int(rect.y)-32)))
 	settings.size=wanted;settings.position=Vector2i((rect-Vector2(settings.size))*0.5)
 
 func _ask_quit()->void:

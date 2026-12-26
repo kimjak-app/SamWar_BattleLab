@@ -257,9 +257,9 @@ static func reach_candidates(area: Rect2, panel_size: Vector2) -> Array:
 		Vector2(left, below),
 	]
 
-static func covers(panel_rect: Rect2, rects: Array) -> bool:
+static func covers(area: Rect2, rects: Array) -> bool:
 	# Block 4-6b: the panel rect overlaps any of these rects.
-	return rects.any(func(r): return panel_rect.intersects(r))
+	return rects.any(func(r): return area.intersects(r))
 
 static func candidate_positions(anchor: Vector2, panel_size: Vector2, viewport_size: Vector2) -> Array:
 	# _get_floating_ally_command_panel_candidate_positions: eight near the unit, four screen corners.

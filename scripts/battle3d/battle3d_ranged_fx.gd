@@ -231,9 +231,9 @@ func _part(parent: Node3D, mesh: Mesh, material: Material, at: Vector3) -> void:
 
 func _fly(t: float, arrow: Node3D, p0: Vector3, p1: Vector3, p2: Vector3) -> void:
 	var u := 1.0 - t
-	var position := u * u * p0 + 2.0 * u * t * p1 + t * t * p2
+	var point := u * u * p0 + 2.0 * u * t * p1 + t * t * p2
 	var tangent := 2.0 * u * (p1 - p0) + 2.0 * t * (p2 - p1)
-	arrow.global_transform = Transform3D(_facing(tangent.normalized()), position)
+	arrow.global_transform = Transform3D(_facing(tangent.normalized()), point)
 
 func _pin(arrow: Node3D, record: Dictionary) -> void:
 	var b := arrow.global_transform.basis
@@ -316,7 +316,7 @@ func _after(delay: float, callback: Callable) -> void:
 	t.tween_callback(callback)
 
 func _tween() -> Tween:
-	_tweens = _tweens.filter(func(t): return t.is_valid())
+	_tweens = _tweens.filter(func(each): return each.is_valid())
 	var t := create_tween()
 	_tweens.append(t)
 	return t

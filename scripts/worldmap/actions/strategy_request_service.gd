@@ -276,7 +276,6 @@ static func _resolve_request(host: Object, request: Dictionary, source_turn: int
 	if str(request.get("domain", DOMAIN_DIPLOMACY)) == DOMAIN_TRADE:
 		return _resolve_trade_request(host, request, source_turn)
 	var source_faction_id := str(request.get("source_faction_id", ""))
-	var target_faction_id := str(request.get("target_faction_id", ""))
 	var action_id := str(request.get("action_id", ""))
 	var invalid_reason := _invalid_reason(host, request)
 	if not invalid_reason.is_empty():

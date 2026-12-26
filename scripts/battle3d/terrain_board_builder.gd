@@ -1084,6 +1084,7 @@ func _scatter_symbolic_boundary_trees() -> void:
 		var groves := _forest_groves(play_forest)
 		var grove_placements: Dictionary = {}
 		for g in range(groves.size()):
+			@warning_ignore("integer_division") # whole trees: the remainder is shared out right here
 			var share: int = forest_tree_count / groves.size() + (1 if g < forest_tree_count % groves.size() else 0)
 			grove_placements.merge(_grove_tree_placements(groves[g], share, mesh_crown_radius(chosen_mesh)))
 		for y in range(GRID_H):
@@ -1203,6 +1204,7 @@ static func _grove_tree_placements(grove: Array[Vector2i], count: int, crown_rad
 		order[j] = t
 	var per_cell := {}
 	for k in range(order.size()):
+		@warning_ignore("integer_division") # whole trees: the remainder is shared out right here
 		per_cell[grove[order[k]]] = count / grove.size() + (1 if k < count % grove.size() else 0)
 	var out := {}
 	var placed: Array[Vector2] = []
