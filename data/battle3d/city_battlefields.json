@@ -3,6 +3,7 @@
 	"from_sea": "bf16_beach",
 	"sea_battles_note": "바다 전투가 벌어지는 바다. 뱃길(두 성, 가나다가 아니라 id 순)마다 지도 하나 (김작 2026-12-27 07:44: 바다 전투로 해상을 먹고, 그다음 포구에 내려 땅을 먹는다). 지도 배정은 클코치 제안.",
 	"sea_battles": {
+		"port": "bf15_harbor",
 		"gaeseong|sabi": "bf14_estuary",
 		"jianye|yangzhou": "bf14_estuary",
 		"jiangdong|yangzhou": "bf14_estuary",

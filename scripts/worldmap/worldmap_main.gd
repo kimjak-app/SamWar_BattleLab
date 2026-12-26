@@ -7208,7 +7208,7 @@ func _apply_t02_player_attack_result(result: Dictionary) -> void:
 		if bool(disposition.get("faction_defeated", false)):
 			result_lines.append("%s가 멸망했습니다." % _format_faction_label(str(disposition.get("defeated_faction_id", ""))))
 	if bool(result.get("sea_won", false)):
-		result_lines.append("%s로 가는 바다는 이제 우리 바다입니다. 다음 턴부터 포구에 상륙할 수 있습니다." % _format_city_name_by_id(target_city_id, target_city_id))
+		result_lines.append(WORLDMAP_SEA_BATTLE.result_line(result, _format_city_name_by_id(target_city_id, target_city_id)))
 	if bool(_player_state.get("korea_unification_victory", false)):
 		result_lines.append("한반도 네 도시를 모두 장악했습니다. T05 승리 화면 연결 대기 중입니다.")
 	_show_post_battle_result_summary({"message_title": outcome_label, "message_lines": result_lines})

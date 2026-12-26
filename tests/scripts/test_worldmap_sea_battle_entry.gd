@@ -111,7 +111,7 @@ func _run() -> void:
 	for key in ["sea_battle", "sea_note"]: again.erase(key)
 	for later in [1, 40]:
 		now_state["turn_number"] = int(now_state.get("turn_number", 1)) + later
-		_expect(Sea.block_reason(now_state, "sabi", "gaeseong").is_empty() and not Sea.prepare(again, now_state, false).has("sea_battle"), "%d turns on, the attack lands at once" % later)
+		_expect(Sea.block_reason(now_state, "sabi", "gaeseong").is_empty() and Sea.prepare(again, now_state, false).get("sea_port", false), "%d turns on, the sea is still ours; Wang Geon, a general of the sea, bars his harbour" % later)
 	var kept: Dictionary = map.call("_serialize_worldmap_state")
 	map.call("_apply_worldmap_state", kept)
 	_expect(Sea.holder(map.get("_player_state"), "gaeseong", "sabi") == "baekje_faction", "a save keeps it")
@@ -122,7 +122,30 @@ func _run() -> void:
 	print("[SEA_BATTLE] sent=", total, " home=", home, " gaeseong before=", sent.defender_troops, " after=", map.call("_get_city_troops_for_battle_context", "gaeseong"))
 	_choices()
 	_routes()
+	_port()
 	_finish()
+
+func _port() -> void:
+	# our own sea: a general of the sea or a hot one stops the landing off the harbour once, the others wait in the castle
+	var state := {"turn_number": 5, "player_faction_id": "me", "held_seas": {"jeju|naju": {"owner": "me", "from": 1}}}
+	for row in [["jang_bo_go", true], ["lu_bu", true], ["gang_gam_chan", false], ["cao_cao", false]]:
+		var context := {"type": "attack", "source": "player_attack", "mode": "manual", "source_city_id": "naju", "target_city_id": "jeju", "attacker_city_id": "naju", "defender_city_id": "jeju", "attacker_faction_id": "me", "attacker_owner": "me", "defender_owner": "foe",
+			"attacker_troops": 500, "defender_troops": 600, "defender_governor_id": row[0], "defender_main_hero_ids": [row[0]], "defender_heroes": [{"hero_id": row[0], "display_name": row[0]}]}
+		var next: Dictionary = Sea.prepare(context, state, false)
+		_expect(bool(next.get("sea_port", false)) == row[1] and Router.profile_for(next) == ("bf15_harbor" if row[1] else "bf16_beach"), "%s at his harbour (%s)" % [row[0], Router.profile_for(next)])
+		if not row[1]: continue
+		var after: Dictionary = state.duplicate(true)
+		var result := {"sea_battle": true, "sea_port": true, "sea_won": true, "winner": "", "attacker_city_id": "naju", "defender_city_id": "jeju", "attacker_owner": "me", "defender_owner": "foe"}
+		Sea.settle(result, after)
+		_expect(not Sea.block_reason(after, "naju", "jeju").is_empty(), "beaten there, the landing is for the next turn")
+		after.turn_number = 6
+		_expect(Router.profile_for(Sea.prepare(context, after, false)) == "bf16_beach", "then it lands")
+		Sea.settle({"winner": "defender", "attacker_city_id": "naju", "defender_city_id": "jeju"}, after)
+		_expect(Router.profile_for(Sea.prepare(context, after, false)) == "bf15_harbor", "the landing thrown back, he comes out again")
+		var lost: Dictionary = state.duplicate(true)
+		result.merge({"sea_won": false, "winner": "defender"}, true)
+		Sea.settle(result, lost)
+		_expect(Sea.holder(lost, "naju", "jeju") == "me", "lost off the harbour, the sea stays ours")
 
 func _routes() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Router.CITIES))

@@ -384,15 +384,17 @@ func retreat() -> void:
 	top_commands.show_retreat_state(false)
 	var at_sea := not BoardProfile.battle_fleets.is_empty() # cleared when the engine leaves this scene
 	var ashore := int((lab.engine.get("worldmap_battle_context") as Dictionary).get("sea_ashore", 0))
+	var port := bool((lab.engine.get("worldmap_battle_context") as Dictionary).get("sea_port", false))
 	lab.request_retreat()
-	if at_sea: _mark_sea_result(ashore)
+	if at_sea: _mark_sea_result(ashore, port)
 
-func _mark_sea_result(ashore: int) -> void:
+func _mark_sea_result(ashore: int, port: bool) -> void:
 	# A battle at sea takes no city: to the worldmap the fleet comes home, whoever won ("sea_won" tells).
 	if not Engine.has_meta(RESULT_KEY): return
 	var result: Variant = Engine.get_meta(RESULT_KEY)
 	if not result is Dictionary: return
 	result["sea_battle"] = true
+	result["sea_port"] = port
 	result["defender_healthy_survivors"] = int(result.get("defender_healthy_survivors", 0)) + ashore # the garrison that did not sail
 	result["sea_won"] = str(result.get("winner", "")) == "attacker"
 	if not result.sea_won: return # a lost battle is settled as any lost attack
@@ -408,8 +410,9 @@ func return_to_worldmap() -> void:
 	var before = Engine.get_meta(RESULT_KEY) if Engine.has_meta(RESULT_KEY) else null
 	var at_sea := not BoardProfile.battle_fleets.is_empty() # cleared when the engine leaves this scene
 	var ashore := int((lab.engine.get("worldmap_battle_context") as Dictionary).get("sea_ashore", 0))
+	var port := bool((lab.engine.get("worldmap_battle_context") as Dictionary).get("sea_port", false))
 	lab.request_return_to_worldmap()
-	if at_sea: _mark_sea_result(ashore)
+	if at_sea: _mark_sea_result(ashore, port)
 	if not Engine.has_meta(RESULT_KEY) or Engine.get_meta(RESULT_KEY) == before: worldmap_button.disabled = false
 
 func choose_scenario() -> void:

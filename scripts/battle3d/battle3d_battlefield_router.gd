@@ -22,6 +22,7 @@ static func profile_for(context: Dictionary) -> String:
 	if sea_battle(context): # before the landing: ships against ships on the sea between the two cities
 		var ends := [str(context.get("source_city_id", context.get("attacker_city_id", ""))), city_of(context)]
 		ends.sort()
+		if bool(context.get("sea_port", false)): ends = ["port"]
 		var water := str((table.get("sea_battles", {}) as Dictionary).get("|".join(ends), ""))
 		return water if BoardProfile.NAVAL.has(water) and BoardProfile.files_present(water) else ""
 	var city := str(context.get("target_city_id", context.get("defender_city_id", "")))

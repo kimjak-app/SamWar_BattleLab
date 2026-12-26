@@ -3,7 +3,8 @@ extends RefCounted
 ## is first fought on the sea between the two; won, that sea is the winner's until somebody beats him on it (김작 07:41: no fleet stays
 ## there, each side sends what it needs when the other comes) and from the next turn his attacks over it land at once.
 ## How much of the garrison sails is the defending commander's own choice, never a fixed share. worldmap_main.gd only calls
-## prepare / settle / block_reason; the seas held are its player state's "held_seas": {"city|city": {"owner", "from"}}.
+## Over his own sea a general of the sea, or a hot-headed one, still meets the landing off the harbour once ("포구 막기", 07:48).
+## prepare / settle / block_reason; the seas held are its player state's "held_seas": {"city|city": {"owner", "from", "port_beaten"}}.
 const Router = preload("res://scripts/battle3d/battle3d_battlefield_router.gd")
 const HeroData = preload("res://scripts/battle3d/battle3d_hero_data_reader.gd")
 const SEAS := "held_seas"
@@ -19,11 +20,17 @@ const WISE := 85 # intelligence from here: weighs the two armies first
 static func prepare(context: Dictionary, state: Dictionary, militia: bool) -> Dictionary:
 	var next := context.duplicate(true)
 	next["sea_battle"] = true
-	if militia or Router.profile_for(next) == "" or holds(state, str(context.get("attacker_faction_id", "")), str(context.get("source_city_id", "")), str(context.get("target_city_id", ""))): return context
+	if militia or Router.profile_for(next) == "": return context
+	var source := str(context.get("source_city_id", ""))
+	var target := str(context.get("target_city_id", ""))
+	if holds(state, str(context.get("attacker_faction_id", "")), source, target):
+		if bool(_sea(state, source, target).get("port_beaten", false)) or not blocks_port(chief_of(context)): return context
+		next["sea_port"] = true
 	var plan := fleet_plan(context)
 	next["sea_note"] = plan.note
 	if plan.crews.is_empty():
 		next.erase("sea_battle")
+		next.erase("sea_port")
 		return next
 	var ids: Array = plan.crews.keys()
 	var total := 0
@@ -35,6 +42,7 @@ static func prepare(context: Dictionary, state: Dictionary, militia: bool) -> Di
 			var aboard: Dictionary = hero.duplicate(true)
 			for key in ["troops", "troop_count", "allocated_troops", "initial_allocated_troops", "max_troops"]: aboard[key] = int(plan.crews[id])
 			heroes.append(aboard)
+	if next.has("sea_port"): next["sea_note"] = "%s, 상륙하기 전에 포구 앞에서 막아섰다" % _name(context, chief_of(context))
 	next["defender_heroes"] = heroes
 	for key in ["defender_hero_ids", "defender_general_ids", "defender_main_hero_ids"]: next[key] = ids.duplicate()
 	next["defender_support_hero_ids"] = []
@@ -48,21 +56,16 @@ static func prepare(context: Dictionary, state: Dictionary, militia: bool) -> Di
 
 ## {"crews": {hero_id: soldiers}, "note": why}. The commander is the governor, or the best leader there.
 static func fleet_plan(context: Dictionary) -> Dictionary:
-	var generals := []
-	for id in context.get("defender_main_hero_ids", context.get("defender_hero_ids", [])): generals.append(str(id))
+	var generals := _generals(context)
 	if generals.is_empty(): return {"crews": {}, "note": ""}
-	var chief := str(context.get("defender_governor_id", ""))
-	if not generals.has(chief):
-		chief = generals[0]
-		for id in generals:
-			if _stat(id, "leadership") > _stat(chief, "leadership"): chief = id
+	var chief := chief_of(context)
 	var garrison := maxi(0, int(context.get("defender_troops", 0)))
 	var foe := maxi(1, int(context.get("attacker_troops", 0)))
 	var name := _name(context, chief)
 	var mind := mind_of(chief)
 	var share: float = SHARES[mind]
 	var note: String = {"sea": "%s, 바다에서 끝낼 작정으로 함대를 크게 띄웠다", "even": "%s, 병력을 나눠 바다와 성을 함께 지킨다", "land": "%s, 바다에는 적게 보내고 성에서 기다린다"}[mind] % name
-	if _stat(chief, "martial") - _stat(chief, "intelligence") >= HOT:
+	if _hot(chief):
 		share += 0.2
 		note = "%s, 앞뒤 재지 않고 배를 몰고 나왔다" % name
 	elif _stat(chief, "intelligence") >= WISE:
@@ -82,6 +85,28 @@ static func fleet_plan(context: Dictionary) -> Dictionary:
 	return {"crews": crews, "note": note}
 
 
+static func _generals(context: Dictionary) -> Array:
+	return (context.get("defender_main_hero_ids", context.get("defender_hero_ids", [])) as Array).map(func(id): return str(id))
+
+
+static func chief_of(context: Dictionary) -> String:
+	var generals := _generals(context)
+	var chief := str(context.get("defender_governor_id", ""))
+	if generals.is_empty() or generals.has(chief): return chief
+	chief = generals[0]
+	for id in generals:
+		if _stat(id, "leadership") > _stat(chief, "leadership"): chief = id
+	return chief
+
+
+static func blocks_port(chief: String) -> bool:
+	return chief != "" and (mind_of(chief) == "sea" or _hot(chief))
+
+
+static func _hot(id: String) -> bool:
+	return _stat(id, "martial") - _stat(id, "intelligence") >= HOT
+
+
 static func mind_of(id: String) -> String:
 	var rates: Dictionary = HeroData.base_stats(HeroData.resolve_hero_id(id, id)).get("battle_multipliers", {})
 	var rate := float(rates.get("naval", 1.0)) / maxf(0.1, float(rates.get("land", 1.0)))
@@ -91,13 +116,25 @@ static func mind_of(id: String) -> String:
 ## After the settlement: who won at sea holds it. Won as the attacker, the landing is for the next turn; the defender who
 ## won keeps or takes it too.
 static func settle(result: Dictionary, state: Dictionary) -> void:
-	if not bool(result.get("sea_battle", false)): return
+	var key := sea_key(str(result.get("attacker_city_id", "")), str(result.get("defender_city_id", "")))
+	if not bool(result.get("sea_battle", false)):
+		if state.get(SEAS) is Dictionary and state[SEAS].get(key) is Dictionary: state[SEAS][key].erase("port_beaten") # the landing it opened is fought
+		return
 	var won := bool(result.get("sea_won", false))
 	if not won and str(result.get("winner", "")) != "defender": return # broken off: the sea stays as it was
 	var seas: Dictionary = (state.get(SEAS, {}) as Dictionary).duplicate(true) if state.get(SEAS) is Dictionary else {}
-	seas[sea_key(str(result.get("attacker_city_id", "")), str(result.get("defender_city_id", "")))] = {
+	if bool(result.get("sea_port", false)):
+		if won and seas.get(key) is Dictionary: seas[key].merge({"from": maxi(1, int(state.get("turn_number", 1))) + 1, "port_beaten": true}, true)
+		state[SEAS] = seas # lost off the harbour, the sea itself stays with its holder
+		return
+	seas[key] = {
 		"owner": str(result.get("attacker_owner" if won else "defender_owner", "")), "from": maxi(1, int(state.get("turn_number", 1))) + (1 if won else 0)}
 	state[SEAS] = seas
+
+
+static func result_line(result: Dictionary, city: String) -> String:
+	if bool(result.get("sea_port", false)): return "%s 포구를 막던 함대를 물리쳤습니다. 다음 턴부터 상륙할 수 있습니다." % city
+	return "%s로 가는 바다는 이제 우리 바다입니다. 다음 턴부터 포구에 상륙할 수 있습니다." % city
 
 
 static func sea_key(a: String, b: String) -> String:
@@ -116,7 +153,7 @@ static func holds(state: Dictionary, faction: String, a: String, b: String) -> b
 static func block_reason(state: Dictionary, source: String, target: String) -> String:
 	var sea := _sea(state, source, target)
 	if sea.is_empty() or str(sea.get("owner", "")) != str(state.get("player_faction_id", "")) or int(state.get("turn_number", 1)) >= int(sea.get("from", 0)): return ""
-	return "바다를 막 차지했습니다. 포구 상륙은 다음 턴부터 할 수 있습니다."
+	return "함대가 방금 바다에서 이겼습니다. 포구 상륙은 다음 턴부터 할 수 있습니다."
 
 
 static func _sea(state: Dictionary, a: String, b: String) -> Dictionary:

@@ -52,7 +52,7 @@ func _run() -> void:
 		"supply_cost": {"food_type": kind, "food": food, "gold": int(cost.get("gold", 0)), "salt": int(cost.get("salt", 0)), kind: food}}
 	var verdict: Dictionary = map.call("_validate_player_attack_deployment", order)
 	_expect(bool(verdict.get("ok", false)), "the worldmap accepts the attack: %s" % verdict.get("message", ""))
-	map.get("_player_state")["held_seas"] = {"gaeseong|sabi": {"owner": "baekje_faction", "from": 1}} # won before: straight to the beach
+	map.get("_player_state")["held_seas"] = {"gaeseong|sabi": {"owner": "baekje_faction", "from": 1, "port_beaten": true}} # won before, at sea and off the harbour: straight to the beach
 	map.call("_confirm_player_attack_deployment", order)
 	await _frames(1)
 	var skip := InputEventKey.new()
