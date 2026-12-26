@@ -2,6 +2,10 @@ extends "res://scripts/battle3d/battle3d_castle_marker.gd"
 ## The castle model of a battlefield, in the grey marker's place (same fade rule and API). Which cells it hides is asked
 ## of the camera, so it holds at any yaw: a cell is hidden when the line from it to the camera crosses the castle.
 const HEIGHT_M := 3.6
+const BoardProfile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
+const MODEL := "res://assets/battle3d/castles/castle_%s_4x4.glb"
+const TILE := {"kr": 3.06, "cn": 2.465, "jp": 3.57}   # how much the roof tiles are brightened
+var nation := "kr"
 var bounds := AABB()
 
 
@@ -11,7 +15,11 @@ func _setup(castle: Dictionary, board) -> void:
 	var origin: Array = castle.model_origin_m
 	var size := Vector3((int(columns[1]) - int(columns[0]) + 1) * CELL_M, HEIGHT_M, (int(rows[1]) - int(rows[0]) + 1) * CELL_M)
 	bounds = AABB(Vector3(int(columns[0]) * CELL_M, float(origin[1]), int(rows[0]) * CELL_M), size)
-	var model: Node3D = load(str(castle.model)).instantiate()
+	var path := MODEL % BoardProfile.battle_castle
+	if BoardProfile.battle_castle == "" or not ResourceLoader.exists(path): path = str(castle.model)
+	for key in TILE:
+		if path == MODEL % key: nation = key
+	var model: Node3D = load(path).instantiate()
 	model.name = "CastleModel"
 	model.position = Vector3(float(origin[0]), float(origin[1]) + 0.05, float(origin[2]))
 	add_child(model)
@@ -32,7 +40,7 @@ func _tuned(source: BaseMaterial3D) -> BaseMaterial3D:
 	var label := String(source.resource_name)
 	material.metallic = 0.0
 	if label.contains("Giwa"):
-		material.albedo_color *= Color(3.06 * 1.04, 3.06 * 0.93, 3.06 * 0.90)
+		material.albedo_color *= Color(1.04, 0.93, 0.90) * float(TILE[nation])
 		material.roughness = 0.45
 		material.metallic_specular = 0.6
 	elif label.contains("courtyard") or label.contains("path") or label.contains("earth"):

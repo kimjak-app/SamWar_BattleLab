@@ -42,25 +42,51 @@ const PROFILES := {
 	},
 }
 
+## The other land battlefields (12-26): the same 20x20 board as bf05_river, each drawn from its own folder of that name.
+## Only what differs is written here.
+const LAND := {
+	"bf01_field": {}, "bf02_hills": {}, "bf03_forest": {}, "bf04_gorge": {},
+	"bf06_swamp": {"water_level_y": -0.36},
+	"bf07_paddy": {"blocked_types": ["forest", "river", "mountain", "castle_wall", "castle_gate", "castle_keep", "house"]},
+	"bf08_steppe": {}, "bf09_loess": {},
+	"bf10_snow": {"water_level_y": -0.40},
+}
+
 ## Set by tests and by the capture tool; "" = decide from the run.
 static var override := ""
 
 ## The board of the battle being opened ("" = none): set by the shell for one worldmap battle, cleared when it closes.
 ## An explicit request (override, argument, environment) still wins.
 static var battle_board := ""
+## Whose castle stands on it: "cn", "kr", "jp"; "" = the one its terrain file names.
+static var battle_castle := ""
+
+
+static func has_board(id: String) -> bool:
+	return PROFILES.has(id) or LAND.has(id)
+
+
+static func profile(id: String) -> Dictionary:
+	if not LAND.has(id): return PROFILES.get(id, {})
+	var made: Dictionary = PROFILES[BF05_RIVER].duplicate()
+	made.folder = BATTLEFIELDS + id
+	made.terrain_path = made.folder + "/terrain_types.json"
+	made.height_path = made.folder + "/heightfield.json"
+	made.merge(LAND[id], true)
+	return made
 
 
 static func current_id() -> String:
-	if PROFILES.has(override):
+	if has_board(override):
 		return override
 	var args := OS.get_cmdline_user_args()
 	var at := args.find(ARG_KEY)
-	if at >= 0 and at + 1 < args.size() and PROFILES.has(args[at + 1]):
+	if at >= 0 and at + 1 < args.size() and has_board(args[at + 1]):
 		return args[at + 1]
 	var from_env := OS.get_environment(ENV_KEY)
-	if PROFILES.has(from_env):
+	if has_board(from_env):
 		return from_env
-	if PROFILES.has(battle_board):
+	if has_board(battle_board):
 		return battle_board
 	if DisplayServer.get_name() == "headless" or OS.has_feature("mobile") or OS.has_feature("web"):
 		return DEFAULT
@@ -68,7 +94,7 @@ static func current_id() -> String:
 
 
 static func current() -> Dictionary:
-	return PROFILES[current_id()]
+	return profile(current_id())
 
 
 static func is_default() -> bool:
@@ -97,12 +123,12 @@ static func folder() -> String:
 
 
 static func files_present(id: String) -> bool:
-	var profile: Dictionary = PROFILES.get(id, {})
+	var board := profile(id)
 	for key in ["terrain_path", "height_path"]:
-		if profile.has(key) and not FileAccess.file_exists(str(profile[key])): return false
-	if profile.has("folder"):
+		if board.has(key) and not FileAccess.file_exists(str(board[key])): return false
+	if board.has("folder"):
 		for file in ["/height_361_f32.bin", "/props.json", "/cards/cards_meta.json"]:
-			if not FileAccess.file_exists(str(profile.folder) + file): return false
+			if not FileAccess.file_exists(str(board.folder) + file): return false
 	return true
 
 

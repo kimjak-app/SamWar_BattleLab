@@ -137,7 +137,7 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 			"--out":
 				options["out"] = value
 			"--board":
-				if not BoardProfile.PROFILES.has(value):
+				if not BoardProfile.has_board(value):
 					options["error"] = "--board must be default18x10 or pc20 (%s)" % value
 				options["board"] = value
 			"--scene":
