@@ -642,7 +642,7 @@ func _show_domestic_tech_completion_card_mvp(item: Dictionary) -> void:
 		_domestic_tech_completion_effect_label.text = "효과\n- %s" % str(item.get("effect_summary", "내정 연구 효과 범위가 표시됩니다."))
 	if _domestic_tech_completion_card != null:
 		_domestic_tech_completion_card.visible = true
-		_play_worldmap_sfx("research")
+		_play_worldmap_sfx("city_tech" if str(item.get("scope", "")) == DOMESTIC_TECH_SCOPE_CITY else "nation_tech")
 	if _domestic_tech_completion_confirm_button != null:
 		_domestic_tech_completion_confirm_button.call_deferred("grab_focus")
 

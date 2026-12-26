@@ -25,7 +25,7 @@ func _routes() -> void:
 	Router.allow_headless = true
 	_check(Router.profile_for(_context()) == Profile.BF05_RIVER, "manual attack on Hanseong opens bf05")
 	_check(Router.scene_for(_context(), MAIN) == Router.SHELL_SCENE, "routed battle uses the 3D shell")
-	for change in [{"mode": "auto"}, {"type": "defense", "source": "enemy_invasion"}, {"target_city_id": "sabi", "defender_city_id": "sabi"}, {"source_city_id": "hanseong", "attacker_city_id": "hanseong", "target_city_id": "gyeongju", "defender_city_id": "gyeongju"}, {"target_city_id": "", "defender_city_id": ""}]:
+	for change in [{"mode": "auto"}, {"type": "defense", "source": "enemy_invasion"}, {"target_city_id": "no_such_city", "defender_city_id": "no_such_city"}, {"target_city_id": "", "defender_city_id": ""}]:
 		_check(Router.scene_for(_context(change), MAIN) == MAIN, "not routed: %s" % [change])
 	_check(Router.scene_for({}, MAIN) == MAIN, "an empty context is not routed")
 

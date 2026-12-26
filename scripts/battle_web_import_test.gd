@@ -2933,6 +2933,7 @@ func _on_worldmap_result_return_pressed() -> void:
 
 
 func _return_to_worldmap_with_result() -> void:
+	GameAudio.fade_result_music()
 	if not _has_worldmap_battle_context():
 		_append_battle_log("월드맵 전투 데이터 없음")
 		_refresh_worldmap_result_return_button()
@@ -3563,6 +3564,8 @@ func play_basic_attack_demo() -> void:
 		_play_arrow_projectile_effect(ally_start, enemy_start)
 	elif is_gunner_basic_attack:
 		_play_gunner_shot_effect(ally_start, enemy_start)
+	else:
+		GameAudio.play_sfx("cavalry_attack" if active_unit_state.unit_type == "cavalry" else "infantry_attack")
 
 	var attack_damage := _get_directional_attack_damage(int(DEMO_DAMAGE), active_unit_state, selected_attack_target_state, true, true)
 	var attack_angle_type := _get_attack_angle_type(active_unit_state, selected_attack_target_state)
@@ -5817,7 +5820,7 @@ func _commit_basic_attack_unit_contract(attacker_state: BattleUnitState) -> void
 func _show_defend_hit_reaction_if_needed(defender_state: BattleUnitState) -> void:
 	if defender_state == null or not defender_state.is_defending:
 		return
-	GameAudio.play_sfx("guard")
+	GameAudio.play_sfx("shield_block")
 	_spawn_strategy_text_fx(_get_visual_anchor_position_for_unit(defender_state), "◆ 방어", _get_status_display_color("defend"))
 
 
@@ -8259,6 +8262,8 @@ func _play_enemy_actor_basic_attack_from_current_cell(enemy_actor_state: BattleU
 		_play_arrow_projectile_effect(attacker_anchor, target_anchor)
 	elif is_gunner_basic_attack:
 		_play_gunner_shot_effect(attacker_anchor, target_anchor)
+	else:
+		GameAudio.play_sfx("cavalry_attack" if enemy_actor_state.unit_type == "cavalry" else "infantry_attack")
 
 	var tween := create_tween()
 	tween.tween_interval(0.16)
@@ -10567,6 +10572,8 @@ func _play_next_battle_toast() -> void:
 	])
 	var sound_id := str({"round_start": "round_start", "reinforcement_arrival": "reinforcement", "result_victory": "victory", "result_defeat": "defeat"}.get(active_battle_toast_tag, "scroll"))
 	GameAudio.play_sfx(sound_id)
+	if sound_id == "round_start" and battle_round == 1: # the drums, then the armies answer
+		get_tree().create_timer(1.3, false).timeout.connect(func() -> void: GameAudio.play_sfx("battle_shout"))
 	_show_battle_toast(toast_texture, toast_text, hold_duration, toast_scale_multiplier)
 
 
@@ -10754,7 +10761,7 @@ func _get_toast_texture_debug_name(texture: Texture2D) -> String:
 
 
 func _show_move_dust_for_unit(unit_state: BattleUnitState) -> void:
-	GameAudio.play_sfx("march")
+	GameAudio.play_sfx("cavalry_move" if unit_state != null and unit_state.unit_type in ["cavalry", "mounted_archer"] else "infantry_move")
 	var sprite := _get_move_dust_sprite_for_unit(unit_state)
 	if sprite == null:
 		return
@@ -10912,7 +10919,7 @@ func _spawn_battle_dust_fx(
 
 
 func _play_arrow_projectile_effect(source_pos: Vector2, target_pos: Vector2) -> void:
-	GameAudio.play_sfx("arrow")
+	GameAudio.play_sfx("archer_volley")
 	if battle_fx_root == null:
 		return
 	var impact_direction := target_pos - source_pos
@@ -11038,7 +11045,7 @@ func _spawn_arrow_impact_pin(target_impact_pos: Vector2, arrow_angle: float) -> 
 
 
 func _play_gunner_shot_effect(source_pos: Vector2, target_pos: Vector2) -> void:
-	GameAudio.play_sfx("gunshot")
+	GameAudio.play_sfx("gunner_volley")
 	if battle_fx_root == null:
 		return
 	var shot_vector := target_pos - source_pos
@@ -11166,7 +11173,6 @@ func _spawn_gunner_impact_pop(target_pos: Vector2, shot_direction: Vector2) -> v
 
 
 func _spawn_attack_slash_fx(attacker_pos: Vector2, target_pos: Vector2) -> void:
-	GameAudio.play_sfx("sword")
 	var texture := _load_random_fx_texture(ATTACK_SLASH_FX_TEXTURE_PATHS)
 	if texture == null:
 		return
@@ -11194,7 +11200,7 @@ func _spawn_attack_slash_fx(attacker_pos: Vector2, target_pos: Vector2) -> void:
 
 
 func _spawn_hit_spark_fx(target_pos: Vector2) -> void:
-	GameAudio.play_sfx("impact")
+	GameAudio.play_sfx("melee_hit")
 	var texture := _load_random_fx_texture(HIT_SPARK_FX_TEXTURE_PATHS)
 	if texture == null:
 		return

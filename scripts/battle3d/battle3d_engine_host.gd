@@ -54,6 +54,8 @@ func _exit_tree() -> void:
 	var audio = get_tree().root.get_node_or_null("GameAudio")
 	if audio == null: return
 	for voice in audio.get_children():
-		if voice is AudioStreamPlayer:
+		if voice.name == &"ResultMusic":
+			audio.fade_result_music() # the result tune goes out softly, on the next scene
+		elif voice is AudioStreamPlayer:
 			voice.stop()
 			voice.stream = null

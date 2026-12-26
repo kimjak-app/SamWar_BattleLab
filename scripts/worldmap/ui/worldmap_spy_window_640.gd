@@ -103,6 +103,7 @@ func _build()->void:
 	status=_text(_footer,"Status","",Vector2(14,878),Vector2(642,104),20,IVORY);status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	notice=_text(_footer,"Notice","정탐 결과는 즉시 확인한다. 보낸 장수는 일정 턴 동안 행동할 수 없다.",Vector2(14,984),Vector2(640,66),18,IVORY);notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	send_button=_button(_footer,"Dispatch","",Vector2(681,883),Vector2(174,174),_send,87)
+	send_button.set_meta("sfx_id","command_confirm")
 	var sky:=_art(send_button,"Sky",load("res://assets/ui/turn_button/sky_1_day.png"),Vector2(8,8),Vector2(158,158),true)
 	var sky_shader:=Shader.new()
 	sky_shader.code="shader_type canvas_item;void fragment(){vec4 c=COLOR;float lower=smoothstep(.42,.96,UV.y);c.rgb=mix(c.rgb,vec3(.015,.030,.038),lower*.88);c.a*=1.0-smoothstep(.48,.50,distance(UV,vec2(.5)));COLOR=c;}"
@@ -171,7 +172,7 @@ func _input(event:InputEvent)->void:
 
 func _choose_city(id:String)->void:
 	var marker=world_map.get("_city_markers_by_id").get(id)
-	if marker!=null:marker.city_selected.emit(marker)
+	if marker!=null:GameAudio.quietly(marker.city_selected.emit.bind(marker))
 	_last_outcome="";_refresh()
 
 func _collect_cities()->Array[String]:

@@ -346,6 +346,8 @@ func _build() -> void:
 		var row: Array = ms[i]
 		var b := _icon_button(row[0],row[1],54,_menu.bind(row[2]))
 		b.position = Vector2(1307+i*76,68)
+		b.set_meta("sfx_id",_open_sound)
+		b.button_down.connect(func():_heard_mode=legacy_mode)
 		menus.append(b)
 	portrait = TextureRect.new()
 	portrait.position = Vector2(-40,603)
@@ -381,6 +383,8 @@ func _build() -> void:
 	sortie_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for i in range(4):
 		commands.append(_icon_button(["sortie","domestic","people","scheme"][i],["출진","내정","인사","계략"][i],80,_command.bind(i),i==0))
+		commands[i].set_meta("sfx_id",_open_sound)
+		commands[i].button_down.connect(func():_heard_mode=legacy_mode)
 func _resource_icon(id: String, at: Vector2, diameter: float) -> void:
 	var t := TextureRect.new()
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE   # before the size, or the picture's own size wins
@@ -390,6 +394,11 @@ func _resource_icon(id: String, at: Vector2, diameter: float) -> void:
 	t.mouse_filter = MOUSE_FILTER_IGNORE
 	t.tooltip_text = RES_KO[RES.find(id)] if RES.has(id) else "총병력"
 	add_child(t)
+## The sound of the window this press has just opened ("" = none opened: the common click). Asked after the press.
+var _heard_mode := ""   # the window that was open when the button went down
+func _open_sound() -> String:
+	var opened := legacy_mode if legacy_mode!=_heard_mode else ""
+	return str({"diplomacy":"open_diplomacy","intel_native":"open_spy","trade_native":"open_trade","tech_native":"open_domestic","personnel":"open_personnel"}.get(opened,""))
 func _menu(id: String,city_scope:=false) -> void:
 	if legacy_mode=="tech_native" and id!="techtree":_close_tech_window()
 	_scheme_mode = false
@@ -484,7 +493,7 @@ func _emit_temporary_selection(cid: String) -> void:
 	if marker==null:return
 	# No sortie click interpretation: this is a presentation-only menu target.
 	_temporary_selection_emitting=true
-	marker.city_selected.emit(marker)
+	GameAudio.quietly(marker.city_selected.emit.bind(marker))
 	_temporary_selection_emitting=false
 func _on_city_selection_observed(_marker: Node) -> void:
 	if not _temporary_selection_emitting:
@@ -988,6 +997,7 @@ func _layout_markers(selected: String) -> void:
 		var b: Button = city_labels.get(cid)
 		if b == null:
 			b = Button.new()
+			b.set_meta("sfx_silent",true)   # choosing a city has its own sound
 			b.focus_mode = FOCUS_NONE
 			b.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 			b.add_theme_stylebox_override("hover",StyleBoxEmpty.new())

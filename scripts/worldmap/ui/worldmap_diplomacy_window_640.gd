@@ -255,6 +255,7 @@ func _build()->void:
 	status=_text(_footer,"Status","",Vector2(14,900),Vector2(642,58),18,IVORY);status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	notice=_text(_footer,"Notice","턴이 끝나면 답을 듣는다. 사신은 그동안 다른 일을 못 한다.\n동맹을 거절당하면 금과 비단은 돌아오지 않는다.",Vector2(14,961),Vector2(642,92),18,IVORY);notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	send_button=_button(_footer,"SendEnvoy","",Vector2(681,883),Vector2(174,174),_send,87)
+	send_button.set_meta("sfx_id","command_confirm")
 	var sky:=_art(send_button,"Sky",load("res://assets/ui/turn_button/sky_1_day.png"),Vector2(8,8),Vector2(158,158),true)
 	var sky_shader:=Shader.new()
 	sky_shader.code="shader_type canvas_item;void fragment(){vec4 c=COLOR;float lower=smoothstep(.42,.96,UV.y);c.rgb=mix(c.rgb,vec3(.015,.030,.038),lower*.88);c.a*=1.0-smoothstep(.48,.50,distance(UV,vec2(.5)));COLOR=c;}"
@@ -370,7 +371,7 @@ func _choose_faction(id:String)->void:
 	var target:=city_id if id==selected_faction and _owner(city_id)==id else str(faction_cities[id])
 	var marker=world_map.get("_city_markers_by_id").get(target)
 	if marker==null:return
-	marker.city_selected.emit(marker)
+	GameAudio.quietly(marker.city_selected.emit.bind(marker))
 	_last_result="";_refresh()
 
 func _choose_action(id:String)->void:

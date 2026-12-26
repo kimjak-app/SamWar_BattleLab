@@ -70,6 +70,7 @@ func _build()->void:
 	for label in [pay_label,receive_label,net_label]:
 		label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	send_button=_button(_footer,"Submit","",Vector2(1230,880),Vector2(174,174),Callable(self,"_submit"),87)
+	send_button.set_meta("sfx_id","command_confirm")
 	var sky:=_art(send_button,"Sky",load("res://assets/ui/turn_button/sky_1_day.png"),Vector2(8,8),Vector2(158,158),true)
 	var sky_shader:=Shader.new()
 	sky_shader.code="shader_type canvas_item;void fragment(){vec4 c=COLOR;float lower=smoothstep(.42,.96,UV.y);c.rgb=mix(c.rgb,vec3(.015,.030,.038),lower*.88);c.a*=1.0-smoothstep(.48,.50,distance(UV,vec2(.5)));COLOR=c;}"
@@ -118,7 +119,7 @@ func _choose_source(index:int)->void:
 	# Explicit source selection adopts this real city; existing HUD tracks
 	# it independently from the temporary auto-source selected at entry.
 	var marker=world_map.get("_city_markers_by_id").get(id)
-	if marker!=null:marker.city_selected.emit(marker)
+	if marker!=null:GameAudio.quietly(marker.city_selected.emit.bind(marker))
 	_refresh()
 
 func _choose_source_by_id(id:String)->void:
@@ -192,12 +193,14 @@ func _rebuild_rows()->void:
 		var stock:=_text(row,"Stock","",Vector2(205,8),Vector2(145,54),25)
 		var price:=_text(row,"Price","",Vector2(365,8),Vector2(155,54),25,GOLD)
 		var minus:=_button(row,"Minus","−",Vector2(550,20),Vector2(40,40),Callable(self,"_step").bind(rid,-1),20)
+		minus.set_meta("sfx_silent",true)
 		var slider:=HSlider.new();slider.name="QuantitySlider";slider.position=Vector2(610,27);slider.size=Vector2(350,30);slider.step=1;slider.value_changed.connect(_value.bind(rid))
 		var track:=_box(Color("#2a3d43"),Color.TRANSPARENT,3);track.content_margin_top=3;track.content_margin_bottom=3
 		slider.add_theme_stylebox_override("slider",track);slider.add_theme_stylebox_override("grabber_area",_box(Color.TRANSPARENT,Color.TRANSPARENT,3));slider.add_theme_stylebox_override("grabber_area_highlight",_box(Color.TRANSPARENT,Color.TRANSPARENT,3));row.add_child(slider)
 		var center_tick:=ColorRect.new();center_tick.position=Vector2(784,30);center_tick.size=Vector2(2,17);center_tick.color=MUTED;center_tick.mouse_filter=MOUSE_FILTER_IGNORE;row.add_child(center_tick)
 		var fill:=ColorRect.new();fill.position=Vector2(785,37);fill.size=Vector2(0,5);fill.mouse_filter=MOUSE_FILTER_IGNORE;row.add_child(fill)
 		var plus:=_button(row,"Plus","+",Vector2(980,20),Vector2(40,40),Callable(self,"_step").bind(rid,1),20)
+		plus.set_meta("sfx_silent",true)
 		var amount:=SpinBox.new();amount.name="Quantity";amount.position=Vector2(1040,5);amount.size=Vector2(150,40);amount.step=1;amount.add_theme_font_override("font",BODY);amount.add_theme_font_size_override("font_size",23);amount.value_changed.connect(_value.bind(rid));amount.get_line_edit().add_theme_font_override("font",BODY);amount.get_line_edit().add_theme_font_size_override("font_size",23);row.add_child(amount)
 		var action_label:=_text(row,"ActionCaption","",Vector2(1046,45),Vector2(150,23),17,MUTED)
 		var gold:=_right_text(row,"GoldDelta","",Vector2(1220,8),Vector2(175,54),25)

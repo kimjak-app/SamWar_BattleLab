@@ -44,3 +44,8 @@ assets/video_test/theora_safe/source_frame_*.png
 !**/worldmap3d/maps/dummy13/textures/terrain_*
 # 6) 성능 측정 결과 폴더(bench_out/)는 올리지 않음
 bench_out/
+
+# The chosen sounds (ElevenLabs / Suno) are not public: only the empty folder is kept, the files are put in by hand.
+/sound_pack/*
+!/sound_pack/.gdignore
+!/sound_pack/README.txt

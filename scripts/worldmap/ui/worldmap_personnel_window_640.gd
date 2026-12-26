@@ -209,6 +209,7 @@ func _build()->void:
 	_text(_admin,"MoveHelp","왼쪽 장수와 인접 아군 성을 선택한다.",Vector2(18,535),Vector2(536,42),20,MUTED)
 	transfer_option=_option(_admin,"Destination",Vector2(18,589),Vector2(536,54),func(_i):_refresh_move_button())
 	move_button=_button(_admin,"Move","이동한다",Vector2(18,674),Vector2(536,58),_move)
+	move_button.set_meta("sfx_id","command_confirm")
 	_chancellor=Control.new();_chancellor.name="Chancellor";_chancellor.size=Vector2(572,1080);_chancellor.mouse_filter=MOUSE_FILTER_IGNORE;_right.add_child(_chancellor)
 	_heading(_chancellor,"ChancellorHeading","재상 임명",150,572)
 	chancellor_assignment=_option(_chancellor,"Assignment",Vector2(18,220),Vector2(536,54),_assign_chancellor)
@@ -221,6 +222,7 @@ func _build()->void:
 	gold_value=_text(_footer,"Cost","",Vector2(18,920),Vector2(385,58),40)
 	status=_text(_footer,"Result","",Vector2(18,976),Vector2(395,85),17,IVORY);status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	recruit_button=_button(_footer,"ConfirmRecruit","",Vector2(421,883),Vector2(174,174),_send,87)
+	recruit_button.set_meta("sfx_id","command_confirm")
 	var sky:=_art(recruit_button,"Sky",load("res://assets/ui/turn_button/sky_1_day.png"),Vector2(8,8),Vector2(158,158),true)
 	# Approved circular sky art stays intact. Darken only its lower area behind the caption.
 	var sky_shader:=Shader.new()

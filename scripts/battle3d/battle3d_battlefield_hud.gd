@@ -116,6 +116,8 @@ func _ready() -> void:
 		button.red = id == "attack"
 		button.icon_path = "command/" + id
 		button.caption = {"attack": "공격", "skill": "특기", "strategy": "책략", "defend": "방어", "wait": "대기"}[id]
+		if id == "defend": button.set_meta("sfx_silent", true) # the guard stance has its own sound
+		else: button.set_meta("sfx_id", "battle_order")
 		button.pressed.connect(func(): on_command.call(id))
 		button.visible = false
 		command_buttons.append(button)

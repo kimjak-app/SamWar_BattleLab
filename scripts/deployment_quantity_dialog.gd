@@ -111,6 +111,7 @@ func _ready() -> void:
 		button.text = label
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.custom_minimum_size.y = 46
+		button.set_meta("sfx_silent", true) # a number typed quickly makes no noise
 		button.pressed.connect(_on_keypad_pressed.bind(label))
 		grid.add_child(button)
 

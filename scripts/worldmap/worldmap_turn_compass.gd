@@ -117,6 +117,7 @@ func _build_daynight_layers() -> void:
 	# The click shape: the whole sky window circle (TextureButton click mask), so the frame and the control's corners
 	# never take a map click. Same availability rule and the same press handler as the old plaque button.
 	_hit_area = TextureButton.new()
+	_hit_area.set_meta("sfx_silent", true) # the end of a turn has its own music
 	_hit_area.name = "TurnEndHitArea"
 	_hit_area.focus_mode = Control.FOCUS_NONE
 	_hit_area.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -282,6 +283,7 @@ func _build_turn_end_plaque() -> void:
 	add_child(_plaque_layer)
 
 	_plaque_button = Button.new()
+	_plaque_button.set_meta("sfx_silent", true)
 	_plaque_button.name = "TurnEndPlaqueButton"
 	_plaque_button.text = ""
 	_plaque_button.flat = true

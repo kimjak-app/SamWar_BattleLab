@@ -6,6 +6,7 @@ const Host = preload("res://scripts/battle3d/battle3d_engine_host.gd")
 const UnitMarkers = preload("res://scripts/battle3d/battle3d_unit_markers.gd")
 const CastleMarker = preload("res://scripts/battle3d/battle3d_castle_marker.gd")
 const MoveMarks = preload("res://scripts/battle3d/battle3d_move_marks.gd")
+const RangedFx = preload("res://scripts/battle3d/battle3d_ranged_fx.gd")
 var host = Host.new()
 var engine: Node
 var projection = GridProjection.new()
@@ -289,6 +290,7 @@ func hud_release_cutin_hold() -> void:
 func _ready() -> void:
 	# Reuse original terrain, models, formation, camera and lighting without fixtures.
 	port.units.clear()
+	GameAudio.enter_battle_stage(self)
 	super._ready()
 	add_child(host)
 	engine = host.battle
@@ -500,6 +502,7 @@ func _consume_events() -> void:
 			playback[event.unit_id] = {"path":path,"index":1}
 			views[event.unit_id].position = board.world(path[0])
 			animation_starts += 1
+			_sound_move(event.unit_id)
 		elif event.kind == "move_reverted":
 			playback.erase(event.unit_id)
 
@@ -1133,11 +1136,46 @@ func _consume_action_events() -> void:
 			if unit_visuals != null: # Unit3D: the attacker attacks, the target is pushed back
 				unit_visuals.attack(self, event.attacker_id, event.target_id)
 				unit_visuals.hit(self, event.attacker_id, event.target_id)
+			_sound_attack(event.attacker_id, event.target_id)
 			_show_attack_damage(event)
 		elif event.kind == "unit_defeated":
 			_append_combat_line("격파 · "+event.unit_id)
+			_sound("unit_rout", 0.55)
 		elif event.kind == "action_completed":
 			_append_combat_line("행동 완료 · "+event.unit_id)
+
+## The fighting sounds follow what this scene shows, not the engine's clock (enemy turns are shown later than resolved).
+func _sound(event_id: String, after := 0.0) -> void:
+	if after <= 0.0:
+		GameAudio.play_sfx(event_id, true)
+		return
+	get_tree().create_timer(after, false).timeout.connect(func() -> void: GameAudio.play_sfx(event_id, true)) # in game time: ×2 and ×4 speed keep step
+
+func _sound_type(unit_id: String) -> String:
+	return str((display_values.get(unit_id, {}) as Dictionary).get("unit_type", "infantry"))
+
+func _sound_move(unit_id: String) -> void:
+	_sound("cavalry_move" if _sound_type(unit_id) in ["cavalry", "mounted_archer"] else "infantry_move")
+
+func _sound_attack(attacker_id: String, target_id: String) -> void:
+	var target = queries.find_unit(target_id)
+	var guarded: bool = target != null and bool(target.is_defending)
+	match _sound_type(attacker_id):
+		"archer": # the bow is drawn first: 32 frames to the release, then the flight
+			_sound("archer_volley", RangedFx.ARROW_RELEASE_SECONDS)
+			_sound("shield_block" if guarded else "arrow_hit", RangedFx.ARROW_RELEASE_SECONDS + RangedFx.ARROW_TRAVEL_MIN)
+		"mounted_archer":
+			_sound("archer_volley")
+			_sound("shield_block" if guarded else "arrow_hit", RangedFx.ARROW_TRAVEL_MIN)
+		"gunner":
+			_sound("gunner_volley")
+			_sound("shield_block" if guarded else "bullet_hit", 0.16)
+		"cavalry":
+			_sound("cavalry_attack")
+			_sound("shield_block" if guarded else "melee_hit", 0.30)
+		_:
+			_sound("infantry_attack")
+			_sound("shield_block" if guarded else "melee_hit", 0.22)
 
 func _show_attack_damage(event: Dictionary) -> void:
 	damage_presentations.append(event.duplicate(true))
@@ -1255,6 +1293,7 @@ func _start_enemy_move(event: Dictionary) -> void:
 	playback[event.unit_id] = {"path":path,"index":1}
 	views[event.unit_id].position = board.world(path[0])
 	animation_starts += 1
+	_sound_move(event.unit_id)
 	_enemy_text("적 이동 · %s %s→%s" % [event.unit_id,event.from,event.to])
 
 func _present_enemy_event(event: Dictionary) -> void:
@@ -1269,6 +1308,8 @@ func _present_enemy_event(event: Dictionary) -> void:
 			if unit_visuals != null: # Unit3D: the attacker attacks, the target is pushed back
 				unit_visuals.attack(self, event.attacker_id, event.target_id)
 				unit_visuals.hit(self, event.attacker_id, event.target_id)
+			_sound_attack(event.attacker_id, event.target_id)
+			if event.killed: _sound("unit_rout", 0.55)
 			_show_enemy_hit(event)
 			enemy_hold = enemy_hold_seconds
 		"enemy_waited":
@@ -1456,12 +1497,14 @@ func _present_strategy_cast(event: Dictionary) -> void:
 	var prefix := "적 " if _skill_caster_side(event) == "enemy" else "" # M4-e: enemy casts read like the M4-c2 enemy skill lines
 	tactic_presentations.append(event.duplicate(true))
 	_tactic_label(event.target_id,outcome,Color("7ff2c8") if event.success else Color("ff5f78"))
+	_sound(event.status_id if event.success and event.status_id in ["burn", "confusion", "shake"] else ("success" if event.success else "failure"))
 	_append_combat_line(prefix + "책략 · %s → %s · %s · %s (%s)" % [event.caster_id,event.target_id,"성공" if event.success else "실패",outcome,_rate_text(event.success_rate)])
 	_tactic_text(prefix + "책략 %s · %s" % ["성공" if event.success else "실패",outcome])
 
 func _present_status_tick(event: Dictionary) -> void:
 	tactic_presentations.append(event.duplicate(true))
 	if event.burn_damage > 0:
+		_sound("burn")
 		_tactic_label(event.unit_id,"화상 −%d" % event.burn_damage,Color("ff9a4a"))
 		_append_combat_line("화상 · %s −%d" % [event.unit_id,event.burn_damage])
 		_tactic_text("화상 · %s −%d" % [event.unit_id,event.burn_damage])
@@ -1679,6 +1722,8 @@ func _present_skill_effect(event: Dictionary) -> void:
 	match event.effect_kind:
 		"damage":
 			_skill_label(target,"−%d%s" % [event.amount,"\n격파" if event.killed else ""],Color("ffe49b"))
+			_sound("melee_hit")
+			if event.killed: _sound("unit_rout", 0.4)
 			_skill_line("특기 피해 · %s −%d%s%s" % [target,event.amount," · 격파" if event.killed else "","" if event.status_id.is_empty() else " · " + event.status_id])
 		"heal":
 			_skill_label(target,"+%d" % event.amount,Color("8fe39a"))
@@ -1806,6 +1851,7 @@ func _apply_speed() -> void:
 	speed_button.text = "속도 %dx" % int(SPEED_STEPS[speed_index])
 
 func _exit_tree() -> void:
+	GameAudio.leave_battle_stage(self)
 	Engine.time_scale = 1.0 # never leak a lab speed into the next scene or test
 	_update_auto_hold(true) # never leave the engine auto held
 

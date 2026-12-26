@@ -128,7 +128,9 @@ func _build()->void:
 	_text(_left_group,"ScaleLabel","모병 규모",Vector2(18,211),Vector2(200,52),26,IVORY,true)
 	amount_label=_right_text(_left_group,"Amount","",Vector2(195,206),Vector2(225,62),44)
 	minus_button=_button(_left_group,"Decrease","−",Vector2(18,291),Vector2(44,44),_step.bind(-STEP),22)
+	minus_button.set_meta("sfx_silent",true)
 	plus_button=_button(_left_group,"Increase","+",Vector2(378,291),Vector2(44,44),_step.bind(STEP),22)
+	plus_button.set_meta("sfx_silent",true)
 	slider=HSlider.new();slider.name="RecruitScale";slider.position=Vector2(77,296);slider.size=Vector2(286,34);slider.min_value=STEP;slider.max_value=STEP;slider.step=STEP;slider.value_changed.connect(_slider_changed)
 	var trough:=_box(Color(.13,.19,.19,.85),Color(.29,.34,.34,.75),6);trough.set_content_margin_all(3)
 	var filled:=_box(Color("#bd9c52"),GOLD,6);filled.set_content_margin_all(3)
@@ -172,6 +174,7 @@ func _build()->void:
 	_footer_group=_group("Footer",Vector2(1300,0),Vector2(572,1080))
 	status=_text(_footer_group,"Result","",Vector2(18,956),Vector2(398,98),17,MUTED);status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	recruit_button=_button(_footer_group,"ConfirmRecruit","",Vector2(421,883),Vector2(174,174),_commit,87)
+	recruit_button.set_meta("sfx_id","command_confirm")
 	_art(recruit_button,"Sky",load("res://assets/ui/turn_button/sky_1_day.png"),Vector2(8,8),Vector2(158,158),true)
 	var ring:=Panel.new();ring.name="InnerGoldRing";ring.position=Vector2(8,8);ring.size=Vector2(158,158);ring.mouse_filter=MOUSE_FILTER_IGNORE
 	var rim:=_box(Color(0,0,0,0),Color("#e3ca8b"),79);rim.set_border_width_all(3);ring.add_theme_stylebox_override("panel",rim)

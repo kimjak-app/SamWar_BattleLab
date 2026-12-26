@@ -324,6 +324,7 @@ func _build_layout() -> void:
 	_cancel_button.pressed.connect(_on_cancel_pressed)
 	_footer.add_child(_cancel_button)
 	_confirm_button = Button.new()
+	_confirm_button.set_meta("sfx_id", "battle_order")
 	_confirm_button.position = Vector2(458, 883)
 	_confirm_button.size = Vector2(174, 174)
 	_style_button(_confirm_button, 87)
@@ -342,6 +343,7 @@ func _build_layout() -> void:
 	_confirm_dialog.ok_button_text = "출진"
 	_confirm_dialog.cancel_button_text = "취소"
 	add_child(_confirm_dialog)
+	_confirm_dialog.get_ok_button().set_meta("sfx_id", "command_confirm")
 	for button in [_confirm_dialog.get_ok_button(), _confirm_dialog.get_cancel_button()]:
 		button.custom_minimum_size = Vector2(150, 48)
 

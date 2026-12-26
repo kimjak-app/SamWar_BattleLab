@@ -97,10 +97,28 @@ func _open(id: String) -> void:
 	await process_frame
 	_check(Profile.battle_castle == "", id + " lets the castle go")
 
+## All 65 cities open their own battlefield on a manual attack (the approved table, 2026-12-26), each with its nation's castle.
+func _every_city() -> void:
+	var cities: Array = JSON.parse_string(FileAccess.get_file_as_string(Router.CITIES)).cities
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Router.TABLE)).cities
+	_check(cities.size() == 65 and table.size() == 65, "65 cities, 65 battlefields")
+	var count := {}
+	Router.allow_headless = true
+	for city in cities:
+		var context := {"type": "attack", "source": "player_attack", "mode": "manual", "target_city_id": city.id}
+		var board := Router.profile_for(context)
+		_check(board != "" and board == str(table.get(city.id, "")), "%s opens its battlefield" % city.id)
+		_check(Router.scene_for(context, "") == Router.SHELL_SCENE, "%s uses the 3D battle" % city.id)
+		_check(Router.castle_for(context) in ["cn", "kr", "jp"], "%s has a castle" % city.id)
+		count[board] = int(count.get(board, 0)) + 1
+	Router.allow_headless = false
+	_check(count == {"bf01_field": 8, "bf02_hills": 11, "bf03_forest": 7, "bf04_gorge": 5, "bf05_river": 11, "bf06_swamp": 4, "bf07_paddy": 6, "bf08_steppe": 5, "bf09_loess": 3, "bf10_snow": 5}, "cities per battlefield %s" % [count])
+
 func _run() -> void:
 	for id in Profile.LAND: _files(id)
 	var styles := {"hanseong": "kr", "luoyang": "cn", "kyoto": "jp", "no_such_city": ""}
 	for city in styles: _check(Router.castle_for({"target_city_id": city}) == styles[city], "castle of " + city)
+	_every_city()
 	for id in Profile.LAND: await _open(id)
 	_check(Profile.current_id() == Profile.DEFAULT, "the usual board is back")
 	print("[LAND10] checks=", checks, " failures=", failures)
