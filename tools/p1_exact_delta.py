@@ -1240,6 +1240,25 @@ EXPECTED_BATTLEFIELD_HANSEONG_FUNCTION_DELTAS: dict[str, list[str]] = {
 }
 
 
+# SEA-BATTLE (김작 12-27 07:35 "오케이" to changing worldmap_main.gd and one new saved item; 07:41 the winner keeps the sea):
+# the lines that call sea_battle_service.gd, the saved "held_seas" and the words for a battle won at sea. Exact delta from
+# the BATTLEFIELD-HANSEONG text. Empty checkpoint = no approved state.
+SEA_BATTLE_CHECKPOINT = "747583353cf80cd2e6c956034c803316fff72baa"
+EXPECTED_SEA_BATTLE_MAIN_DELTA: list[str] = [
+    '+const WORLDMAP_SEA_BATTLE := preload("res://scripts/worldmap/naval_siege/sea_battle_service.gd")',
+    '+\t"held_seas": {},',
+    '+\tvar sea_block_reason := WORLDMAP_SEA_BATTLE.block_reason(_player_state, source_city_id, target_city_id)',
+    '+\tif not sea_block_reason.is_empty():',
+    '+\t\treturn sea_block_reason',
+    '+\tbattle_context = WORLDMAP_SEA_BATTLE.prepare(battle_context, _player_state, WorldMapEmptyCityMilitia.is_militia_city(self, target_city_id))',
+    '+\tWORLDMAP_SEA_BATTLE.settle(result, _player_state)',
+    '-\tvar outcome_label := "점령 성공" if attacker_won else ("후퇴" if result_kind == INVASION_RESULT_RETREAT or str(result.get("result_reason", "")) == "retreat" else ("30턴 제한 패배" if str(result.get("result_reason", "")) == "turn_limit" else "공격 패배"))',
+    '+\tvar outcome_label := "점령 성공" if attacker_won else "해전 승리" if bool(result.get("sea_won", false)) else ("후퇴" if result_kind == INVASION_RESULT_RETREAT or str(result.get("result_reason", "")) == "retreat" else ("30턴 제한 패배" if str(result.get("result_reason", "")) == "turn_limit" else "공격 패배"))',
+    '+\tif bool(result.get("sea_won", false)):',
+    '+\t\tresult_lines.append(WORLDMAP_SEA_BATTLE.result_line(result, _format_city_name_by_id(target_city_id, target_city_id)))',
+]
+
+
 def approved_battle_handoff_body(root, main_path: str, name: str, baseline_body: str, functions_of):
     """The body a guard must see for the two protected battle handoff functions: the baseline taken to the
     BATTLEFIELD_HANSEONG commit by exactly its approved delta. None = the delta drifted."""
@@ -1327,8 +1346,14 @@ def assert_main_is_approved_p1_state(root, current_main: str, warning_cleanup_ma
             "BATTLEFIELD-HANSEONG worldmap_main.gd delta no longer matches the approved exact delta"
         )
         approved_main = hanseong_main
+    if SEA_BATTLE_CHECKPOINT:
+        sea_battle_main = git_show_text(root, SEA_BATTLE_CHECKPOINT, main_path)
+        assert line_delta(approved_main, sea_battle_main) == EXPECTED_SEA_BATTLE_MAIN_DELTA, (
+            "SEA-BATTLE worldmap_main.gd delta no longer matches the approved exact delta"
+        )
+        approved_main = sea_battle_main
     assert current_main == approved_main, (
-        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B/AI-INVASION-75/BATTLEFIELD-HANSEONG checkpoint; review a new exact delta "
+        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B/AI-INVASION-75/BATTLEFIELD-HANSEONG/SEA-BATTLE checkpoint; review a new exact delta "
         "instead of relaxing the guard"
     )
 
