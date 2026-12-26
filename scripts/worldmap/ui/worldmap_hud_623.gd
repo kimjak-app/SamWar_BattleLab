@@ -1140,6 +1140,11 @@ func _ruler_face(hero: Dictionary) -> Texture2D:
 		_icon_cache[key]=ImageTexture.create_from_image(face)
 	return _icon_cache[key]
 
+## Who rules a country and who governs a city is known without spying (김작 12-26); only strength needs it.
+func known_governor_name(cid: String) -> String:
+	var id := str(world_map.call("_get_city_hud_entry",cid).get("governor_id",""))
+	return "" if id.is_empty() or id=="<null>" else str(world_map.call("_get_hero_entry",id).get("name",""))
+
 func _city_ruler_text(e: Dictionary, own: bool) -> String:
 	var ruler_name := "" if own or _owner(e).is_empty() else WorldMapFactionNames.ruler_label(_owner(e))
 	return "" if ruler_name.is_empty() else "군주 "+ruler_name+" · "

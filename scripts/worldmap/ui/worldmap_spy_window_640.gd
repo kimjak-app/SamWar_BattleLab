@@ -219,6 +219,7 @@ func _snapshot(id:String)->void:
 	_last_snapshot=entry
 	var unknown:Array=payload.get("unknown_fields",[]) if payload.get("unknown_fields",[]) is Array else []
 	var vals:Array=["?","?","?","?","?","?"]
+	var governor:String=hud.known_governor_name(id);vals[4]="없음" if governor.is_empty() else governor
 	if presenter.call("has_enemy_intel_payload",fields,payload,"troops"):vals[0]=_count(int(payload.troops))
 	elif presenter.call("has_enemy_intel_payload",fields,payload,"troops_estimated"):vals[0]="약 "+_count(int(payload.troops_estimated))
 	if presenter.call("has_enemy_intel_payload",fields,payload,"resources"):
@@ -284,7 +285,7 @@ func _refresh()->void:
 	_rebuild_spy_officers()
 	var old:=WorldMapSpyMission.requested_officer_id
 	if selected_action=="gather_info":WorldMapSpyMission.requested_officer_id=selected_officer_id
-	var descs=["병력, 창고, 장수, 태수, 충성도를 알아낸다","민심을 떨어뜨린다","성 충성도를 떨어뜨린다","민심 50, 충성도 40 이하에서만 가능","두 세력의 관계를 떨어뜨린다"]
+	var descs=["병력, 창고, 장수, 충성도를 알아낸다","민심을 떨어뜨린다","성 충성도를 떨어뜨린다","민심 50, 충성도 40 이하에서만 가능","두 세력의 관계를 떨어뜨린다"]
 	validations.clear()
 	for i in range(SPY_ACTIONS.size()):
 		var id:String=SPY_ACTIONS[i];var verdict:Dictionary=controller.call("validate_spy_action",id,city_id) if valid_target else {"ok":false,"message":"외국 성을 선택하세요."}

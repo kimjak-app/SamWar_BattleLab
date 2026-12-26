@@ -34,68 +34,37 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0, 0, 0, 0.18)
 
-[node name="Panel" type="PanelContainer" parent="."]
+[node name="Panel" type="Control" parent="."]
 layout_mode = 0
-offset_left = 570.0
-offset_top = 190.0
-offset_right = 1350.0
-offset_bottom = 890.0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
 
-[node name="Margin" type="MarginContainer" parent="Panel"]
-layout_mode = 2
-theme_override_constants/margin_left = 42
-theme_override_constants/margin_top = 36
-theme_override_constants/margin_right = 42
-theme_override_constants/margin_bottom = 36
+[node name="Margin" type="Control" parent="Panel"]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
 
-[node name="VBox" type="VBoxContainer" parent="Panel/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 18
-
-[node name="Title" type="Label" parent="Panel/Margin/VBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 34
-text = "나라를 고르세요"
-horizontal_alignment = 1
-
-[node name="Description" type="Label" parent="Panel/Margin/VBox"]
-layout_mode = 2
-text = "선택한 나라를 직접 다스립니다. 나머지 나라는 스스로 움직입니다."
-autowrap_mode = 2
-horizontal_alignment = 1
+[node name="VBox" type="Control" parent="Panel/Margin"]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
 
 [node name="HanseongButton" type="Button" parent="Panel/Margin/VBox"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 72)
-text = "한성  |  조선  |  시작 도시: 한성"
+layout_mode = 0
 
 [node name="PyongyangButton" type="Button" parent="Panel/Margin/VBox"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 72)
-text = "평양  |  고구려  |  시작 도시: 평양"
+layout_mode = 0
 
 [node name="GyeongjuButton" type="Button" parent="Panel/Margin/VBox"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 72)
-text = "경주  |  신라  |  시작 도시: 경주"
+layout_mode = 0
 
 [node name="SabiButton" type="Button" parent="Panel/Margin/VBox"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 72)
-text = "사비  |  백제  |  시작 도시: 사비"
-
-[node name="ContinueButton" type="Button" parent="Panel/Margin/VBox"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 56)
-text = "이어하기"
-
-[node name="StatusLabel" type="Label" parent="Panel/Margin/VBox"]
-layout_mode = 2
-horizontal_alignment = 1
-autowrap_mode = 2
+layout_mode = 0
 
 [connection signal="pressed" from="Panel/Margin/VBox/HanseongButton" to="." method="_on_hanseong_pressed"]
 [connection signal="pressed" from="Panel/Margin/VBox/PyongyangButton" to="." method="_on_pyongyang_pressed"]
 [connection signal="pressed" from="Panel/Margin/VBox/GyeongjuButton" to="." method="_on_gyeongju_pressed"]
 [connection signal="pressed" from="Panel/Margin/VBox/SabiButton" to="." method="_on_sabi_pressed"]
-[connection signal="pressed" from="Panel/Margin/VBox/ContinueButton" to="." method="_on_continue_pressed"]

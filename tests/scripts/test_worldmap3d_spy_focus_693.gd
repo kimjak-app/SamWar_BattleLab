@@ -76,7 +76,7 @@ func _run()->void:
 		await _wait_focus();_check_focus(second,tag+" second")
 		await _capture("SPY693_"+tag+"_"+second)
 		# Actual UI values and action penalty are never fabricated.
-		_check(panel.action_desc["gather_info"].text=="병력, 창고, 장수, 태수, 충성도를 알아낸다",tag+" corrected description")
+		_check(panel.action_desc["gather_info"].text=="병력, 창고, 장수, 충성도를 알아낸다",tag+" corrected description")
 		_check(panel.judge_title.text.ends_with(" 가면") and panel.chance_caption.text=="알아낼 가능성",tag+" corrected judgment")
 		_check(is_equal_approx(panel.chance_bar.size.x,323.0*float(panel.validations["gather_info"].get("success_chance",0))/100.0),tag+" actual chance bar")
 		_check(panel.wound_label.text=="%d턴 부상"%WorldMapSpyMission.wounded_turns() and panel.penalty_label.text=="관계 -6",tag+" real injury/relation")

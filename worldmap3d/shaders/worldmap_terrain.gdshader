@@ -253,6 +253,14 @@ void fragment() {
 		emis += oc * thick * thick_glow * 0.5 + oc * exp(-d_thick / max(territory_edge_km * 0.25, 0.8)) * land * 0.22 * thick_glow;
 		if (nation_highlight_slot > 0.5 && abs(s0 - nation_highlight_slot) < 0.5) {
 			float national_rim = (1.0 - smoothstep(tw * 0.7 - taa, tw * 0.7 + taa, d_thick)) * land;
+			// the region map is coarse: fade the rim where the four nearest texels stop being ours -> a smooth curve, no stair-steps
+			float hs = nation_highlight_slot;
+			vec4 own = vec4(abs(owner_slot(int(texelFetch(region_ids_tex, b0, 0).r * 255.0 + 0.5)) - hs) < 0.5 ? 1.0 : 0.0,
+				abs(owner_slot(int(texelFetch(region_ids_tex, ivec2(b1.x, b0.y), 0).r * 255.0 + 0.5)) - hs) < 0.5 ? 1.0 : 0.0,
+				abs(owner_slot(int(texelFetch(region_ids_tex, ivec2(b0.x, b1.y), 0).r * 255.0 + 0.5)) - hs) < 0.5 ? 1.0 : 0.0,
+				abs(owner_slot(int(texelFetch(region_ids_tex, b1, 0).r * 255.0 + 0.5)) - hs) < 0.5 ? 1.0 : 0.0);
+			float cover = mix(mix(own.x, own.y, fr.x), mix(own.z, own.w, fr.x), fr.y);
+			national_rim *= smoothstep(0.72, 0.95, cover);
 			vec3 rim_color = mix(oc, vec3(1.0), 0.85);
 			alb = mix(alb, rim_color, national_rim);
 			emis += rim_color * national_rim * 0.70;

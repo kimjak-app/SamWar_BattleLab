@@ -42,7 +42,7 @@ func _verify(tag:String)->void:
 		_check(panel.city_buttons.has(cid) and not bool(w.call("_is_city_owned_by_player_mvp",cid)),tag+" foreign "+cid)
 	_check(panel.selected_action=="gather_info",tag+" gather action")
 	_check(panel.officer_buttons.size()==WorldMapSpyMission.candidates(w).size(),tag+" real available officers")
-	for label in panel.snapshot_values:_check(label.text=="?",tag+" unknown snapshot remains masked")
+	for label in panel.snapshot_values:_check(label==panel.snapshot_values[4] or label.text=="?",tag+" unknown snapshot remains masked")
 	var old:=WorldMapSpyMission.requested_officer_id;WorldMapSpyMission.requested_officer_id=panel.selected_officer_id
 	var val:Dictionary=w.call("_validate_spy_action","gather_info",panel.city_id);WorldMapSpyMission.requested_officer_id=old
 	_check(bool(val.ok)==not panel.send_button.disabled,tag+" actual validation")
@@ -108,7 +108,7 @@ func _run()->void:
 		if panel.presenter.call("has_enemy_intel_payload",fields,payload,"troops"):_check(panel.snapshot_values[0].text==panel._count(int(payload.troops)),"actual observed troop value")
 		if panel.presenter.call("has_enemy_intel_payload",fields,payload,"heroes"):_check(panel.snapshot_values[5].text==str((payload.heroes as Array).size())+"명","actual observed hero count")
 	else:
-		for label in panel.snapshot_values:_check(label.text=="?","failed recon does not reveal secret")
+		for label in panel.snapshot_values:_check(label==panel.snapshot_values[4] or label.text=="?","failed recon does not reveal secret")
 	_check(WorldMapOfficerDispatch.is_busy(w,selected),"actual recon officer occupied")
 	_check(not panel.officer_buttons.has(selected),"busy recon officer not offered")
 	await _capture("SPY640_result_1280")

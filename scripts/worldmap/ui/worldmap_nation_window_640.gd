@@ -33,7 +33,7 @@ func _ready() -> void:
 	name = "NationWindow640"
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var shader:=Shader.new()
-	shader.code="shader_type canvas_item; void fragment(){vec4 c=COLOR;c.a*=1.0-smoothstep(.48,.5,distance(UV,vec2(.5)));COLOR=c;}"
+	shader.code="shader_type canvas_item;uniform vec2 atlas_origin=vec2(0.0);uniform vec2 atlas_scale=vec2(1.0);void fragment(){vec4 c=COLOR;vec2 local_uv=(UV-atlas_origin)/atlas_scale;c.a*=1.0-smoothstep(.48,.5,distance(local_uv,vec2(.5)));COLOR=c;}"
 	_round_material=ShaderMaterial.new();_round_material.shader=shader
 	_build()
 	hide()
@@ -53,8 +53,15 @@ func _label(parent: Node, key: String, t: String, at: Vector2, dim: Vector2, fon
 	parent.add_child(l)
 	return l
 
+func _headshot(hero:Dictionary)->Texture2D:
+	var source:=WorldMapHeroPortraitHelper.load_hero_face_texture(hero)
+	if source==null:return null
+	var dim:=source.get_size();var side:=minf(dim.x,dim.y)/1.8
+	var atlas:=AtlasTexture.new();atlas.atlas=source;atlas.region=Rect2((dim.x-side)*.5,maxf(0.0,(dim.y-side)*.12),side,side)
+	return atlas
+
 func _style(c:Color,border:Color=GOLD,r:=8) -> StyleBoxFlat:
-	var s:=StyleBoxFlat.new();s.bg_color=c;s.border_color=border;s.set_border_width_all(1);s.set_corner_radius_all(r)
+	var s:=StyleBoxFlat.new();s.bg_color=c;s.border_color=border;s.set_border_width_all(1);s.set_corner_radius_all(r);s.corner_detail=clampi(6+r/4,8,32)
 	return s
 
 func _button(parent:Node,key:String,t:String,at:Vector2,dim:Vector2,callback:Callable) -> Button:
@@ -194,7 +201,13 @@ func _make_row(d:Array)->void:
 	_label(root,"CityName",str(d[1]),Vector2(17,8),Vector2(190,45),28,IVORY,true)
 	if gov.is_empty():_label(root,"Warning","태수가 비어 있다",Vector2(17,50),Vector2(185,23),17,WARN)
 	var hero:Dictionary=world_map.call("_get_hero_entry",gov)
-	var t:=_texture(root,"GovernorPortrait",Vector2(216,12),Vector2(54,54),true);t.texture=WorldMapHeroPortraitHelper.load_hero_portrait_texture(hero)
+	var t:=_texture(root,"GovernorPortrait",Vector2(216,12),Vector2(54,54),true);t.texture=_headshot(hero)
+	if t.texture is AtlasTexture:   # the round cut must follow the cropped face, not the whole picture
+		var crop:=t.texture as AtlasTexture;var cut:=_round_material.duplicate() as ShaderMaterial
+		cut.set_shader_parameter("atlas_origin",crop.region.position/crop.atlas.get_size());cut.set_shader_parameter("atlas_scale",crop.region.size/crop.atlas.get_size())
+		t.material=cut
+	if not gov.is_empty():
+		var back:=Panel.new();back.name="GovernorDisc";back.position=t.position-Vector2(1,1);back.size=t.size+Vector2(2,2);back.mouse_filter=MOUSE_FILTER_IGNORE;back.add_theme_stylebox_override("panel",_style(Color("22333c"),GOLD,28));root.add_child(back);root.move_child(back,t.get_index())
 	if gov.is_empty():
 		var ring:=VacancyRing.new();ring.name="VacancyRing";ring.position=t.position;ring.size=t.size;ring.mouse_filter=MOUSE_FILTER_IGNORE;root.add_child(ring)
 	_label(root,"GovernorName",str(hero.get("name","없음")),Vector2(280,20),Vector2(130,40),22,WARN if gov.is_empty() else IVORY)

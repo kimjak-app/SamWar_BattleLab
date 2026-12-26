@@ -57,7 +57,7 @@ func _view(tag:String)->void:
 	var fields:Array[String]=hud.right.call("_get_enemy_city_intel_fields",record)
 	var payload:Dictionary=hud.right.call("_get_enemy_city_intel_payload",record)
 	if not bool(hud.right.call("_has_enemy_intel_payload_for_field",fields,payload,"governor")):
-		_check(not panel.center_portrait.visible and panel.center_crest.visible and panel.center_disc.visible and panel.center_name.text==panel._label_faction(panel.selected_faction) and panel.center_city.text.contains("태수 미확인") and not panel.center_help.text.contains("태수 미확인"),tag+" no hidden governor leak")
+		_check(not panel.center_portrait.visible and panel.center_crest.visible and panel.center_disc.visible and panel.center_name.text==panel._label_faction(panel.selected_faction) and panel.center_city.text.contains(" 태수 "+hud.known_governor_name(panel.city_id)) and not hud.known_governor_name(panel.city_id).is_empty(),tag+" governor known without spying (김작 12-26)")
 func _actual_validation(id:String)->Dictionary:
 	var old:=WorldMapEnvoyMission.requested_officer_id
 	WorldMapEnvoyMission.requested_officer_id=panel.selected_officer_id

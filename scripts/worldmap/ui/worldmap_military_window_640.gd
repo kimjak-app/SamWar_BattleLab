@@ -74,7 +74,7 @@ func _ready()->void:
 	hide()
 
 func _box(c:Color,border:=GOLD,r:=8)->StyleBoxFlat:
-	var style:=StyleBoxFlat.new();style.bg_color=c;style.border_color=border;style.set_border_width_all(1);style.set_corner_radius_all(r)
+	var style:=StyleBoxFlat.new();style.bg_color=c;style.border_color=border;style.set_border_width_all(1);style.set_corner_radius_all(r);style.corner_detail=clampi(6+r/4,8,32)
 	style.content_margin_left=14;style.content_margin_right=14
 	return style
 

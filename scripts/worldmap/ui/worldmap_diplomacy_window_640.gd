@@ -95,7 +95,7 @@ func _ready()->void:
 	_build();hide()
 
 func _box(c:Color,border:=GOLD,r:=8)->StyleBoxFlat:
-	var style:=StyleBoxFlat.new();style.bg_color=c;style.border_color=border;style.set_border_width_all(1);style.set_corner_radius_all(r)
+	var style:=StyleBoxFlat.new();style.bg_color=c;style.border_color=border;style.set_border_width_all(1);style.set_corner_radius_all(r);style.corner_detail=clampi(6+r/4,8,32)
 	style.content_margin_left=14;style.content_margin_right=14
 	return style
 
@@ -462,7 +462,9 @@ func _refresh_center()->void:
 	center_name.text=str(hero.get("display_name",hero.get("name",_label_faction(target)))) if not target.is_empty() else "외교 대상"
 	center_faction.visible=not hero.is_empty()
 	if not hero.is_empty():center_city.text=_label_city(city_id)+" 태수"
-	elif not target.is_empty():center_city.text=_label_city(city_id)+" · 태수 미확인"
+	elif not target.is_empty():
+		var lord:=WorldMapFactionNames.ruler_label(target);var governor:String=hud.known_governor_name(city_id)
+		center_city.text=("" if lord.is_empty() else "군주 "+lord+" · ")+_label_city(city_id)+" 태수 "+("없음" if governor.is_empty() else governor)
 	trade_threshold_marker.visible=not target.is_empty() and trade_threshold>0
 	trade_threshold_hint.visible=trade_threshold_marker.visible
 	var key:=target+":"+str(hero.get("hero_id",hero.get("id","")))
