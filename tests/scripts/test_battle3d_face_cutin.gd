@@ -1,5 +1,5 @@
 extends SceneTree
-# The cut-in of a general without a video: every general with a unique skill and no video has a line and a see-through
+# The face cut-in: every general with a unique skill has a line and a see-through
 # picture whose whole face stays on the screen; the sounds and the length keep real time at every battle speed.
 var FaceCutin: GDScript # loaded at run time: autoload names are not known when this script compiles
 var Reader: GDScript
@@ -27,7 +27,6 @@ func _run() -> void:
 	var faces := 0
 	for skill: Dictionary in skills:
 		var hero: String = Reader.canonical_hero(str(skill.hero_id))
-		if not Reader.entry_for(hero, str(skill.skill_id)).is_empty(): continue
 		faces += 1
 		var data: Dictionary = FaceCutin.data_for(hero)
 		expect(str(data.get("line", "")).length() >= 5, "a line: " + hero)
@@ -42,7 +41,14 @@ func _run() -> void:
 			for part: String in fc._wrap(FaceCutin.LINE_FONT, fc._line, 64.0, FaceCutin.LINE_WIDTH * fc.k):
 				expect(FaceCutin.LINE_FONT.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(64.0 * fc.k)).x <= FaceCutin.LINE_WIDTH * fc.k, "the line stays beside the face: %s %s" % [hero, part])
 			hud.end_cutin()
-	expect(faces >= 240, "the generals without a video (%d)" % faces)
+	expect(faces >= 267, "every general with a unique skill (%d)" % faces)
+	for at_sea in [true, false]: # 이순신: one skill, two names and lines
+		var shown: Dictionary = FaceCutin.shown_skill("yi_sun_sin", {"name":"학익진", "display_name":"학익진", "power":88}, at_sea)
+		expect(shown.name == ("학익진" if at_sea else "일휘소탕") and shown.power == 88, "이순신's skill name at sea %s: %s" % [at_sea, shown.name])
+		hud.play_face_cutin("yi_sun_sin", "yi_sun_sin_unique", "이순신", str(shown.name), false, at_sea)
+		expect(fc._line.begins_with("죽고자") == at_sea and fc._line.contains("일휘소탕") != at_sea, "이순신's line at sea %s: %s" % [at_sea, fc._line])
+		hud.end_cutin()
+	expect(FaceCutin.shown_skill("guan_yu", {"name":"청룡언월참"}, false).name == "청룡언월참", "another general keeps the name")
 	expect(not hud.play_face_cutin("nobody", "x", "", "", false) and not hud.cutin_playing, "no picture and no line: no cut-in")
 	var audio = root.get_node("GameAudio")
 	audio.played.connect(func(event: String): heard.append([event, snappedf(fc.seconds, 0.01)]))
@@ -66,6 +72,17 @@ func _run() -> void:
 		expect(length > FaceCutin.DURATION - 0.1 and length < FaceCutin.DURATION + 0.6, "x%s: %.2f s of real time" % [speed, length])
 		expect(not fc.visible and not hud.cutin_playing, "x%s: nothing is left on the screen" % speed)
 	Engine.time_scale = 1.0
+	for ready_after in [0.0, 0.6, 99.0]: # the battle is not ready yet: the name stays, never longer than LONGEST_WAIT
+		hud.play_face_cutin("guan_yu", "guan_yu_unique", "관우", "청룡언월참", false)
+		fc.set_process(false)
+		var spent := 0.0
+		while not fc.finished() and spent < 20.0:
+			fc.battle_ready = spent >= FaceCutin.CLOSE_AT + ready_after - 0.05
+			fc._process(1.0 / 60.0)
+			spent += 1.0 / 60.0
+		hud.end_cutin()
+		var wanted: float = FaceCutin.DURATION + minf(ready_after, FaceCutin.LONGEST_WAIT)
+		expect(absf(spent - wanted) < 0.08, "ready %.1f s late: %.2f s, not %.2f" % [ready_after, spent, wanted])
 	print("[FACE_CUTIN] generals=%d checks=%d failed=%d" % [faces, checks, failed])
 	quit(1 if failed > 0 else 0)
 

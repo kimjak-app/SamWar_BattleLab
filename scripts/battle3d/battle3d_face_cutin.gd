@@ -1,5 +1,5 @@
 extends CanvasLayer
-# The unique-skill cut-in of a general without a cut-in video: a blade of light cuts the screen, a band opens along the
+# The unique-skill cut-in of every general, unless a video is marked "featured" in its registry entry: a blade of light cuts the screen, a band opens along the
 # cut, the see-through portrait rushes in with the wind, the general says the line, and the skill's name strikes.
 # Lines and face positions: data/cutin/hero_face_cutins.json. Drawing only: nothing is read from the battle.
 const Portraits := preload("res://scripts/worldmap_hero_portrait_helper.gd")
@@ -22,6 +22,7 @@ const STRIKE_AT := 1.85
 const STRIKE_IN := 0.11
 const CLOSE_AT := 3.10
 const DURATION := 3.40
+const LONGEST_WAIT := 1.5 # how long the skill's name stays for a battle that is not ready to show the blow yet
 const SLOPE := -0.105 # the cut rises to the right (enemy: to the left)
 const BAND := 500.0
 const FACE_HEIGHT := 292.0
@@ -30,6 +31,9 @@ const LINE_WIDTH := 980.0
 static var _data := {}
 var playing := false
 var seconds := 0.0
+var battle_ready := true # the shell says when the blow can follow; until then the name stays instead of an empty pause
+var _waited := 0.0
+var _wind := 0.0
 var _frames := 0
 var _hero := ""
 var _name := ""
@@ -51,6 +55,16 @@ static func data_for(hero_id: String) -> Dictionary:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
 		_data = parsed.get("heroes", {}) if parsed is Dictionary else {"": {}}
 	return (_data.get(hero_id, {}) as Dictionary).duplicate(true)
+
+static func shown_skill(hero_id: String, skill: Dictionary, at_sea: bool) -> Dictionary:
+	# A general whose skill goes by another name on land (김작: 이순신 is 학익진 at sea, 일휘소탕 on land). The name only: the effect is the same.
+	var name := str((data_for(hero_id).get("land", {}) as Dictionary).get("skill", ""))
+	if at_sea or name == "" or skill.is_empty(): return skill
+	var shown := skill.duplicate(true)
+	shown["name"] = name
+	shown["display_name"] = name
+	shown["toast_text"] = name + "!"
+	return shown
 
 static func portrait_for(hero_id: String) -> Texture2D:
 	# Only a see-through picture: a square one with its wall would show as a box.
@@ -77,8 +91,9 @@ func _ready() -> void:
 		add_child(c)
 	set_process(false)
 
-func play(hero_id: String, hero_name: String, skill_name: String, enemy: bool) -> bool:
+func play(hero_id: String, hero_name: String, skill_name: String, enemy: bool, at_sea := false) -> bool:
 	var data := data_for(hero_id)
+	if not at_sea and data.has("land"): data.merge(data.land, true)
 	var texture := portrait_for(hero_id)
 	if data.is_empty() or texture == null: return false
 	_hero = hero_id
@@ -90,6 +105,9 @@ func play(hero_id: String, hero_name: String, skill_name: String, enemy: bool) -
 	_portrait = texture
 	_top_cut = Portraits.large_portrait_top_y(texture, 1.0, 0.0) == 0.0
 	seconds = 0.0
+	battle_ready = true
+	_waited = 0.0
+	_wind = 0.0
 	_frames = 0
 	_struck = false
 	_closed = false
@@ -112,7 +130,10 @@ func finished() -> bool:
 func _process(delta: float) -> void:
 	# The first two frames still carry the time before the cut-in and of loading the picture: they must not swallow the entry.
 	_frames += 1
-	seconds += minf(delta / maxf(Engine.time_scale, 0.01), 0.1 if _frames > 2 else 1.0 / 60.0)
+	var step := minf(delta / maxf(Engine.time_scale, 0.01), 0.1 if _frames > 2 else 1.0 / 60.0)
+	_wind += step
+	if not battle_ready and seconds + step >= CLOSE_AT - 0.05 and seconds < CLOSE_AT and _waited < LONGEST_WAIT: _waited += step
+	else: seconds += step
 	if not _struck and seconds >= STRIKE_AT:
 		_struck = true
 		GameAudio.play_sfx("skill_strike", true)
@@ -126,7 +147,7 @@ func _refresh() -> void:
 	k = minf(view.x / 1920.0, view.y / 1080.0)
 	var tone: Array = ENEMY if _enemy else ALLY
 	var material := _band.material as ShaderMaterial
-	material.set_shader_parameter("seconds", seconds)
+	material.set_shader_parameter("seconds", _wind)
 	material.set_shader_parameter("dark", tone[0])
 	material.set_shader_parameter("lit", tone[1])
 	material.set_shader_parameter("spark", tone[2])
@@ -341,7 +362,7 @@ func _draw_strike(c: Control, tone: Array, o: Vector2) -> void:
 			var n := way.orthogonal().normalized() * (5.0 + 4.0 * absf(cos(i * 3.1))) * k * burst
 			c.draw_colored_polygon(PackedVector2Array([a - n, b, a + n]), Color(tone[2].lerp(Color.WHITE, 0.6), 0.75 * burst))
 	var size := 148.0
-	var most := view.x * 0.54
+	var most := view.x * 0.44
 	var width := TITLE_FONT.get_string_size(_skill, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size * k)).x
 	if width > most: size *= most / width
 	var hot := _pulse(STRIKE_AT, 0.32)

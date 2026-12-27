@@ -689,6 +689,7 @@ func _refresh_cutin_toasts() -> void:
 			cutin_hud.toast_reinforcement()
 	if cutin_hud.cutin_playing:
 		var next_event_arrived: bool = not lab.hud_held_skill_events.is_empty()
+		cutin_hud.face_cutin.battle_ready = next_event_arrived
 		if cutin_hud.cutin_schedule_done() and (next_event_arrived or cutin_hud.cutin_seconds() > CUTIN_EVENT_WAIT_SEC):
 			cutin_hud.end_cutin()
 			lab.hud_release_cutin_hold()
@@ -699,14 +700,15 @@ func _refresh_cutin_toasts() -> void:
 		_start_cutin(cast)
 
 func _start_cutin(cast: Dictionary) -> void:
-	# The 2D _play_committed_hero_cutin route: caster and skill owner must be the same hero; the registry entry's
-	# video when there is one, else the general's face cut-in, else the still toast (released at once, like the 2D toast that does not block).
+	# Caster and skill owner must be the same hero. 김작 (12-28): the face cut-in for everyone; a video only when its registry
+	# entry says "featured" (his new ones, once they are connected). Neither: the still toast, released at once.
 	var skill: Dictionary = lab.hud_unique_skill(cast.caster_id)
 	var caster_hero: String = CutinReader.canonical_hero(lab.hud_hero_id(cast.caster_id))
 	var skill_owner: String = CutinReader.canonical_hero(str(skill.get("hero_id", lab.hud_hero_id(cast.caster_id))))
 	var entry: Dictionary = CutinReader.entry_for(skill_owner, cast.skill_id) if skill_owner == caster_hero else {}
-	var route := "video" if not entry.is_empty() and cutin_hud.play_cutin(entry, 1.0 / Engine.time_scale) else "still"
-	if route == "still" and skill_owner == caster_hero and cutin_hud.play_face_cutin(skill_owner, cast.skill_id, lab.hud_display_name(cast.caster_id), str(skill.get("name", "고유특기")), cast.get("side", "") == "enemy"): route = "face"
+	var route := "still"
+	if bool(entry.get("featured", false)) and cutin_hud.play_cutin(entry, 1.0 / Engine.time_scale): route = "video"
+	elif skill_owner == caster_hero and cutin_hud.play_face_cutin(skill_owner, cast.skill_id, lab.hud_display_name(cast.caster_id), str(skill.get("name", "고유특기")), cast.get("side", "") == "enemy", lab.hud_at_sea(cast.caster_id)): route = "face"
 	cutin_log.append({"caster":cast.caster_id, "skill_id":cast.skill_id, "route":route, "owner":skill_owner, "caster_hero":caster_hero})
 	if route != "still": return
 	GameAudio.play_sfx("skill_strike", true)

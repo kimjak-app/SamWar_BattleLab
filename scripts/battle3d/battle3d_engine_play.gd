@@ -8,6 +8,7 @@ const CastleMarker = preload("res://scripts/battle3d/battle3d_castle_marker.gd")
 const MoveMarks = preload("res://scripts/battle3d/battle3d_move_marks.gd")
 const RangedFx = preload("res://scripts/battle3d/battle3d_ranged_fx.gd")
 const ShipVisuals = preload("res://scripts/battle3d/naval/battle3d_ship_visuals.gd")
+const FaceCutin := preload("res://scripts/battle3d/battle3d_face_cutin.gd")
 const UnitTypes = preload("res://scripts/battle/unit_type_contract.gd")
 var host = Host.new()
 var engine: Node
@@ -246,7 +247,10 @@ func hud_skill_ready(unit_id: String) -> bool:
 func hud_unique_skill(unit_id: String) -> Dictionary:
 	# The engine's _get_unique_skill_for_unit (already read by the lab), a copy.
 	var unit := _hud_unit(unit_id)
-	return {} if unit == null else (engine.call("_get_unique_skill_for_unit", unit) as Dictionary).duplicate(true)
+	return {} if unit == null else FaceCutin.shown_skill(hud_hero_id(unit_id), (engine.call("_get_unique_skill_for_unit", unit) as Dictionary).duplicate(true), hud_at_sea(unit_id))
+
+func hud_at_sea(unit_id: String) -> bool:
+	return UnitTypeContract.is_naval(_sound_type(unit_id))
 
 func hud_troop_icon_for_key(visual_key: String) -> Texture2D:
 	# N3 by visual key (the 2D current-actor rule: country + unit type), once per key.
@@ -1762,6 +1766,7 @@ func _skill_name(event: Dictionary) -> String:
 	# The caster's engine skill data (pure read) when it is the cast skill; the raw skill_id otherwise.
 	var unit = queries.find_unit(event.caster_id)
 	var skill: Dictionary = {} if unit == null else engine.call("_get_unique_skill_for_unit",unit)
+	skill = FaceCutin.shown_skill(hud_hero_id(event.caster_id), skill, hud_at_sea(event.caster_id))
 	return String(skill.get("display_name",event.skill_id)) if skill.get("skill_id","") == event.skill_id else event.skill_id
 
 func _present_skill_event(event: Dictionary) -> void:

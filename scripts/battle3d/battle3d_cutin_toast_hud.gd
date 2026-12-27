@@ -49,7 +49,7 @@ const SKILL_INSET := 24.0
 const SKILL_NAME_HEIGHT := 96.0
 const SKILL_NAME_BOTTOM := 22.0
 const FaceCutin := preload("res://scripts/battle3d/battle3d_face_cutin.gd")
-var face_cutin # battle3d_face_cutin.gd: the cut-in of a general without a video
+var face_cutin # battle3d_face_cutin.gd: the cut-in of every general without a featured video
 var cutin_overlay: CanvasLayer
 var presentation # HeroCutinPresentation
 var round_root: Control
@@ -160,9 +160,9 @@ func play_cutin(entry: Dictionary, speed: float) -> bool:
 	cutins_played.append({"hero_id":entry.get("hero_id", ""), "skill_id":entry.get("skill_id", ""), "video":entry.get("video_path", ""), "title":entry.get("skill_title_texture_path", ""), "speed":speed})
 	return true
 
-func play_face_cutin(hero_id: String, skill_id: String, hero_name: String, skill_name: String, enemy: bool) -> bool:
-	# A general without a video: the portrait cuts across the screen, says the line and strikes. False without a picture or a line.
-	if not face_cutin.play(hero_id, hero_name, skill_name, enemy): return false
+func play_face_cutin(hero_id: String, skill_id: String, hero_name: String, skill_name: String, enemy: bool, at_sea := false) -> bool:
+	# The portrait cuts across the screen, says the line and strikes. False without a picture or a line.
+	if not face_cutin.play(hero_id, hero_name, skill_name, enemy, at_sea): return false
 	cutin_playing = true
 	cutin_tween_done = false
 	cutin_started_msec = Time.get_ticks_msec()
