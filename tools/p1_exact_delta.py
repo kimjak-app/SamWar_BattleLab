@@ -1259,6 +1259,17 @@ EXPECTED_SEA_BATTLE_MAIN_DELTA: list[str] = [
 ]
 
 
+# INVASION-DEFENCE (김작 12-27 08:40 "일단 만들자"; the two lines wait for his word before a push): the defence battle's place and
+# the report of a battle at sea, both asked of sea_battle_service.gd. Exact delta from the SEA-BATTLE text.
+INVASION_DEFENCE_CHECKPOINT = "64837987b64c213c32e3dfa3d0046e4f64b72a27"
+EXPECTED_INVASION_DEFENCE_MAIN_DELTA: list[str] = [
+    '-\tbattle_context = _prepare_t03_battle_transaction(event, battle_context, "direct")',
+    '+\tbattle_context = WORLDMAP_SEA_BATTLE.prepare_defence(_prepare_t03_battle_transaction(event, battle_context, "direct"), event)',
+    '-\treturn _ensure_t03_battle_presentation().build_report(result)',
+    '+\treturn WORLDMAP_SEA_BATTLE.close_defence(result, _player_state, _ensure_t03_battle_presentation().build_report(result))',
+]
+
+
 def approved_battle_handoff_body(root, main_path: str, name: str, baseline_body: str, functions_of):
     """The body a guard must see for the two protected battle handoff functions: the baseline taken to the
     BATTLEFIELD_HANSEONG commit by exactly its approved delta. None = the delta drifted."""
@@ -1352,8 +1363,14 @@ def assert_main_is_approved_p1_state(root, current_main: str, warning_cleanup_ma
             "SEA-BATTLE worldmap_main.gd delta no longer matches the approved exact delta"
         )
         approved_main = sea_battle_main
+    if INVASION_DEFENCE_CHECKPOINT:
+        invasion_defence_main = git_show_text(root, INVASION_DEFENCE_CHECKPOINT, main_path)
+        assert line_delta(approved_main, invasion_defence_main) == EXPECTED_INVASION_DEFENCE_MAIN_DELTA, (
+            "INVASION-DEFENCE worldmap_main.gd delta no longer matches the approved exact delta"
+        )
+        approved_main = invasion_defence_main
     assert current_main == approved_main, (
-        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B/AI-INVASION-75/BATTLEFIELD-HANSEONG/SEA-BATTLE checkpoint; review a new exact delta "
+        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B/AI-INVASION-75/BATTLEFIELD-HANSEONG/SEA-BATTLE/INVASION-DEFENCE checkpoint; review a new exact delta "
         "instead of relaxing the guard"
     )
 
