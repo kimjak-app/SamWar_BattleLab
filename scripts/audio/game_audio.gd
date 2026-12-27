@@ -30,6 +30,7 @@ const STREAMS := {
 	"shake": [["res://assets/audio/sfx/shake_1.wav", 0.1]],
 	"shield_block": [["res://assets/audio/sfx/shield_block_1.wav", 0.0], ["res://assets/audio/sfx/shield_block_2.wav", -1.8], ["res://assets/audio/sfx/shield_block_3.wav", -0.7]],
 	"skill": [["res://assets/audio/sfx/skill.wav", -3.7]],
+	"skill_strike": [["res://assets/audio/sfx/skill_strike_1.wav", -2.0], ["res://assets/audio/sfx/skill_strike_2.wav", -1.1], ["res://assets/audio/sfx/skill_strike_3.wav", -1.6]],   # the blow of a unique skill in the 3D battle: low and heavy, no ringing metal
 	"spy": [["res://assets/audio/sfx/spy.wav", -5.6]],
 	"success": [["res://assets/audio/sfx/success.wav", -11.1]],
 	"trade": [["res://assets/audio/sfx/trade.wav", -8.8]],
@@ -53,7 +54,7 @@ const PACK_DIRS := ["res://sound_pack", "exe://sound_pack"]
 # Fighting sounds of the 2D battle engine. A 3D battle shows the same action later, so it plays its own and these rest.
 const ENGINE_ACTIONS := ["infantry_attack", "cavalry_attack", "archer_volley", "gunner_volley", "melee_hit", "shield_block", "infantry_move", "cavalry_move", "skill"]
 const OFTEN := ["infantry_attack", "cavalry_attack", "archer_volley", "gunner_volley", "melee_hit", "arrow_hit", "bullet_hit", "shield_block", "infantry_move", "cavalry_move"]
-const ONCE := ["skill", "round_start", "reinforcement", "battle_shout", "unit_rout"]   # two screens may announce the same one
+const ONCE := ["skill", "skill_strike", "round_start", "reinforcement", "battle_shout", "unit_rout"]   # two screens may announce the same one
 const PACK_ONLY := ["battle_shout"]   # quiet without the private folder
 const MUSIC := ["victory", "defeat"]   # a result tune: one at a time, faded out when the battle closes
 

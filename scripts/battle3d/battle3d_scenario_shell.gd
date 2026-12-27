@@ -709,7 +709,7 @@ func _start_cutin(cast: Dictionary) -> void:
 	if route == "still" and skill_owner == caster_hero and cutin_hud.play_face_cutin(skill_owner, cast.skill_id, lab.hud_display_name(cast.caster_id), str(skill.get("name", "고유특기")), cast.get("side", "") == "enemy"): route = "face"
 	cutin_log.append({"caster":cast.caster_id, "skill_id":cast.skill_id, "route":route, "owner":skill_owner, "caster_hero":caster_hero})
 	if route != "still": return
-	GameAudio.play_sfx("skill", true)
+	GameAudio.play_sfx("skill_strike", true)
 	var image := CutinReader.fallback_image(skill_owner, cast.skill_id)
 	cutin_hud.show_still_toast(load(image) if image != "" else null, str(skill.get("toast_text", "%s!" % str(skill.get("name", "고유특기")))), cast.get("side", "") == "enemy")
 	lab.hud_release_cutin_hold()

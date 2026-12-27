@@ -62,7 +62,7 @@ func _run() -> void:
 		var length := (Time.get_ticks_msec() - started) / 1000.0
 		if length < 1.0: length = frames / 60.0 # run with --fixed-fps 60, faster than the clock
 		hud.end_cutin()
-		expect(heard.map(func(e): return e[0]) == ["cutin_in", "skill", "cutin_out"], "x%s: the wind, the blow and the way out, once each %s" % [speed, heard])
+		expect(heard.map(func(e): return e[0]) == ["cutin_in", "skill_strike", "cutin_out"], "x%s: the wind, the blow and the way out, once each %s" % [speed, heard])
 		expect(length > FaceCutin.DURATION - 0.1 and length < FaceCutin.DURATION + 0.6, "x%s: %.2f s of real time" % [speed, length])
 		expect(not fc.visible and not hud.cutin_playing, "x%s: nothing is left on the screen" % speed)
 	Engine.time_scale = 1.0

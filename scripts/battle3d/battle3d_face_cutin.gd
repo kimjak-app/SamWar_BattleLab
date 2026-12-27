@@ -115,7 +115,7 @@ func _process(delta: float) -> void:
 	seconds += minf(delta / maxf(Engine.time_scale, 0.01), 0.1 if _frames > 2 else 1.0 / 60.0)
 	if not _struck and seconds >= STRIKE_AT:
 		_struck = true
-		GameAudio.play_sfx("skill", true)
+		GameAudio.play_sfx("skill_strike", true)
 	if not _closed and seconds >= CLOSE_AT - 0.04:
 		_closed = true
 		GameAudio.play_sfx("cutin_out", true)
@@ -280,7 +280,7 @@ func _write(c: Control, font: Font, text: String, centre: Vector2, size: float, 
 	c.draw_set_transform(Vector2.ZERO)
 
 func _wrap(font: Font, text: String, size: float, most: float) -> PackedStringArray:
-	# One line if it fits; else the break between words that leaves the two halves closest.
+	# One line if it fits; else two: after a comma or a full stop when both halves fit there, else where they are closest.
 	var px := roundi(size * k)
 	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= most: return PackedStringArray([text])
 	var words := text.split(" ")
@@ -290,6 +290,7 @@ func _wrap(font: Font, text: String, size: float, most: float) -> PackedStringAr
 		var a := " ".join(words.slice(0, i))
 		var b := " ".join(words.slice(i))
 		var wide := maxf(font.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, font.get_string_size(b, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+		if wide <= most and a.right(1) in [",", ".", "!", "?"]: wide -= most # a breath in the sentence wins
 		if wide < least:
 			least = wide
 			best = PackedStringArray([a, b])
