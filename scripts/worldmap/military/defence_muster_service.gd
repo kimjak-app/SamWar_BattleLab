@@ -45,6 +45,7 @@ static func validate(world: Node, deployment: Dictionary) -> Dictionary:
 	var open := neighbours(world, city)
 	var asked := {}
 	for id in homes:
+		if not (deployment.get("selected_hero_ids", []) as Array).has(id): return {"ok": false, "message": "지원군으로 부를 수 없는 장수가 있습니다."}
 		var home := str(homes[id])
 		var count := int(troops.get(id, 0))
 		asked[home] = int(asked.get(home, 0)) + count

@@ -90,6 +90,13 @@ func _initialize() -> void:
 	cannon.apply_damage(8, bow)
 	event = Enemy.new().record_attack(bow, cannon, 8, 8, "front")
 	_expect(event.has("hull_lost") and event.has("crew_lost"), "their blow too")
+	# The last blow on a hull: the forecast, the log and the ship agree that everyone aboard is lost (채비서 779).
+	var last := _unit("sekibune", 270, "enemy")
+	last.current_hull = 1
+	var told: Dictionary = last.split_damage(12, cannon)
+	hit = Attack.new().apply_attack_damage(cannon, last, 12, "front")
+	_expect(told.hull == 1 and told.crew == 270 and last.current_troops == 0 and hit.fields.get("hull_lost") == 1 and hit.fields.get("crew_lost") == 270 and hit.damage_applied < 270, "a sinking ship tells everyone aboard")
+	_expect(not log.emit("attack_resolved", hit.fields).is_empty(), "and the log takes it")
 	var tactic := Tactic.new()
 	tactic.stage_skill_command(cannon, target)
 	target.apply_damage(30, cannon)

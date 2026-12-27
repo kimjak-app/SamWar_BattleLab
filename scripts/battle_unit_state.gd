@@ -247,10 +247,13 @@ func fit_ship() -> void:
 
 
 ## How a blow falls on a ship: cannon break the hull, arrows and guns clear the deck; without a ship behind it (fire,
-## a stratagem) mostly the hull. {"hull", "crew"}, never more than there is.
+## a stratagem) mostly the hull. {"hull", "crew"} are what is really lost: with the hull gone, everyone aboard.
+## "dealt" is the blow itself, without those who go down with the ship.
 func split_damage(amount: int, by: BattleUnitState = null) -> Dictionary:
 	var rule := UnitTypeContractScript.get_rule(by.unit_type) if by != null and by.max_hull > 0 else {}
-	return {"hull": mini(current_hull, roundi(amount * float(rule.get("hull_damage", 0.8)))), "crew": mini(current_troops, roundi(amount * float(rule.get("crew_damage", 0.5))))}
+	var hull := mini(current_hull, roundi(amount * float(rule.get("hull_damage", 0.8))))
+	var crew := mini(current_troops, roundi(amount * float(rule.get("crew_damage", 0.5))))
+	return {"hull": hull, "crew": current_troops if hull >= current_hull else crew, "dealt": maxi(hull, crew)}
 
 
 ## What the last blow took from a ship, for the event logs; nothing for the rest.
@@ -271,22 +274,24 @@ func lost_life() -> int:
 ## Soldiers gone without a blow (deserters); on land the same as damage.
 func lose_soldiers(amount: int) -> int:
 	if max_hull <= 0: return apply_damage(amount)
-	return _hit_ship(0, mini(current_troops, maxi(0, amount)))
+	var gone := mini(current_troops, maxi(0, amount))
+	_hit_ship(0, gone)
+	return gone
 
 
-func _hit_ship(hull: int, crew: int) -> int:
+func _hit_ship(hull: int, crew: int) -> void:
 	last_hit = {"hull": hull, "crew": crew}
 	current_hull -= hull
-	current_troops = 0 if current_hull <= 0 else current_troops - crew # a sunk ship takes everyone with it
+	current_troops -= crew
 	current_hp = 0 if current_troops <= 0 else clampi(roundi(float(max_hp) * current_troops / maxi(1, max_troops)), 1, max_hp)
-	return maxi(hull, crew)
 
 
 func apply_damage(amount: int, by: BattleUnitState = null) -> int:
 	var damage: int = maxi(0, amount)
 	if max_hull > 0:
 		var blow := split_damage(damage, by)
-		return _hit_ship(int(blow.hull), int(blow.crew))
+		_hit_ship(int(blow.hull), int(blow.crew))
+		return int(blow.dealt)
 	var applied: int = mini(damage, current_hp)
 	current_hp = maxi(0, current_hp - damage)
 	current_troops = maxi(0, current_troops - damage)

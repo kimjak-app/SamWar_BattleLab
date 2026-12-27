@@ -123,6 +123,9 @@ func _case(end: String) -> void:
 	var greedy: Dictionary = order.duplicate(true)
 	greedy.defender_troop_allocation[guests[0]] = 700
 	_expect(not Muster.validate(map, greedy).ok and _troops("hanseong") == 700 and _troops("sabi") == 300 and _heroes("hanseong") == before, tag + "a wrong order moves nobody")
+	var unlisted: Dictionary = order.duplicate(true)
+	unlisted.selected_hero_ids.erase(unlisted.helper_homes.keys()[0])
+	_expect(not Muster.validate(map, unlisted).ok and _troops("hanseong") == 700 and _troops("sabi") == 300, tag + "a helper who was not chosen does not march")
 	Muster.validate(map, order)
 	_expect(_troops("hanseong") == 1 and _troops("sabi") == 999, tag + "a good order marches them in")
 	Muster.recall(map)
