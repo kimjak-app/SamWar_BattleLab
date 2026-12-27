@@ -1281,6 +1281,14 @@ EXPECTED_DEFENCE_MUSTER_MAIN_DELTA: list[str] = [
     '+\treturn WORLDMAP_DEFENCE_MUSTER.close(self, result, WORLDMAP_SEA_BATTLE.close_defence(result, _player_state, _ensure_t03_battle_presentation().build_report(result)))',
 ]
 
+# HARBOUR (김작 2026-12-27 11:04~11:12, more harbours; the line waits for his word before a push): a city with a harbour can
+# research ports and warships.
+HARBOUR_CHECKPOINT = "0c2e3f6d9b2e54f76b4f2b66aed1c659c0bc1416"
+EXPECTED_HARBOUR_MAIN_DELTA: list[str] = [
+    '-\treturn city_type.find("coastal") >= 0 or city_type.find("port") >= 0 or city_type.find("maritime") >= 0',
+    '+\treturn city_type.find("coastal") >= 0 or city_type.find("port") >= 0 or city_type.find("maritime") >= 0 or WorldMapCityRosterService.has_harbour(city_id)',
+]
+
 
 def approved_battle_handoff_body(root, main_path: str, name: str, baseline_body: str, functions_of):
     """The body a guard must see for the two protected battle handoff functions: the baseline taken to the
@@ -1387,8 +1395,14 @@ def assert_main_is_approved_p1_state(root, current_main: str, warning_cleanup_ma
             "DEFENCE-MUSTER worldmap_main.gd delta no longer matches the approved exact delta"
         )
         approved_main = defence_muster_main
+    if HARBOUR_CHECKPOINT:
+        harbour_main = git_show_text(root, HARBOUR_CHECKPOINT, main_path)
+        assert line_delta(approved_main, harbour_main) == EXPECTED_HARBOUR_MAIN_DELTA, (
+            "HARBOUR worldmap_main.gd delta no longer matches the approved exact delta"
+        )
+        approved_main = harbour_main
     assert current_main == approved_main, (
-        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B/AI-INVASION-75/BATTLEFIELD-HANSEONG/SEA-BATTLE/INVASION-DEFENCE/DEFENCE-MUSTER checkpoint; review a new exact delta "
+        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B/AI-INVASION-75/BATTLEFIELD-HANSEONG/SEA-BATTLE/INVASION-DEFENCE/DEFENCE-MUSTER/HARBOUR checkpoint; review a new exact delta "
         "instead of relaxing the guard"
     )
 
