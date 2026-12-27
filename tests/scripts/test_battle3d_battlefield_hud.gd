@@ -115,6 +115,11 @@ func _forecast() -> void:
 	lab._unhandled_input(pointer)
 	await _frames(2)
 	_check(lab.attack_forecast().is_empty() and hud.state.rival.get("id", "") == foe.unit_id, "aiming at an enemy shows its general before any press")
+	var away := InputEventMouseMotion.new()
+	away.position = lab.camera.unproject_position(lab.board.world(actor.grid_cell))
+	lab._unhandled_input(away)
+	await _frames(2)
+	_check(hud.state.rival.is_empty(), "off every enemy nobody is shown")
 	var before: int = foe.current_troops
 	await _press(foe.grid_cell)
 	var forecast: Dictionary = lab.attack_forecast()

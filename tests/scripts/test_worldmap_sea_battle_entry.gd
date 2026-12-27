@@ -126,6 +126,8 @@ func _run() -> void:
 	_finish()
 
 func _port() -> void:
+	var many := Sea.fleet_plan({"defender_main_hero_ids": ["jang_bo_go", "lu_bu"], "defender_governor_id": "jang_bo_go", "defender_troops": 10000, "attacker_troops": 300, "defender_heroes": [{"hero_id": "jang_bo_go", "display_name": "장보고", "command_limit": 1000}, {"hero_id": "lu_bu", "display_name": "여포", "command_limit": 500}]})
+	_expect(many.crews == {"jang_bo_go": 1000, "lu_bu": 500}, "nobody leads more than his rank allows %s" % many.crews)
 	# our own sea: a general of the sea or a hot one stops the landing off the harbour once, the others wait in the castle
 	var state := {"turn_number": 5, "player_faction_id": "me", "held_seas": {"jeju|naju": {"owner": "me", "from": 1}}}
 	for row in [["jang_bo_go", true], ["lu_bu", true], ["gang_gam_chan", false], ["cao_cao", false]]:
@@ -149,6 +151,14 @@ func _port() -> void:
 
 func _routes() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Router.CITIES))
+	var heroes := [{"hero_id": "yi_sun_sin", "display_name": "이순신"}, {"hero_id": "lu_bu", "display_name": "여포"}, {"hero_id": "gang_gam_chan", "display_name": "강감찬"}]
+	var changed := []
+	for pair in data.roads:
+		for way in [[pair[0], pair[1]], [pair[1], pair[0]]]:
+			var march := {"type": "attack", "source": "player_attack", "mode": "manual", "source_city_id": way[0], "target_city_id": way[1], "attacker_troops": 500, "defender_troops": 600, "defender_governor_id": "yi_sun_sin",
+				"defender_main_hero_ids": ["yi_sun_sin", "lu_bu", "gang_gam_chan"], "defender_hero_ids": ["yi_sun_sin", "lu_bu", "gang_gam_chan"], "defender_heroes": heroes}
+			if Sea.prepare(march, {"turn_number": 5}, false) != march: changed.append(way)
+	_expect(data.roads.size() >= 100 and changed.is_empty(), "an attack by road is left exactly as it was (%d of %d changed)" % [changed.size(), data.roads.size() * 2])
 	for pair in data.sea_routes:
 		for way in [[pair[0], pair[1]], [pair[1], pair[0]]]:
 			var context := {"type": "attack", "source": "player_attack", "mode": "manual", "source_city_id": way[0], "target_city_id": way[1]}

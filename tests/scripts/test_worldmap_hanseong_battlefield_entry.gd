@@ -34,6 +34,8 @@ func _run() -> void:
 	_expect(str(map.call("_get_city_owner_id_for_battle_context", "hanseong")) != "baekje_faction", "Hanseong is another nation's")
 	var heroes: Array = map.call("_get_available_player_attack_main_hero_ids", "sabi")
 	_expect(not heroes.is_empty(), "heroes to send")
+	var garrison := int(map.call("_get_city_troops_for_battle_context", "hanseong"))
+	var garrison_heroes: int = map.call("_get_city_stationed_hero_ids_for_battle_context", "hanseong").size()
 	heroes = heroes.slice(0, int(OS.get_environment("HANSEONG_HEROES")) if OS.has_environment("HANSEONG_HEROES") else 3)
 	var each := mini(1200, int(int(map.call("_get_city_troops_for_battle_context", "sabi")) * 0.8 / maxi(1, heroes.size())))
 	var allocation := {}
@@ -69,6 +71,8 @@ func _run() -> void:
 		if shell.lab != null and shell.lab.ready_for_input: break
 	var lab: Node = shell.lab
 	_expect(lab.ready_for_input and shell.worldmap_context_mode and Profile.current_id() == Profile.BF05_RIVER, "the battle is ready on bf05")
+	var context: Dictionary = lab.engine.worldmap_battle_context
+	_expect(not context.has("sea_battle") and not context.has("sea_ashore") and int(context.defender_troops) == garrison and context.defender_hero_ids.size() == mini(5, garrison_heroes), "by road the whole garrison fights: %d of %d, %d commanders" % [int(context.defender_troops), garrison, context.defender_hero_ids.size()])
 	await _frames(4)
 	var hud = shell.battlefield_hud
 	var talk = shell.battle_talk
@@ -116,6 +120,7 @@ func _run() -> void:
 	await _frames(3)
 	_expect(current_scene != null and current_scene.scene_file_path == WORLDMAP, "retreat returns to the worldmap")
 	_expect(Profile.battle_board == "", "the board is let go")
+	_expect(int(current_scene.call("_get_city_troops_for_battle_context", "hanseong")) == garrison, "nobody fell at Hanseong (%d of %d)" % [int(current_scene.call("_get_city_troops_for_battle_context", "hanseong")), garrison])
 	_expect((current_scene.call("_get_pending_battle_context_mvp") as Dictionary).is_empty(), "the battle is settled")
 	_finish()
 

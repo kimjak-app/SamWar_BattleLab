@@ -26,6 +26,12 @@ func _process(delta: float) -> void:
 	if not inspected_id.is_empty() and inspected_turn != "%d:%s" % [current_round, hud_active_unit_id()]: inspected_id = ""
 
 
+## Off every enemy the pointer aims at nobody; a forecast that is open keeps its own.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and engine != null and engine.get("current_phase") == "attack_select": target_id = forecast_id
+	super._unhandled_input(event)
+
+
 func _click_world(pos: Vector2) -> void:
 	if ready_for_input and engine.get("current_phase") == "ally_turn" and not _input_locked():
 		var pressed: Vector2i = projection.world_to_grid_from_ray(camera.project_ray_origin(pos), camera.project_ray_normal(pos))

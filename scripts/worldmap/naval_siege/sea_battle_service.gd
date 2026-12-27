@@ -23,7 +23,7 @@ const WISE := 85 # intelligence from here: weighs the two armies first
 static func prepare(context: Dictionary, state: Dictionary, militia: bool) -> Dictionary:
 	var next := context.duplicate(true)
 	next["sea_battle"] = true
-	if militia or Router.profile_for(next) == "": return context
+	if militia or not Router.sea_battle(next) or Router.profile_for(next) == "": return context # a road has no fleet: nothing of a land attack changes
 	var source := str(context.get("source_city_id", ""))
 	var target := str(context.get("target_city_id", ""))
 	if holds(state, str(context.get("attacker_faction_id", "")), source, target):
@@ -124,7 +124,12 @@ static func fleet_plan(context: Dictionary) -> Dictionary:
 	generals.sort_custom(func(a, b): return _worth(a) > _worth(b) if _worth(a) != _worth(b) else a < b)
 	var ships := clampi(ceili(generals.size() * share), 1, mini(generals.size(), maxi(1, crew / MIN_CREW)))
 	var crews := {}
-	for index in ships: crews[generals[index]] = crew / ships + (1 if index < crew % ships else 0)
+	var left := crew
+	for index in generals.size(): # nobody leads more than his rank allows; what is over goes to one more ship
+		if left <= 0 or (index >= ships and left < MIN_CREW): break
+		var each := ceili(float(left) / maxi(1, ships - index))
+		crews[generals[index]] = mini(each, _limit(context, generals[index]))
+		left -= int(crews[generals[index]])
 	return {"crews": crews, "note": note}
 
 
@@ -207,6 +212,12 @@ static func _sea(state: Dictionary, a: String, b: String) -> Dictionary:
 
 static func _stat(id: String, key: String) -> int:
 	return int((HeroData.base_stats(HeroData.resolve_hero_id(id, id)).get("stats", {}) as Dictionary).get(key, 60))
+
+
+static func _limit(context: Dictionary, id: String) -> int:
+	for hero in context.get("defender_heroes", []):
+		if str(hero.get("hero_id", "")) == id and int(hero.get("command_limit", 0)) > 0: return int(hero.command_limit)
+	return 1 << 30
 
 
 static func _worth(id: String) -> float:
