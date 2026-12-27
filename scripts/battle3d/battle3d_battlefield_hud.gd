@@ -27,6 +27,7 @@ const STATUS_ART := {"defend": "command/defend", "unique_attack_buff": "status/a
 const STATUS_GOOD := ["defend", "unique_attack_buff", "unique_defense_buff"]
 const RANGED := ["archer", "gunner", "mounted_archer"]
 const SHIP_ICON := "unit/ship"
+const CREW_ICON := "unit/infantry"
 const ARC := [Vector2(-150, 43), Vector2(-84, 101), Vector2(0, 123), Vector2(84, 101), Vector2(150, 43)] # from the unit's ground point
 const ARC_RADIUS := 37.0
 const MARGIN := 10.0
@@ -204,7 +205,8 @@ func _read(lab: Node, options: Dictionary) -> Dictionary:
 			if here: total += troops
 			var coming: int = -1 if here or troops <= 0 else lab.arrival_turns(id)
 			if not here and troops > 0 and coming < 0: continue # an empty slot of this battle
-			cards.append({"id": id, "name": lab.hud_display_name(id), "troops": troops, "most": maxi(1, int(value.max_troops)), "type": str(value.unit_type),
+			var hull := _hull(lab, id)
+			cards.append({"hull": hull[0], "hull_most": hull[1], "id": id, "name": lab.hud_display_name(id), "troops": troops, "most": maxi(1, int(value.max_troops)), "type": str(value.unit_type),
 				"here": here, "coming": coming, "gone": troops <= 0, "acted": bool(value.has_acted), "status": statuses(lab, id), "chosen": id == shown or id == fight.enemy or (side == "enemy" and id == lab.enemy_actor_id)})
 		out[side] = cards.filter(func(c): return c.here or c.gone) + cards.filter(func(c): return not c.here and not c.gone)
 		out[side + "_total"] = total
@@ -255,12 +257,19 @@ static func _side_names(lab: Node) -> Dictionary:
 	return out
 
 
+## A ship's hull now and whole (김작 2026-12-27 11:46: the hull and the soldiers aboard are two numbers); [0, 0] = no ship.
+static func _hull(lab: Node, id: String) -> Array:
+	var unit: BattleUnitState = lab._hud_unit(id)
+	return [unit.current_hull, unit.max_hull] if unit != null else [0, 0]
+
+
 func _person(lab: Node, id: String) -> Dictionary:
 	var value: Dictionary = lab.display_values.get(id, {})
 	if id.is_empty() or value.is_empty(): return {}
 	var hero := HeroData.resolve_hero_id(lab.hud_hero_id(id), id)
 	var stats: Dictionary = HeroData.base_stats(hero).get("stats", {})
-	return {"id": id, "hero": hero, "name": lab.hud_display_name(id), "ally": value.side == "ally", "type": str(value.unit_type), "type_name": lab.hud_unit_type_name(str(value.unit_type)),
+	var hull := _hull(lab, id)
+	return {"hull": hull[0], "hull_most": hull[1], "id": id, "hero": hero, "name": lab.hud_display_name(id), "ally": value.side == "ally", "type": str(value.unit_type), "type_name": lab.hud_unit_type_name(str(value.unit_type)),
 		"troops": int(value.current_troops), "most": maxi(1, int(value.max_troops)), "stats": [["통솔", stats.get("leadership")], ["무력", stats.get("martial")], ["지력", stats.get("intelligence")]],
 		"terrain": lab.board.terrain(value.grid_cell), "status": statuses(lab, id)}
 
@@ -338,7 +347,7 @@ func _place_plates(lab: Node) -> void:
 			var up: Vector2 = geometry.body - foot
 			var cell: float = geometry.cell_px
 			var grow := clampf(cell / (96.0 * k), 0.68, 1.0) # smaller labels on a zoomed-out board
-			var size := Vector2(96, 34) * k * grow
+			var size := Vector2(154 if int(card.hull_most) > 0 else 96, 34) * k * grow
 			var top := foot + up * 2.7
 			var rect := Rect2(Vector2(foot.x - size.x * 0.5, top.y - size.y - 8.0 * k), size)
 			if not view.grow(60).has_point(rect.get_center()): continue
@@ -644,17 +653,23 @@ func _draw_roster(c: Control, sheet: Vector2, side: String) -> void:
 		var troops_color := LOSS if float(card.troops) / card.most < 0.5 else Color.WHITE
 		if ally:
 			var wide := _text(c, Vector2(93, y + 3), card.name, SERIF, _name_size(card), CREAM * tone)
-			_image(c, icon, Rect2(93 + wide + 6, y - 15, 21, 21), Color(GOLD, fade))
-			_text(c, Vector2(270, y + 3), number(card.troops), SANS, 20, troops_color * tone, 2)
-			_bar(c, Rect2(93, y + 14, 178, 4), float(card.troops) / card.most, Color(ALLY, fade))
+			if not card.gone: _image(c, icon, Rect2(93 + wide + 6, y - 15, 21, 21), Color(GOLD, fade))
+			if not card.gone: _text(c, Vector2(270, y + 3), number(card.troops), SANS, 20, troops_color * tone, 2)
+			if int(card.hull_most) > 0:
+				_bar(c, Rect2(93, y + 11, 178, 4), float(card.hull) / card.hull_most, Color(GOLD, fade))
+				_bar(c, Rect2(93, y + 18, 178, 4), float(card.troops) / card.most, Color(ALLY, fade))
+			else: _bar(c, Rect2(93, y + 14, 178, 4), float(card.troops) / card.most, Color(ALLY, fade))
 			_status_row(c, Vector2(302, y - 1), card.status, 1.0)
 		else:
 			var wide := _text(c, Vector2(sheet.x - 93, y + 3), card.name, SERIF, _name_size(card), CREAM * tone, 2)
-			_image(c, icon, Rect2(sheet.x - 93 - wide - 27, y - 15, 21, 21), Color(GOLD, fade))
-			_text(c, Vector2(sheet.x - 271, y + 3), number(card.troops), SANS, 20, troops_color * tone)
-			_bar(c, Rect2(sheet.x - 271, y + 14, 178, 4), float(card.troops) / card.most, Color(ENEMY, fade), true)
+			if not card.gone: _image(c, icon, Rect2(sheet.x - 93 - wide - 27, y - 15, 21, 21), Color(GOLD, fade))
+			if not card.gone: _text(c, Vector2(sheet.x - 271, y + 3), number(card.troops), SANS, 20, troops_color * tone)
+			if int(card.hull_most) > 0:
+				_bar(c, Rect2(sheet.x - 271, y + 11, 178, 4), float(card.hull) / card.hull_most, Color(GOLD, fade), true)
+				_bar(c, Rect2(sheet.x - 271, y + 18, 178, 4), float(card.troops) / card.most, Color(ENEMY, fade), true)
+			else: _bar(c, Rect2(sheet.x - 271, y + 14, 178, 4), float(card.troops) / card.most, Color(ENEMY, fade), true)
 			_status_row(c, Vector2(sheet.x - 302, y - 1), card.status, -1.0)
-		if card.gone: _text(c, Vector2(182.0 if ally else sheet.x - 182.0, y + 8), "퇴각", SERIF, 26, CREAM, 1)
+		if card.gone: _text(c, Vector2(270.0 if ally else sheet.x - 271.0, y + 4), "침몰" if int(card.hull_most) > 0 else "퇴각", SERIF, 22, CREAM, 2 if ally else 0)
 		y += step
 	if waiting.is_empty(): return
 	var x := 56.0 if ally else sheet.x - 56.0
@@ -722,9 +737,18 @@ func _draw_person(c: Control, sheet: Vector2) -> void:
 		var wide := _text(c, Vector2(393, bottom - 164), person.name, SERIF, 42, Color.WHITE if person.ally else LOSS.lightened(0.25))
 		_image(c, unit_icon(str(person.type)), Rect2(393 + wide + 14, bottom - 197, 30, 30), GOLD)
 		_text(c, Vector2(393 + wide + 54, bottom - 173), person.type_name, SERIF, 20, GOLD)
-		_bar(c, Rect2(392, bottom - 139, 230, 8), float(person.troops) / person.most, tone)
-		var count := _text(c, Vector2(636, bottom - 127), number(person.troops), SANS, 23, Color.WHITE)
-		_text(c, Vector2(636 + count + 6, bottom - 127), "/ " + number(person.most), SANS, 16, DIM)
+		if int(person.hull_most) > 0:
+			for line in [["배", SHIP_ICON, person.hull, person.hull_most, GOLD, 393.0], ["병사", CREW_ICON, person.troops, person.most, tone, 600.0]]:
+				var from: float = line[5]
+				_image(c, line[1], Rect2(from, bottom - 153, 24, 24), line[4])
+				var said := _text(c, Vector2(from + 30, bottom - 134), line[0], SERIF, 17, CREAM)
+				var count := _text(c, Vector2(from + 40 + said, bottom - 133), number(line[2]), SANS, 23, _low(line[2], line[3], Color.WHITE))
+				_text(c, Vector2(from + 46 + said + count, bottom - 133), "/ " + number(line[3]), SANS, 15, DIM)
+				_bar(c, Rect2(from, bottom - 122, 185, 7), float(line[2]) / line[3], line[4])
+		else:
+			_bar(c, Rect2(392, bottom - 139, 230, 8), float(person.troops) / person.most, tone)
+			var count := _text(c, Vector2(636, bottom - 127), number(person.troops), SANS, 23, Color.WHITE)
+			_text(c, Vector2(636 + count + 6, bottom - 127), "/ " + number(person.most), SANS, 16, DIM)
 		var x := 392.0
 		for pair in person.stats:
 			if pair[1] == null: continue
@@ -773,9 +797,17 @@ func _draw_rival(c: Control, sheet: Vector2) -> void:
 	_image(c, unit_icon(str(rival.type)), Rect2(x - kind - 29, bottom - 204, 22, 22), GOLD)
 	var size := minf(31.0, 31.0 * 222.0 / maxf(1.0, SERIF.get_string_size(rival.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 31).x))
 	_text(c, Vector2(x, bottom - 150), rival.name, SERIF, size, LOSS.lightened(0.25), 2)
-	_bar(c, Rect2(x - 200, bottom - 134, 200, 6), float(rival.troops) / rival.most, ENEMY, true)
-	var most := _text(c, Vector2(x, bottom - 105), "/ " + number(rival.most), SANS, 14, DIM, 2)
-	_text(c, Vector2(x - most - 5, bottom - 105), number(rival.troops), SANS, 20, Color.WHITE, 2)
+	if int(rival.hull_most) > 0:
+		for line in [[SHIP_ICON, rival.hull, rival.hull_most, GOLD, x - 108.0], [CREW_ICON, rival.troops, rival.most, ENEMY, x]]:
+			var to: float = line[4]
+			_bar(c, Rect2(to - 98, bottom - 134, 98, 6), float(line[1]) / line[2], line[3], true)
+			var most := _text(c, Vector2(to, bottom - 105), "/ " + number(line[2]), SANS, 13, DIM, 2)
+			var count := _text(c, Vector2(to - most - 4, bottom - 105), number(line[1]), SANS, 19, _low(line[1], line[2], Color.WHITE), 2)
+			_image(c, line[0], Rect2(to - most - count - 26, bottom - 122, 18, 18), line[3])
+	else:
+		_bar(c, Rect2(x - 200, bottom - 134, 200, 6), float(rival.troops) / rival.most, ENEMY, true)
+		var most := _text(c, Vector2(x, bottom - 105), "/ " + number(rival.most), SANS, 14, DIM, 2)
+		_text(c, Vector2(x - most - 5, bottom - 105), number(rival.troops), SANS, 20, Color.WHITE, 2)
 	var at := x
 	for index in range(rival.stats.size() - 1, -1, -1):
 		var pair: Array = rival.stats[index]
@@ -806,10 +838,24 @@ func _draw_plates() -> void:
 		var shade := Color(0.6, 0.6, 0.6) if card.acted else Color.WHITE
 		var at := rect.position / k
 		_disc(c, at + Vector2(17, 17) * g, 14 * g, state.lab.hud_portrait(id), shade, true)
-		_text(c, at + Vector2(62, 24) * g, number(card.troops), SANS, 19 * g, Color.WHITE if not card.acted else DIM, 1)
-		_bar(c, Rect2(at + Vector2(10, 37) * g, Vector2(76, 4) * g), float(card.troops) / card.most, ALLY if plate.ally else ENEMY)
-		_status_row(c, at + Vector2(114, 17) * g, card.status, 1.0, 28.0 * g)
+		var ink := Color.WHITE if not card.acted else DIM
+		if int(card.hull_most) > 0:
+			_image(c, SHIP_ICON, Rect2(at + Vector2(33, 7) * g, Vector2(20, 20) * g), GOLD)
+			_text(c, at + Vector2(55, 24) * g, number(card.hull), SANS, 18 * g, _low(card.hull, card.hull_most, ink))
+			_image(c, CREW_ICON, Rect2(at + Vector2(93, 8) * g, Vector2(18, 18) * g), ALLY if plate.ally else ENEMY)
+			_text(c, at + Vector2(112, 24) * g, number(card.troops), SANS, 18 * g, _low(card.troops, card.most, ink))
+			_bar(c, Rect2(at + Vector2(12, 37) * g, Vector2(63, 4) * g), float(card.hull) / card.hull_most, GOLD)
+			_bar(c, Rect2(at + Vector2(80, 37) * g, Vector2(63, 4) * g), float(card.troops) / card.most, ALLY if plate.ally else ENEMY)
+		else:
+			_text(c, at + Vector2(62, 24) * g, number(card.troops), SANS, 19 * g, ink, 1)
+			_bar(c, Rect2(at + Vector2(10, 37) * g, Vector2(76, 4) * g), float(card.troops) / card.most, ALLY if plate.ally else ENEMY)
+		_status_row(c, at + Vector2(172 if int(card.hull_most) > 0 else 114, 17) * g, card.status, 1.0, 28.0 * g)
 	if forecast_rect.has_area(): _draw_forecast(c)
+
+
+## A number under half its whole is a warning.
+static func _low(now: int, most: int, ink: Color) -> Color:
+	return LOSS if float(now) / maxi(1, most) < 0.5 else ink
 
 
 func _draw_forecast(c: Control) -> void:
@@ -830,13 +876,23 @@ func _draw_forecast(c: Control) -> void:
 	_text(c, at + Vector2(84, 64), number(mine.troops), SANS, 19, Color.WHITE)
 	_image(c, "command/attack" if fires(mine.type) else "command/attack_melee", Rect2(at + Vector2(188, 24), Vector2(36, 36)), GOLD)
 	_text(c, at + Vector2(396, 38), theirs.name, SERIF, 19, CREAM, 2)
-	var wide := _text(c, at + Vector2(396, 64), number(int(forecast.troops) - int(forecast.damage)), SANS, 19, LOSS, 2)
-	_text(c, at + Vector2(396 - wide - 6, 64), number(forecast.troops) + " →", SANS, 19, Color.WHITE, 2)
+	if forecast.has("hull"):
+		var to := 396.0
+		for line in [[CREW_ICON, forecast.troops, forecast.crew_loss, ENEMY], [SHIP_ICON, forecast.hull, forecast.hull_loss, GOLD]]:
+			var after := _text(c, at + Vector2(to, 64), number(int(line[1]) - int(line[2])), SANS, 17, LOSS if int(line[2]) > 0 else Color.WHITE, 2)
+			var now := _text(c, at + Vector2(to - after - 4, 64), number(line[1]) + "→", SANS, 17, Color.WHITE, 2)
+			_image(c, line[0], Rect2(at + Vector2(to - after - now - 25, 49), Vector2(18, 18)), line[3])
+			to -= after + now + 36.0
+	else:
+		var wide := _text(c, at + Vector2(396, 64), number(int(forecast.troops) - int(forecast.damage)), SANS, 19, LOSS, 2)
+		_text(c, at + Vector2(396 - wide - 6, 64), number(forecast.troops) + " →", SANS, 19, Color.WHITE, 2)
 	var notes := PackedStringArray()
 	if forecast.angle != "front": notes.append("%s 공격 %+d%%" % ["뒤에서" if forecast.angle == "back" else "옆에서", roundi((float(forecast.angle_rate) - 1.0) * 100.0)])
 	else: notes.append("앞에서 공격")
 	if forecast.defending: notes.append("상대가 방어 중")
-	if int(forecast.damage) >= int(forecast.troops): notes.append("이 공격으로 무너진다")
+	if forecast.has("hull"):
+		if int(forecast.hull_loss) >= int(forecast.hull) or int(forecast.crew_loss) >= int(forecast.troops): notes.append("이 공격으로 침몰한다")
+	elif int(forecast.damage) >= int(forecast.troops): notes.append("이 공격으로 무너진다")
 	_text(c, at + Vector2(240, 96), " · ".join(notes), SANS, 16, GAIN if forecast.angle != "front" else CREAM, 1)
 	_text(c, at + Vector2(240, 124), "%s 한 번 더 누르면 공격한다" % object_name(theirs.name), SERIF, 16, GOLD, 1)
 

@@ -14,6 +14,9 @@ const FIELDS := {
 	"skill_finished": ["caster_id", "cooldown_turns"],
 	"reinforcement_arrived": ["unit_id", "side", "cell", "round", "source"],
 }
+## Only when the target is a ship: what the blow took from the hull and from the soldiers aboard.
+const SHIP_FIELDS := ["hull_lost", "crew_lost"]
+const SHIP_KINDS := ["skill_effect", "status_tick"]
 const EFFECT_KINDS := ["damage", "heal", "status", "cleanse", "momentum", "move"]
 const SIDES := ["ally", "enemy"]
 const REINFORCEMENT_SOURCES := ["reinforce_01", "city_reinforce_02"]
@@ -70,7 +73,7 @@ func stage_status_tick(unit: BattleUnitState) -> void:
 	if unit == null:
 		_staged_tick = {}
 		return
-	_staged_tick = {"unit_id": unit.unit_id, "hp": unit.current_hp, "status_ids": _status_ids(unit)}
+	_staged_tick = {"unit_id": unit.unit_id, "hp": unit.current_hp, "hull": unit.current_hull, "crew": unit.current_troops, "status_ids": _status_ids(unit)}
 
 
 func emit_staged_status_tick(unit: BattleUnitState) -> Dictionary:
@@ -86,12 +89,15 @@ func emit_staged_status_tick(unit: BattleUnitState) -> Dictionary:
 	for status_id in staged.status_ids:
 		if not remaining.has(status_id):
 			expired.append(status_id)
-	return emit("status_tick", {
+	var burned := maxi(int(staged.hp) - unit.current_hp, int(staged.hull) - unit.current_hull)
+	var fields := {
 		"unit_id": unit.unit_id,
-		"burn_damage": int(staged.hp) - unit.current_hp,
+		"burn_damage": burned,
 		"expired": expired,
 		"remaining": remaining,
-	})
+	}
+	if unit.max_hull > 0 and burned > 0: fields.merge({"hull_lost": int(staged.hull) - unit.current_hull, "crew_lost": int(staged.crew) - unit.current_troops})
+	return emit("status_tick", fields)
 
 
 func record_skill_cast(caster: BattleUnitState, plan: Dictionary, skill: Dictionary, target: BattleUnitState) -> Dictionary:
@@ -121,7 +127,7 @@ func record_skill_damage(caster: BattleUnitState, target: BattleUnitState, appli
 	var staged := _take_staged(caster, target)
 	if staged.is_empty():
 		return {}
-	return _effect(caster, "damage", target.unit_id, applied, damage_flag, 0, 0, not target.is_alive(), staged.caster_cell, _cell_of(caster))
+	return _effect(caster, "damage", target.unit_id, applied, damage_flag, 0, 0, not target.is_alive(), staged.caster_cell, _cell_of(caster), target.ship_loss())
 
 
 func record_skill_heal(caster: BattleUnitState, target: BattleUnitState, healed: int) -> Dictionary:
@@ -174,9 +180,11 @@ func record_reinforcement(unit: BattleUnitState, battle_round: int, source: Stri
 	return emit("reinforcement_arrived", {"unit_id": unit.unit_id, "side": unit.side, "cell": _cell_of(unit), "round": battle_round, "source": source})
 
 
-func _effect(caster: BattleUnitState, effect_kind: String, target_id: String, amount: int, status_id: String, turns: int, turns_after: int, killed: bool, from_cell: Array, to_cell: Array) -> Dictionary:
-	return emit("skill_effect", {"caster_id": caster.unit_id, "effect_kind": effect_kind, "target_id": target_id, "amount": amount,
-		"status_id": status_id, "turns": turns, "turns_after": turns_after, "killed": killed, "from_cell": from_cell, "to_cell": to_cell})
+func _effect(caster: BattleUnitState, effect_kind: String, target_id: String, amount: int, status_id: String, turns: int, turns_after: int, killed: bool, from_cell: Array, to_cell: Array, ship := {}) -> Dictionary:
+	var fields := {"caster_id": caster.unit_id, "effect_kind": effect_kind, "target_id": target_id, "amount": amount,
+		"status_id": status_id, "turns": turns, "turns_after": turns_after, "killed": killed, "from_cell": from_cell, "to_cell": to_cell}
+	fields.merge(ship)
+	return emit("skill_effect", fields)
 
 
 func _take_staged(caster: BattleUnitState, target: BattleUnitState) -> Dictionary:
@@ -205,7 +213,10 @@ func _status_ids(unit: BattleUnitState) -> Array:
 func _valid_fields(kind: String, fields: Dictionary) -> bool:
 	if not FIELDS.has(kind) or not _json_value(fields):
 		return false
-	if fields.size() != FIELDS[kind].size():
+	var ship := SHIP_KINDS.has(kind) and fields.has("hull_lost")
+	if ship and not (fields.hull_lost is int and fields.get("crew_lost") is int and fields.hull_lost >= 0 and fields.crew_lost >= 0):
+		return false
+	if fields.size() != FIELDS[kind].size() + (SHIP_FIELDS.size() if ship else 0):
 		return false
 	for key in FIELDS[kind]:
 		if not fields.has(key):

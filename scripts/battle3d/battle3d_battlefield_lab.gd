@@ -95,9 +95,14 @@ func attack_forecast() -> Dictionary:
 	var target = queries.find_unit(forecast_id)
 	if actor == null or target == null or not target.is_alive(): return {}
 	var angle: String = engine.call("_get_attack_angle_type", actor, target)
-	return {"actor": String(actor.unit_id), "target": forecast_id, "angle": angle, "defending": target.is_defending,
+	var hits := int(engine.call("_get_auto_damage_for_actor_against_target", actor, target))
+	var out := {"actor": String(actor.unit_id), "target": forecast_id, "angle": angle, "defending": target.is_defending,
 		"angle_rate": float(engine.call("_get_attack_angle_damage_multiplier", angle)),
-		"damage": mini(int(engine.call("_get_auto_damage_for_actor_against_target", actor, target)), int(target.current_troops)), "troops": int(target.current_troops)}
+		"damage": mini(hits, int(target.current_troops)), "troops": int(target.current_troops)}
+	if target.max_hull > 0:
+		var blow: Dictionary = target.split_damage(hits, actor)
+		out.merge({"hull": target.current_hull, "hull_loss": blow.hull, "crew_loss": blow.crew})
+	return out
 
 
 ## Turns until a unit that is not on the board yet arrives, by the engine's own two rules (slot 01: turn 2, slot 02: the

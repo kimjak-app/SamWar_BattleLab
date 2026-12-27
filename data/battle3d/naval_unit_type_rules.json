@@ -1,9 +1,12 @@
 {
  "schema_version": 1,
- "note": "해전 배 규칙(육전 5병종과 같은 칸 구조, UnitTypeContract가 추가로 읽는다). 11-11 김작 F6에서 '잘됨'이라고 한 조선·일본 4종에 중국 2종을 더했다. 숫자는 클코치 제안, 김작 미확정. 돛 색은 12-26 합격한 월드맵 배 색, hull_tint는 나무색을 누르는 값.",
+ "note": "해전 배 규칙(육전 5병종과 같은 칸 구조, UnitTypeContract가 추가로 읽는다). 11-11 김작 F6에서 '잘됨'이라고 한 조선·일본 4종에 중국 2종을 더했다. 숫자는 클코치 제안, 김작 미확정. 돛 색은 12-26 합격한 월드맵 배 색, hull_tint는 나무색을 누르는 값. hull_points = 배 내구도, hull_damage / crew_damage = 이 배가 주는 피해가 상대 배와 상대 병사에게 가는 몫(김작 12-27 11:46: 내구도와 병사 중 하나가 0이면 침몰).",
  "unit_types": [
   {
    "unit_type": "turtle_ship",
+   "hull_points": 130,
+   "hull_damage": 1.0,
+   "crew_damage": 0.4,
    "display_name": "거북선",
    "move_range": 4,
    "minimum_attack_range": 1,
@@ -45,6 +48,9 @@
   },
   {
    "unit_type": "panokseon",
+   "hull_points": 110,
+   "hull_damage": 1.0,
+   "crew_damage": 0.5,
    "display_name": "판옥선",
    "move_range": 3,
    "minimum_attack_range": 2,
@@ -87,6 +93,9 @@
   },
   {
    "unit_type": "atakebune",
+   "hull_points": 100,
+   "hull_damage": 0.6,
+   "crew_damage": 0.9,
    "display_name": "안택선",
    "move_range": 2,
    "minimum_attack_range": 1,
@@ -129,6 +138,9 @@
   },
   {
    "unit_type": "sekibune",
+   "hull_points": 70,
+   "hull_damage": 0.5,
+   "crew_damage": 0.9,
    "display_name": "관선",
    "move_range": 4,
    "minimum_attack_range": 1,
@@ -170,6 +182,9 @@
   },
   {
    "unit_type": "doujian",
+   "hull_points": 105,
+   "hull_damage": 0.4,
+   "crew_damage": 1.0,
    "display_name": "투함",
    "move_range": 3,
    "minimum_attack_range": 1,
@@ -211,6 +226,9 @@
   },
   {
    "unit_type": "mengchong",
+   "hull_points": 80,
+   "hull_damage": 0.6,
+   "crew_damage": 0.8,
    "display_name": "몽충",
    "move_range": 4,
    "minimum_attack_range": 1,

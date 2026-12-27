@@ -154,6 +154,7 @@ static func _apply_unit_type(target: BattleUnitState, unit_type: String) -> void
 	var domain := String(UnitTypeContractScript.get_rule(unit_type).get("domain", ""))
 	if not domain.is_empty():
 		target.domain = domain
+	target.fit_ship()
 
 
 static func _to_cell(value: Variant) -> Variant:

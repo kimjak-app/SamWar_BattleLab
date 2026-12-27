@@ -21,10 +21,15 @@ func _initialize() -> void:
 	expect(before[0].last_action.cells == [[1,2]], "nested vector normalized")
 	var property_count := 0
 	for property in unit.get_property_list():
-		if int(property.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+		if int(property.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE and not String(property.name) in Fingerprint.SHIP_ONLY:
 			property_count += 1
 			expect(before[0].has(String(property.name)), "includes " + String(property.name))
 	expect(before[0].size() == property_count, "all and only script variables")
+	for field in ["current_hull", "max_hull"]:
+		unit.set(field, 1)
+		expect(service.fingerprint_units(units)[0].has(field) and not service.diff(before, service.fingerprint_units(units)).is_empty(), "a hull is shown: " + field)
+		unit.set(field, 0)
+	expect(service.diff(before, service.fingerprint_units(units)).is_empty(), "no hull, no field")
 	unit.grid_cell = Vector2i(3,3)
 	expect(service.diff(before, service.fingerprint_units(units)) == ["units[0].grid_cell"], "exact cell field path")
 	unit.grid_cell = Vector2i(2,3)

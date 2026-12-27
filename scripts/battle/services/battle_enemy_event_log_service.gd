@@ -18,6 +18,9 @@ const FIELDS := {
 	# S4-2a: an enemy strategy attempt (recorded before its strategy_cast effect).
 	"enemy_strategy_used": ["unit_id", "target_id"],
 }
+## Only when the target is a ship: what the blow took from the hull and from the soldiers aboard.
+const SHIP_FIELDS := ["hull_lost", "crew_lost"]
+const SHIP_KINDS := ["enemy_attack_resolved"]
 const WAIT_REASONS := ["wait", "confused", "no_path", "path_blocked", "no_target"]
 const ANGLE_TYPES := ["front", "side", "back"]
 
@@ -66,7 +69,7 @@ func record_waited(unit: BattleUnitState, reason: String) -> Dictionary:
 func record_attack(attacker: BattleUnitState, target: BattleUnitState, raw_damage: int, damage_applied: int, angle_type: String) -> Dictionary:
 	if attacker == null or target == null:
 		return {}
-	return emit("enemy_attack_resolved", {
+	var fields := {
 		"attacker_id": attacker.unit_id,
 		"target_id": target.unit_id,
 		"damage_applied": damage_applied,
@@ -74,7 +77,9 @@ func record_attack(attacker: BattleUnitState, target: BattleUnitState, raw_damag
 		"angle_type": angle_type,
 		"target_troops_after": target.current_troops,
 		"killed": not target.is_alive(),
-	})
+	}
+	fields.merge(target.ship_loss())
+	return emit("enemy_attack_resolved", fields)
 
 
 func record_skill(caster: BattleUnitState, skill_data: Dictionary, target: BattleUnitState) -> Dictionary:
@@ -121,7 +126,10 @@ func _clear_staged_move() -> void:
 func _valid_fields(kind: String, fields: Dictionary) -> bool:
 	if not FIELDS.has(kind) or not _json_value(fields):
 		return false
-	if fields.size() != FIELDS[kind].size():
+	var ship := SHIP_KINDS.has(kind) and fields.has("hull_lost")
+	if ship and not (fields.hull_lost is int and fields.get("crew_lost") is int and fields.hull_lost >= 0 and fields.crew_lost >= 0):
+		return false
+	if fields.size() != FIELDS[kind].size() + (SHIP_FIELDS.size() if ship else 0):
 		return false
 	for key in FIELDS[kind]:
 		if not fields.has(key):

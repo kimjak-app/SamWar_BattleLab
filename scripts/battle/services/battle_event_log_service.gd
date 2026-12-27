@@ -10,6 +10,9 @@ const FIELDS := {
 	"move_confirmed": ["unit_id", "restored_fields"],
 	"move_reverted": ["unit_id", "restored_fields"],
 }
+## Only when the target is a ship: what the blow took from the hull and from the soldiers aboard.
+const SHIP_FIELDS := ["hull_lost", "crew_lost"]
+const SHIP_KINDS := ["attack_resolved"]
 const FACINGS := ["left", "right", "up", "down"]
 var _events: Array[Dictionary] = []
 var _sequence := 0
@@ -35,7 +38,10 @@ func export() -> Array[Dictionary]:
 func _valid_fields(kind: String, fields: Dictionary) -> bool:
 	if not FIELDS.has(kind) or not _json_value(fields):
 		return false
-	if fields.size() != FIELDS[kind].size():
+	var ship := SHIP_KINDS.has(kind) and fields.has("hull_lost")
+	if ship and not (fields.hull_lost is int and fields.get("crew_lost") is int and fields.hull_lost >= 0 and fields.crew_lost >= 0):
+		return false
+	if fields.size() != FIELDS[kind].size() + (SHIP_FIELDS.size() if ship else 0):
 		return false
 	for key in FIELDS[kind]:
 		if not fields.has(key):

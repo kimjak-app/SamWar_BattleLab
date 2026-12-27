@@ -1729,7 +1729,7 @@ func _apply_supply_desertion_to_side(side: String, deserters: int) -> void:
 		if remaining <= 0:
 			break
 		var loss := mini(remaining, maxi(0, int(unit_state.current_troops)))
-		unit_state.apply_damage(loss)
+		unit_state.lose_soldiers(loss)
 		remaining -= loss
 	_cleanup_dead_units()
 	_update_all_unit_visuals_from_state()
@@ -3133,6 +3133,8 @@ func _calculate_unit_surviving_allocated_troops(unit_state: BattleUnitState) -> 
 		return 0
 	if unit_state.current_hp <= 0:
 		return 0
+	if unit_state.max_hull > 0: # a ship tells its soldiers from its hull
+		return mini(initial_troops, unit_state.current_troops)
 	var max_hp := maxf(1.0, float(unit_state.max_hp))
 	var survival_ratio := clampf(float(unit_state.current_hp) / max_hp, 0.0, 1.0)
 	return mini(initial_troops, int(floor(float(initial_troops) * survival_ratio)))
@@ -4477,7 +4479,7 @@ func _get_best_unique_skill_aoe_target(caster_state: BattleUnitState, skill_data
 	for target_state in candidates:
 		var score := hit_count * 10000
 		score += maxi(0, 200 - get_unit_grid_distance(caster_state, target_state))
-		score += maxi(0, int(target_state.max_hp) - int(target_state.current_hp))
+		score += target_state.lost_life()
 		if score > best_score:
 			best_score = score
 			best_target = target_state
@@ -4491,9 +4493,9 @@ func _get_best_unique_skill_single_target(caster_state: BattleUnitState, skill_d
 	for target_state in candidates:
 		var projected_damage := _get_directional_attack_damage(damage, caster_state, target_state, false, false)
 		var score := 0
-		if projected_damage >= int(target_state.current_hp):
+		if target_state.would_fall(projected_damage, caster_state):
 			score += 100000
-		score += maxi(0, int(target_state.max_hp) - int(target_state.current_hp)) * 10
+		score += target_state.lost_life() * 10
 		score += maxi(0, 200 - get_unit_grid_distance(caster_state, target_state))
 		var angle_type := _get_attack_angle_type(caster_state, target_state)
 		if angle_type == ATTACK_ANGLE_BACK:
@@ -5556,7 +5558,7 @@ func _apply_resolver_skill_plan(caster_state: BattleUnitState, plan: Dictionary)
 				var damage_flag := String(command.get("status_id", ""))
 				var adjusted_damage := amount if damage_flag == "ignore_defense" else _get_directional_attack_damage(amount, caster_state, target_state, false, false)
 				var was_alive := target_state.is_alive()
-				var applied := target_state.apply_damage(adjusted_damage)
+				var applied := target_state.apply_damage(adjusted_damage, caster_state)
 				if applied <= 0:
 					continue
 				tactic_event_log.stage_skill_command(caster_state, target_state)
@@ -5699,7 +5701,7 @@ func _apply_unique_skill_cannon_aoe(caster_state: BattleUnitState, skill_data: D
 	var hit_count := 0
 	for target_state in target_states:
 		var target_damage := _apply_wounded_incoming_damage_penalty(target_state, damage)
-		var applied := target_state.apply_damage(target_damage)
+		var applied := target_state.apply_damage(target_damage, caster_state)
 		if applied <= 0:
 			continue
 		hit_count += 1
@@ -5733,7 +5735,7 @@ func _apply_unique_skill_self_defense_single(caster_state: BattleUnitState, skil
 		return
 	var damage := _get_directional_attack_damage(_get_unique_skill_effect_amount(caster_state, skill_data, "power", UNIQUE_SKILL_DEFAULT_DAMAGE), caster_state, target_state, false, true)
 	var angle_type := _get_attack_angle_type(caster_state, target_state)
-	var applied := target_state.apply_damage(damage)
+	var applied := target_state.apply_damage(damage, caster_state)
 	var defense_bonus := _get_unique_skill_effect_amount(caster_state, skill_data, "defense_bonus", UNIQUE_SKILL_DEFENSE_BUFF)
 	caster_state.defense += defense_bonus
 	_set_unique_skill_defense_buff_state(caster_state, defense_bonus)
@@ -5756,7 +5758,7 @@ func _apply_unique_skill_single_damage_adjacent_shake(caster_state: BattleUnitSt
 	var damage := _get_directional_attack_damage(_get_unique_skill_effect_amount(caster_state, skill_data, "power", UNIQUE_SKILL_DEFAULT_DAMAGE), caster_state, target_state, false, true)
 	var angle_type := _get_attack_angle_type(caster_state, target_state)
 	var splash_damage := _get_unique_skill_effect_amount(caster_state, skill_data, "splash", UNIQUE_SKILL_SPLASH_DAMAGE)
-	var applied := target_state.apply_damage(damage)
+	var applied := target_state.apply_damage(damage, caster_state)
 	var target_pos := _get_visual_anchor_position_for_unit(target_state)
 	_update_unit_visuals_from_state(target_state)
 	_spawn_hit_battle_dust_fx(target_pos)
@@ -5769,7 +5771,7 @@ func _apply_unique_skill_single_damage_adjacent_shake(caster_state: BattleUnitSt
 		if get_unit_grid_distance(target_state, adjacent_state) > 1:
 			continue
 		var adjusted_splash_damage := _apply_wounded_incoming_damage_penalty(adjacent_state, splash_damage)
-		var splash_applied := adjacent_state.apply_damage(adjusted_splash_damage)
+		var splash_applied := adjacent_state.apply_damage(adjusted_splash_damage, caster_state)
 		_update_unit_visuals_from_state(adjacent_state)
 		_spawn_skill_damage_number_fx(_get_visual_anchor_position_for_unit(adjacent_state), splash_applied)
 	_append_attack_angle_log(angle_type)
@@ -8418,7 +8420,7 @@ func _enemy_reaction_hit_on() -> void:
 	if target_state != null and target_state.is_alive():
 		var attack_damage := _get_directional_attack_damage(int(ENEMY_DEMO_DAMAGE), current_enemy_ai_actor_state, target_state, true, true)
 		var attack_angle_type := _get_attack_angle_type(current_enemy_ai_actor_state, target_state)
-		var applied_attack_damage := target_state.apply_damage(attack_damage)
+		var applied_attack_damage := target_state.apply_damage(attack_damage, current_enemy_ai_actor_state)
 		enemy_action_event_log.record_attack(current_enemy_ai_actor_state, target_state, attack_damage, applied_attack_damage, attack_angle_type)
 		_commit_basic_attack_unit_contract(current_enemy_ai_actor_state)
 		if applied_attack_damage > 0:
@@ -13692,7 +13694,7 @@ func _can_auto_kill_target(actor_state: BattleUnitState, target_state: BattleUni
 		return false
 	if not target_state.is_alive():
 		return false
-	return _get_auto_damage_for_actor_against_target(actor_state, target_state) >= int(target_state.current_hp)
+	return target_state.would_fall(_get_auto_damage_for_actor_against_target(actor_state, target_state), actor_state)
 
 
 func _get_auto_slot_priority(slot_id: String) -> int:
@@ -13717,7 +13719,7 @@ func _score_auto_attack_target(actor_state: BattleUnitState, target_state: Battl
 	if is_unit_in_attack_range(actor_state, target_state):
 		score += 10000
 
-	var max_hp_score := maxi(0, int(target_state.max_hp) - int(target_state.current_hp))
+	var max_hp_score := target_state.lost_life()
 	score += max_hp_score * 10
 
 	var distance := get_unit_grid_distance(actor_state, target_state)

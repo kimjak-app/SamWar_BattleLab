@@ -8,6 +8,7 @@ const CastleMarker = preload("res://scripts/battle3d/battle3d_castle_marker.gd")
 const MoveMarks = preload("res://scripts/battle3d/battle3d_move_marks.gd")
 const RangedFx = preload("res://scripts/battle3d/battle3d_ranged_fx.gd")
 const ShipVisuals = preload("res://scripts/battle3d/naval/battle3d_ship_visuals.gd")
+const UnitTypes = preload("res://scripts/battle/unit_type_contract.gd")
 var host = Host.new()
 var engine: Node
 var projection = GridProjection.new()
@@ -1232,18 +1233,30 @@ func _sound_attack(attacker_id: String, target_id: String) -> void:
 			_sound("infantry_attack")
 			_sound("shield_block" if guarded else "melee_hit", 0.22)
 
+## A ship loses hull and soldiers, two numbers; the rest one.
+func _ship_words(event: Dictionary) -> String:
+	return "배 −%d  병사 −%d" % [event.hull_lost,event.crew_lost] + ("\n침몰" if event.get("killed",false) else "")
+
+## Floating words over a unit; over a ship they start above its plate, whose two numbers are wide.
+func _over_plate(unit_id: String, height: float) -> float:
+	return 7.0 if UnitTypes.is_naval(str(display_values.get(unit_id,{}).get("unit_type",""))) else height
+
+func _hit_words(event: Dictionary) -> String:
+	if event.has("hull_lost"): return _ship_words(event)
+	return "−%s%s" % [event.damage_applied,ANGLE_TEXT.get(event.angle_type,"")]
+
 func _show_attack_damage(event: Dictionary) -> void:
 	damage_presentations.append(event.duplicate(true))
 	_append_combat_line("%s → %s / 피해 %s · %s / 병력 %s" % [event.attacker_id,event.target_id,event.damage_applied,event.angle_type,event.troops_after])
 	var label := Label3D.new()
-	label.text="−%s%s" % [event.damage_applied,ANGLE_TEXT.get(event.angle_type,"")]
+	label.text=_hit_words(event)
 	label.font_size=58
 	label.pixel_size=.015
 	label.modulate=Color("ffe49b")
 	label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test=true
 	add_child(label)
-	label.position=views[event.target_id].position+Vector3(0,3.8,0)
+	label.position=views[event.target_id].position+Vector3(0,_over_plate(event.target_id,3.8),0)
 	var tween := create_tween()
 	tween.tween_property(label,"position:y",label.position.y+1.5,1.8)
 	tween.parallel().tween_property(label,"modulate:a",0.0,1.8)
@@ -1404,7 +1417,7 @@ func _show_enemy_hit(event: Dictionary) -> void:
 	enemy_damage_presentations.append(event.duplicate(true))
 	_append_combat_line("%s → %s / 피해 %s · %s / 병력 %s" % [event.attacker_id,event.target_id,event.damage_applied,event.angle_type,event.target_troops_after])
 	var label := Label3D.new()
-	label.text="−%s%s" % [event.damage_applied,ANGLE_TEXT.get(event.angle_type,"")]
+	label.text=_hit_words(event)
 	label.font_size=58
 	label.pixel_size=.015
 	label.modulate=Color("ff9a8a")
@@ -1412,7 +1425,7 @@ func _show_enemy_hit(event: Dictionary) -> void:
 	label.no_depth_test=true
 	label.set_meta("enemy_hit",true)
 	add_child(label)
-	label.position=views[event.target_id].position+Vector3(0,3.8,0)
+	label.position=views[event.target_id].position+Vector3(0,_over_plate(event.target_id,3.8),0)
 	var tween := create_tween()
 	tween.tween_property(label,"position:y",label.position.y+1.5,1.8)
 	tween.parallel().tween_property(label,"modulate:a",0.0,1.8)
@@ -1561,7 +1574,7 @@ func _present_status_tick(event: Dictionary) -> void:
 	tactic_presentations.append(event.duplicate(true))
 	if event.burn_damage > 0:
 		_sound("burn")
-		_tactic_label(event.unit_id,"화상 −%d" % event.burn_damage,Color("ff9a4a"))
+		_tactic_label(event.unit_id,"화상 " + _ship_words(event) if event.has("hull_lost") else "화상 −%d" % event.burn_damage,Color("ff9a4a"))
 		_append_combat_line("화상 · %s −%d" % [event.unit_id,event.burn_damage])
 		_tactic_text("화상 · %s −%d" % [event.unit_id,event.burn_damage])
 	for status_id in event.expired:
@@ -1583,7 +1596,7 @@ func _tactic_label(unit_id: String, text: String, color: Color) -> void:
 	label.no_depth_test = true
 	label.set_meta("tactic_label",true)
 	add_child(label)
-	label.position = views[unit_id].position+Vector3(0,4.8,0)
+	label.position = views[unit_id].position+Vector3(0,_over_plate(unit_id,4.8),0)
 	var tween := create_tween()
 	tween.tween_property(label,"position:y",label.position.y+1.2,1.6)
 	tween.parallel().tween_property(label,"modulate:a",0.0,1.6)
@@ -1777,7 +1790,7 @@ func _present_skill_effect(event: Dictionary) -> void:
 	var status_name: String = STATUS_TEXT.get(event.status_id,event.status_id)
 	match event.effect_kind:
 		"damage":
-			_skill_label(target,"−%d%s" % [event.amount,"\n격파" if event.killed else ""],Color("ffe49b"))
+			_skill_label(target,_ship_words(event) if event.has("hull_lost") else "−%d%s" % [event.amount,"\n격파" if event.killed else ""],Color("ffe49b"))
 			_sound("melee_hit")
 			if event.killed: _sound("unit_rout", 0.4)
 			_skill_line("특기 피해 · %s −%d%s%s" % [target,event.amount," · 격파" if event.killed else "","" if event.status_id.is_empty() else " · " + event.status_id])
@@ -1822,7 +1835,7 @@ func _skill_label(unit_id: String, text: String, color: Color) -> void:
 	label.no_depth_test = true
 	label.set_meta("enemy_skill_label" if presenting_enemy_skill else "skill_label",unit_id)
 	add_child(label)
-	label.position = views[unit_id].position+Vector3(0,4.8,0)
+	label.position = views[unit_id].position+Vector3(0,_over_plate(unit_id,4.8),0)
 	var tween := create_tween()
 	tween.tween_property(label,"position:y",label.position.y+1.2,1.6)
 	tween.parallel().tween_property(label,"modulate:a",0.0,1.6)

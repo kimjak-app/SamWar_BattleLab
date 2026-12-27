@@ -1,6 +1,12 @@
 class_name BattleStateFingerprintService
 extends RefCounted
 
+## The hull belongs to ships: a unit without one shows none of it. Any other value in these fields is still shown.
+const SHIP_ONLY := ["current_hull", "max_hull", "last_hit"]
+
+func _no_ship(unit: BattleUnitState) -> bool:
+	return unit.max_hull == 0 and unit.current_hull == 0 and unit.last_hit.is_empty()
+
 func fingerprint_units(units: Array[BattleUnitState]) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for unit in units:
@@ -9,7 +15,7 @@ func fingerprint_units(units: Array[BattleUnitState]) -> Array[Dictionary]:
 			values["_null_unit"] = true
 		else:
 			for property in unit.get_property_list():
-				if int(property.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				if int(property.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE and not (String(property.name) in SHIP_ONLY and _no_ship(unit)):
 					values[String(property.name)] = _copy(unit.get(property.name))
 		result.append(values)
 	return result

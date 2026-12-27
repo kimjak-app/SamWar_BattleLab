@@ -33,6 +33,10 @@ var visual_scale_profile: String = "standard_256"
 var current_hp: int = 0
 var max_hp: int = 0
 var current_troops: int = 0
+## A ship has two lives (김작 2026-12-27 11:46): its hull and the soldiers aboard. Either at 0 and it sinks. max_hull 0 = no ship.
+var current_hull: int = 0
+var max_hull: int = 0
+var last_hit := {} # a ship: {"hull", "crew"} lost to the last blow
 var max_troops: int = 0
 var allocated_troops: int = 0
 var initial_allocated_troops: int = 0
@@ -87,6 +91,7 @@ func setup(data: Dictionary) -> void:
 	martial = int(authoritative_data.get("martial", authoritative_data.get("war", attack)))
 	move_range = UnitTypeContractScript.get_move_range(unit_type)
 	attack_range = UnitTypeContractScript.get_maximum_attack_range(unit_type)
+	fit_ship()
 	unique_skill_id = String(authoritative_data.get("design_unique_skill_id", authoritative_data.get("unique_skill_id", "")))
 	var raw_unique_skill: Variant = authoritative_data.get("design_unique_skill", {})
 	unique_skill_definition = (raw_unique_skill as Dictionary).duplicate(true) if raw_unique_skill is Dictionary else {}
@@ -232,11 +237,56 @@ static func _canonical_hero_id(hero_id: String) -> String:
 
 
 func is_alive() -> bool:
-	return current_hp > 0 and current_troops > 0
+	return current_hp > 0 and current_troops > 0 and (max_hull <= 0 or current_hull > 0)
 
 
-func apply_damage(amount: int) -> int:
+## Called wherever the unit's type is set: a ship gets its hull.
+func fit_ship() -> void:
+	max_hull = int(UnitTypeContractScript.get_rule(unit_type).get("hull_points", 0)) if UnitTypeContractScript.is_naval(unit_type) else 0
+	current_hull = max_hull
+
+
+## How a blow falls on a ship: cannon break the hull, arrows and guns clear the deck; without a ship behind it (fire,
+## a stratagem) mostly the hull. {"hull", "crew"}, never more than there is.
+func split_damage(amount: int, by: BattleUnitState = null) -> Dictionary:
+	var rule := UnitTypeContractScript.get_rule(by.unit_type) if by != null and by.max_hull > 0 else {}
+	return {"hull": mini(current_hull, roundi(amount * float(rule.get("hull_damage", 0.8)))), "crew": mini(current_troops, roundi(amount * float(rule.get("crew_damage", 0.5))))}
+
+
+## What the last blow took from a ship, for the event logs; nothing for the rest.
+func ship_loss() -> Dictionary:
+	return {"hull_lost": int(last_hit.hull), "crew_lost": int(last_hit.crew)} if max_hull > 0 and not last_hit.is_empty() else {}
+
+
+func would_fall(amount: int, by: BattleUnitState = null) -> bool:
+	if max_hull <= 0: return amount >= current_hp
+	var blow := split_damage(amount, by)
+	return int(blow.hull) >= current_hull or int(blow.crew) >= current_troops
+
+
+func lost_life() -> int:
+	return maxi(maxi(0, max_hp - current_hp), max_hull - current_hull)
+
+
+## Soldiers gone without a blow (deserters); on land the same as damage.
+func lose_soldiers(amount: int) -> int:
+	if max_hull <= 0: return apply_damage(amount)
+	return _hit_ship(0, mini(current_troops, maxi(0, amount)))
+
+
+func _hit_ship(hull: int, crew: int) -> int:
+	last_hit = {"hull": hull, "crew": crew}
+	current_hull -= hull
+	current_troops = 0 if current_hull <= 0 else current_troops - crew # a sunk ship takes everyone with it
+	current_hp = 0 if current_troops <= 0 else clampi(roundi(float(max_hp) * current_troops / maxi(1, max_troops)), 1, max_hp)
+	return maxi(hull, crew)
+
+
+func apply_damage(amount: int, by: BattleUnitState = null) -> int:
 	var damage: int = maxi(0, amount)
+	if max_hull > 0:
+		var blow := split_damage(damage, by)
+		return _hit_ship(int(blow.hull), int(blow.crew))
 	var applied: int = mini(damage, current_hp)
 	current_hp = maxi(0, current_hp - damage)
 	current_troops = maxi(0, current_troops - damage)
@@ -322,6 +372,12 @@ func get_troop_label_text() -> String:
 
 
 func serialize_battle_runtime() -> Dictionary:
+	var out := _serialize_unit()
+	if max_hull > 0: out["current_hull"] = current_hull
+	return out
+
+
+func _serialize_unit() -> Dictionary:
 	return {
 		"unit_id": unit_id,
 		"current_hp": current_hp,
@@ -346,6 +402,7 @@ func restore_battle_runtime(snapshot: Dictionary) -> bool:
 		return false
 	current_hp = clampi(int(snapshot.get("current_hp", current_hp)), 0, maxi(max_hp, 0))
 	current_troops = clampi(int(snapshot.get("current_troops", current_troops)), 0, maxi(max_troops, 0))
+	current_hull = clampi(int(snapshot.get("current_hull", current_hull)), 0, max_hull)
 	var grid_variant: Variant = snapshot.get("grid_cell", [])
 	if grid_variant is Array and (grid_variant as Array).size() == 2:
 		var grid_array: Array = grid_variant
