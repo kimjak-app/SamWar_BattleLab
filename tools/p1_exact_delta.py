@@ -1269,6 +1269,18 @@ EXPECTED_INVASION_DEFENCE_MAIN_DELTA: list[str] = [
     '+\treturn WORLDMAP_SEA_BATTLE.close_defence(result, _player_state, _ensure_t03_battle_presentation().build_report(result))',
 ]
 
+# 김작 2026-12-27 09:26 "네가 말한 것들 3가지도 넣자": helpers of neighbouring cities, the food of a defence.
+DEFENCE_MUSTER_CHECKPOINT = "a36f00519d0423b38fbe9cf46901f2b5339dfc7a"
+EXPECTED_DEFENCE_MUSTER_MAIN_DELTA: list[str] = [
+    '+const WORLDMAP_DEFENCE_MUSTER := preload("res://scripts/worldmap/military/defence_muster_service.gd")',
+    '-\tvar validation := _validate_defense_deployment(deployment)',
+    '+\tvar validation := WORLDMAP_DEFENCE_MUSTER.validate(self, deployment)',
+    '-\tbattle_context = WORLDMAP_SEA_BATTLE.prepare_defence(_prepare_t03_battle_transaction(event, battle_context, "direct"), event)',
+    '+\tbattle_context = WORLDMAP_DEFENCE_MUSTER.equip(WORLDMAP_SEA_BATTLE.prepare_defence(_prepare_t03_battle_transaction(event, battle_context, "direct"), event), event)',
+    '-\treturn WORLDMAP_SEA_BATTLE.close_defence(result, _player_state, _ensure_t03_battle_presentation().build_report(result))',
+    '+\treturn WORLDMAP_DEFENCE_MUSTER.close(self, result, WORLDMAP_SEA_BATTLE.close_defence(result, _player_state, _ensure_t03_battle_presentation().build_report(result)))',
+]
+
 
 def approved_battle_handoff_body(root, main_path: str, name: str, baseline_body: str, functions_of):
     """The body a guard must see for the two protected battle handoff functions: the baseline taken to the
@@ -1369,8 +1381,14 @@ def assert_main_is_approved_p1_state(root, current_main: str, warning_cleanup_ma
             "INVASION-DEFENCE worldmap_main.gd delta no longer matches the approved exact delta"
         )
         approved_main = invasion_defence_main
+    if DEFENCE_MUSTER_CHECKPOINT:
+        defence_muster_main = git_show_text(root, DEFENCE_MUSTER_CHECKPOINT, main_path)
+        assert line_delta(approved_main, defence_muster_main) == EXPECTED_DEFENCE_MUSTER_MAIN_DELTA, (
+            "DEFENCE-MUSTER worldmap_main.gd delta no longer matches the approved exact delta"
+        )
+        approved_main = defence_muster_main
     assert current_main == approved_main, (
-        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B/AI-INVASION-75/BATTLEFIELD-HANSEONG/SEA-BATTLE/INVASION-DEFENCE checkpoint; review a new exact delta "
+        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B/AI-INVASION-75/BATTLEFIELD-HANSEONG/SEA-BATTLE/INVASION-DEFENCE/DEFENCE-MUSTER checkpoint; review a new exact delta "
         "instead of relaxing the guard"
     )
 
