@@ -47,6 +47,7 @@ var stats_title: Label
 var stat_values := []
 var stat_headers := []
 var legacy_mode := ""
+var invasion_window: Control
 var active := false
 var ticker := 0.0
 var portrait_key := ""
@@ -113,6 +114,8 @@ func _ready() -> void:
 	tech_window.hud=self;tech_window.world_map=world_map;add_child(tech_window)
 	intel_window=preload("res://scripts/worldmap/ui/worldmap_spy_window_640.gd").new()
 	intel_window.hud=self;intel_window.world_map=world_map;add_child(intel_window)
+	invasion_window=preload("res://scripts/worldmap/ui/worldmap_invasion_window_640.gd").new()
+	invasion_window.hud=self;invasion_window.world_map=world_map;add_child(invasion_window)
 	_input_shield=MarkerShield.new()
 	_input_shield.hud = self
 	_input_shield.mouse_filter=MOUSE_FILTER_STOP
@@ -147,7 +150,7 @@ func _update_layout() -> void:
 
 # One predicate for all existing menu windows and visible modal controls.
 func _has_open_window() -> bool:
-	if not legacy_mode.is_empty(): return true
+	if not legacy_mode.is_empty() or invasion_window.visible: return true
 	if nav.menu_router != null and (nav.menu_router.open_menu != &"" or not nav.menu_router.get_center_windows().is_empty()): return true
 	if world_map.call("_is_domestic_tech_tree_overlay_open_mvp") or world_map.call("_is_domestic_tech_completion_card_visible"): return true
 	for c in world_map.get_node("WorldMapUI").get_children():
@@ -292,7 +295,7 @@ func _draw() -> void:
 	draw_line(Vector2(560,51),Vector2(_logical_size.x,51),Color(.73,.60,.34,.8),1.5,true)
 	draw_polygon(PackedVector2Array([Vector2(1190,52),Vector2(_logical_size.x,52),Vector2(_logical_size.x,205),Vector2(1190,205)]),PackedColorArray([Color(0,0,0,0),Color(.02,.045,.055,.55),Color(0,0,0,0),Color(0,0,0,0)]))
 	draw_polygon(PackedVector2Array([Vector2(0,_logical_size.y-200),Vector2(1300,_logical_size.y-200),Vector2(1300,_logical_size.y),Vector2(0,_logical_size.y)]),PackedColorArray([Color(0,0,0,0),Color(0,0,0,0),Color(0,0,0,0),Color(.012,.035,.045,.64)]))
-	if not hit_city.is_empty() and legacy_mode!="nation":
+	if not hit_city.is_empty() and legacy_mode!="nation" and not invasion_window.visible:
 		draw_line(Vector2(425,_logical_size.y-101),Vector2(1040,_logical_size.y-101),GOLD,1.5,true)
 	if _selected_screen != null:
 		var points := PackedVector2Array()
@@ -642,7 +645,7 @@ func _process(delta: float) -> void:
 	visible = active
 	if not active:
 		if _was_active:
-			nation_window.hide();nation_map_overlay.hide();_clear_nation_border();_restore_nation_map_nodes();_close_military_window();_close_personnel_window();_close_diplomacy_window();_close_intel_window();_close_trade_window();_close_tech_window();legacy_mode="";_nation_was_open=false
+			nation_window.hide();invasion_window.finish();nation_map_overlay.hide();_clear_nation_border();_restore_nation_map_nodes();_close_military_window();_close_personnel_window();_close_diplomacy_window();_close_intel_window();_close_trade_window();_close_tech_window();legacy_mode="";_nation_was_open=false
 			var original_compass := world_map.get_node_or_null("WorldMapUI/TurnEndCompass") as Control
 			if original_compass != null: original_compass.call("_layout_compass"); original_compass.scale=Vector2.ONE; original_compass.visible=true
 			world_map.get_node("WorldMapUI").layer=_original_ui_layer
@@ -682,6 +685,13 @@ func _process(delta: float) -> void:
 		if legacy_mode not in ["nation","nation_legacy","military","personnel","diplomacy","intel_native","trade_native","tech_native"]: legacy_mode = ""
 		if nav.menu_router != null and nav.menu_router.open_menu == &"": nav.menu_router.close_all()
 	_update_layout()
+	# An invasion is answered before anything else: it closes the other windows and holds the turn button anyway.
+	var invasion_open:bool=invasion_window.wanted()
+	if invasion_open:
+		if not legacy_mode.is_empty(): legacy_mode=""
+		if nav.menu_router.open_menu!=&"":nav.menu_router.close_all()
+		invasion_window.synchronize(_logical_size)
+	elif invasion_window.visible:invasion_window.finish()
 	_modal_open=_has_open_window()
 	_side_menu = nav.menu_router != null and nav.menu_router.open_menu in [&"diplomacy",&"intel",&"trade"] and not world_map.call("_is_domestic_tech_tree_overlay_open_mvp") and legacy_mode not in ["diplomacy","intel_native","trade_native"]
 	if legacy_mode=="nation_legacy":
@@ -763,10 +773,10 @@ func _process(delta: float) -> void:
 	if not nation_open and _nation_was_open:
 		portrait_key=""; _refresh(cid)
 	_nation_was_open=nation_open
-	for b in menus: b.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open and not tech_open
-	portrait.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open and not tech_open
-	title.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open and not tech_open;subtitle.visible=not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open and not tech_open
-	if nation_open or military_open or personnel_open or diplomacy_open or intel_open or tech_open:
+	for b in menus: b.visible=not invasion_open and not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open and not tech_open
+	portrait.visible=not invasion_open and not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open and not tech_open
+	title.visible=not invasion_open and not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open and not tech_open;subtitle.visible=not invasion_open and not nation_open and not military_open and not personnel_open and not diplomacy_open and not intel_open and not tech_open
+	if invasion_open or nation_open or military_open or personnel_open or diplomacy_open or intel_open or tech_open:
 		portrait_frame.hide()
 		for label in stat_values+stat_headers:label.hide()
 	if nation_open:
@@ -797,7 +807,7 @@ func _process(delta: float) -> void:
 	_refresh(cid)
 	if nation_open:
 		nation_window.call("synchronize",_logical_size)
-	if nation_open or military_open or personnel_open or diplomacy_open or intel_open or tech_open:
+	if invasion_open or nation_open or military_open or personnel_open or diplomacy_open or intel_open or tech_open:
 		portrait_frame.hide()
 		for label in stat_values+stat_headers:label.hide()
 func _restore_nation_map_nodes() -> void:

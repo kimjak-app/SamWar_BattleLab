@@ -20,6 +20,8 @@ var _payload: Dictionary = {}
 var _hero_controls: Dictionary = {}
 
 var _title_label: Label
+var _place_heading: Label
+var _way_label: Label
 var _city_label: Label
 var _allocation_summary_label: Label
 var _hero_list: VBoxContainer
@@ -249,11 +251,11 @@ func _build_layout() -> void:
 	_left = _group(Vector2(34, 0), Vector2(440, 1080))
 	_title_label = _text(_left, "출진", Vector2(0, 28), Vector2(400, 54), 38, IVORY, true)
 	_city_label = _text(_left, "", Vector2(2, 84), Vector2(430, 32), 20, MUTED)
-	_heading(_left, "어디로 가나", 150, 440)
+	_place_heading = _heading(_left, "어디로 가나", 150, 440)
 	_source_disc = _disc(_left, Vector2(18, 216), 72)
 	_source_label = _text(_left, "", Vector2(106, 214), Vector2(320, 42), 28, IVORY, true)
 	_source_note = _text(_left, "", Vector2(106, 254), Vector2(320, 32), 19, MUTED)
-	_text(_left, "↓", Vector2(38, 290), Vector2(40, 40), 26, GOLD)
+	_way_label = _text(_left, "↓", Vector2(38, 290), Vector2(40, 40), 26, GOLD)
 	_target_disc = _disc(_left, Vector2(18, 332), 72)
 	_target_label = _text(_left, "", Vector2(106, 330), Vector2(320, 42), 28, IVORY, true)
 	_target_note = _text(_left, "", Vector2(106, 370), Vector2(320, 32), 19, MUTED)
@@ -494,6 +496,8 @@ func _populate() -> void:
 			str(_payload.get("source_city_name", "출발 도시")),
 			str(_payload.get("target_city_name", "대상 도시")),
 		]
+	_place_heading.text = "누가 오나" if is_defense else "어디로 가나"
+	_way_label.text = "↑" if is_defense else "↓"
 	_hero_heading.text = "누가 막을까" if is_defense else "누가 나갈까"
 	_remain_caption.text = "예비 병력" if is_defense else "성에 남는 병력"
 	var source_id := str(_payload.get("source_city_id", ""))
@@ -506,6 +510,11 @@ func _populate() -> void:
 	if hud != null and hud.get("right") != null:
 		known = hud.call("intel_value", hud.get("right"), target_id, "troops")
 	_target_note.text = "%s · 병력 %s" % [_show_city(target_id, _target_disc), "?" if known == null else _count(int(known))]
+	if is_defense and hud != null and hud.get("invasion_window") != null:
+		# what the messenger said, and where the player chose to meet them
+		var window: Control = hud.get("invasion_window")
+		_target_note.text = "%s · %s" % [_show_city(target_id, _target_disc), window.call("spoken")]
+		_title_label.text = str({"sea": "바다에서 맞선다", "port": "포구에서 막는다"}.get(str(window.call("pending").get("defence", "")), "성에서 막는다"))
 	_cargo_row.visible = not is_defense
 	_unapplied_food_amount = -1
 	for spin: SpinBox in [_gold_spin, _food_spin, _salt_spin]:
@@ -521,8 +530,9 @@ func _populate() -> void:
 	var heroes: Array = _payload.get("heroes", [])
 	for index in range(heroes.size()):
 		var hero: Dictionary = heroes[index]
-		_add_hero_row(hero, index == 0)
+		_add_hero_row(hero, index == 0 or (is_defense and index < 5))
 	_focus_hero(str(heroes[0].get("hero_id", "")) if not heroes.is_empty() else "")
+	if is_defense: _fill_sensibly()
 
 
 func _add_hero_row(hero: Dictionary, default_selected: bool) -> void:

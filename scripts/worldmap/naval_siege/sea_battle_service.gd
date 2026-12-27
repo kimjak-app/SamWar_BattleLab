@@ -4,9 +4,12 @@ extends RefCounted
 ## there, each side sends what it needs when the other comes) and from the next turn his attacks over it land at once.
 ## How much of the garrison sails is the defending commander's own choice, never a fixed share. worldmap_main.gd only calls
 ## Over his own sea a general of the sea, or a hot-headed one, still meets the landing off the harbour once ("포구 막기", 07:48).
+## An enemy who comes over the sea is met where the player says ("defence" of the pending invasion): on the sea, off the harbour,
+## or at the castle.
 ## prepare / settle / block_reason; the seas held are its player state's "held_seas": {"city|city": {"owner", "from", "port_beaten"}}.
 const Router = preload("res://scripts/battle3d/battle3d_battlefield_router.gd")
 const HeroData = preload("res://scripts/battle3d/battle3d_hero_data_reader.gd")
+const UiText = preload("res://scripts/worldmap/ui/worldmap_ui_text.gd")
 const SEAS := "held_seas"
 const MIN_CREW := 20 # soldiers a ship puts to sea with
 const SEA_MIND := 1.0 # hero data battle_multipliers.naval / .land: from here a general of the sea
@@ -51,6 +54,46 @@ static func prepare(context: Dictionary, state: Dictionary, militia: bool) -> Di
 	for key in ["defender_troop_allocation", "defender_troop_composition"]: next[key] = plan.crews.duplicate()
 	next["sea_ashore"] = maxi(0, int(context.get("defender_troops", 0)) - total)
 	for key in ["defender_troops", "defender_initial_healthy_troops", "defender_total_allocated_troops"]: next[key] = total
+	return next
+
+
+static func comes_by_sea(event: Dictionary) -> bool:
+	return Router.comes_by_sea(event)
+
+
+## The defence battle's context, at sea or off the harbour when the player chose so.
+static func prepare_defence(context: Dictionary, event: Dictionary) -> Dictionary:
+	var place := str(event.get("defence", "castle"))
+	if place == "castle" or context.is_empty(): return context
+	var next := context.duplicate(true)
+	next["sea_battle"] = true
+	if place == "port": next["sea_port"] = true
+	return next if Router.profile_for(next) != "" else context
+
+
+## After an invasion of one of the player's cities, led by him or left to his officers: who holds the sea now, and the words
+## for a battle at sea. Called where the report is made, the one step both ways share; calling it again changes nothing.
+static func close_defence(result: Dictionary, state: Dictionary, report: Dictionary) -> Dictionary:
+	if str(result.get("player_side", "")) != "defender": return report
+	report = report.duplicate(true)
+	var city := str(result.get("defender_city_name", ""))
+	if city != "": # "사비을" -> "사비를"
+		var spoken := func(text: String) -> String: return text.replace(city + "을", city + UiText.particle(city, "을", "를"))
+		report["title"] = spoken.call(str(report.get("title", "")))
+		report["lines"] = Array(report.get("lines", [])).map(spoken)
+	settle(result, state)
+	if not bool(result.get("sea_battle", false)):
+		if str(result.get("winner_side", result.get("winner", ""))) == "attacker" and Router.comes_by_sea(result):
+			var seas: Dictionary = state.get(SEAS, {}).duplicate(true) if state.get(SEAS) is Dictionary else {}
+			seas[sea_key(str(result.get("attacker_city_id", "")), str(result.get("defender_city_id", "")))] = {"owner": str(result.get("attacker_owner", "")), "from": maxi(1, int(state.get("turn_number", 1)))}
+			state[SEAS] = seas # he crossed it and took the city
+		return report
+	var next := report.duplicate(true)
+	var lost := bool(result.get("sea_won", false))
+	var port := bool(result.get("sea_port", false))
+	next["title"] = ("포구 앞에서 밀려났습니다" if port else "바다를 빼앗겼습니다") if lost else ("포구를 지켜냈습니다" if port else "바다를 지켜냈습니다")
+	var line := ("적이 이제 땅을 노립니다. 성에서 맞을 준비를 해야 합니다." if lost else "적은 땅을 밟지 못하고 돌아갔습니다.") if port else ("그 바다는 이제 적의 것입니다." if lost else "그 바다는 우리 것입니다.")
+	next["lines"] = [line] + Array(report.get("lines", []))
 	return next
 
 

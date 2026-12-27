@@ -60,6 +60,7 @@ func request_new_game(faction_id: String) -> bool:
 		return false
 	_new_game_faction_id = faction_id
 	_load_requested = false
+	clear_battle_resume_snapshot() # a battle left in another game must not come back in this one
 	return true
 
 

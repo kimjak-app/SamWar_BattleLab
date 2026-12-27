@@ -329,6 +329,7 @@ func start_worldmap_context() -> void:
 	BoardProfile.battle_board = BattlefieldRouter.profile_for(context) if context is Dictionary else ""
 	BoardProfile.battle_castle = BattlefieldRouter.castle_for(context) if BoardProfile.battle_board != "" else ""
 	BoardProfile.battle_ships = BattlefieldRouter.ships_for(context) if BoardProfile.battle_board != "" else ""
+	BoardProfile.battle_defending = BattlefieldRouter.defending(context) if BoardProfile.battle_board != "" else false
 	BoardProfile.battle_fleets = BattlefieldRouter.fleets_for(context) if BoardProfile.is_naval() else {}
 	_open_lab()
 	if worldmap_context_applied():
@@ -423,12 +424,14 @@ func choose_scenario() -> void:
 func _exit_tree() -> void:
 	BoardProfile.battle_board = ""
 	BoardProfile.battle_fleets = {}
+	BoardProfile.battle_defending = false
 	BoardProfile.battle_castle = ""
 	BoardProfile.battle_ships = ""
 
 func _close_lab() -> void:
 	BoardProfile.battle_board = ""
 	BoardProfile.battle_fleets = {}
+	BoardProfile.battle_defending = false
 	BoardProfile.battle_castle = ""
 	BoardProfile.battle_ships = ""
 	if cutin_hud != null: cutin_hud.reset()

@@ -38,11 +38,13 @@ func _apply_board_start_cells() -> void:
 	var next := {"ally": 0, "enemy": 0}
 	for unit in battle.call("_get_all_unit_states_in_slot_order"):
 		if unit == null or not next.has(unit.side): continue
-		var cells: Array = terrain.start_cells.get(unit.side, [])
+		var place: String = unit.side if not BoardProfile.battle_defending else ("enemy" if unit.side == "ally" else "ally")
+		var cells: Array = terrain.start_cells.get(place, [])
 		var index: int = next[unit.side]
 		next[unit.side] = index + 1
 		if index >= cells.size(): continue
 		unit.set_grid_cell(Vector2i(int(cells[index][0]), int(cells[index][1])))
+		if BoardProfile.battle_defending or not BoardProfile.battle_fleets.is_empty(): unit.facing = _towards(terrain.start_cells, place)
 		battle.call("_sync_resumed_unit_markers_to_grid", unit)
 
 ## A worldmap battle at sea: the commanders and soldiers are the worldmap's, each on a ship of his port's country.
@@ -55,6 +57,15 @@ func _apply_fleets() -> void:
 		NavalSetup._apply_unit_type(unit, BattlefieldRouter.ship_type(str(BoardProfile.battle_fleets[unit.side]), hero, next[unit.side]))
 		next[unit.side] += 1
 	battle.set_meta(NavalSetup.META_BATTLE_TYPE, "naval")
+
+## The way from one side's start cells to the other's.
+static func _towards(start_cells: Dictionary, place: String) -> String:
+	var other := "enemy" if place == "ally" else "ally"
+	var way := Vector2.ZERO
+	for cell in start_cells[other]: way += Vector2(cell[0], cell[1]) / start_cells[other].size()
+	for cell in start_cells[place]: way -= Vector2(cell[0], cell[1]) / start_cells[place].size()
+	if absf(way.x) > absf(way.y): return "right" if way.x > 0 else "left"
+	return "down" if way.y > 0 else "up"
 
 func _skip_intro() -> void:
 	await get_tree().process_frame

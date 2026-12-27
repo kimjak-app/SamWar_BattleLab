@@ -250,6 +250,7 @@ static func _side_names(lab: Node) -> Dictionary:
 	for pair in [["ally", ours], ["enemy", "defender" if ours == "attacker" else "attacker"]]:
 		out[pair[0] + "_faction"] = str(context.get(pair[1] + "_faction_id", context.get(pair[1] + "_owner", "")))
 		var label := str(context.get(pair[1] + "_faction_display_name", ""))
+		if label.is_empty(): label = WorldMapFactionNames.label(out[pair[0] + "_faction"]) if out[pair[0] + "_faction"] != "" else "" # a defence comes without the names
 		if not label.is_empty(): out[pair[0]] = label
 	return out
 
@@ -586,7 +587,8 @@ func _draw_top(c: Control, sheet: Vector2) -> void:
 		var at := Vector2(mid + d * 459.0, 60)
 		c.draw_circle(at * k, 32.0 * k, ALLY_DEEP if ally else ENEMY_DEEP, true, -1.0, true)
 		var medal := "res://assets/ui/worldmap/crafted/crest_%s.png" % str(state.names[side + "_faction"]) # the world map's medallion
-		if ResourceLoader.exists(medal): c.draw_texture_rect(load(medal), Rect2((at - Vector2(33, 33)) * k, Vector2(66, 66) * k), false)
+		if not _large.has(medal): _large[medal] = load(medal) if ResourceLoader.exists(medal) else null # kept: a picture let go after drawing turns white
+		if _large[medal] != null: c.draw_texture_rect(_large[medal], Rect2((at - Vector2(33, 33)) * k, Vector2(66, 66) * k), false)
 		else:
 			var crest := WorldMapCrestCatalog.texture_for_faction(state.names[side + "_faction"])
 			if crest != null: c.draw_texture_rect(crest, Rect2((at - Vector2(23, 23)) * k, Vector2(46, 46) * k), false, CREAM)

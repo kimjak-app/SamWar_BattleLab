@@ -65,6 +65,7 @@ static var override := ""
 ## The board of the battle being opened ("" = none): set by the shell for one worldmap battle, cleared when it closes.
 ## An explicit request (override, argument, environment) still wins.
 static var battle_board := ""
+static var battle_defending := false # ours start on the castle's side of the battlefield
 static var battle_fleets := {} # a worldmap battle at sea: each side's ship country, {} = no such battle
 ## Whose castle stands on it: "cn", "kr", "jp"; "" = the one its terrain file names.
 static var battle_castle := ""

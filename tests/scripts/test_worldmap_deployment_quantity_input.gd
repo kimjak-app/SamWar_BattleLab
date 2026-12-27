@@ -87,6 +87,8 @@ func _run() -> void:
 	dialog.get_ok_button().pressed.emit()
 	var second: Dictionary = panel._hero_controls["h2"]
 	var second_button: Button = second.spin.get_meta("quantity_button")
+	_check(second.check.button_pressed and int(second.spin.value) > 0, "a defence starts with everyone who can stand")
+	second.check.button_pressed = false
 	_check(second_button.disabled, "unchecked commander cannot edit troops")
 	second.check.button_pressed = true
 	_check(not second_button.disabled, "selecting commander enables its quantity button")

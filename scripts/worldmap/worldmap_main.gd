@@ -6851,7 +6851,7 @@ func _confirm_defense_deployment(deployment: Dictionary) -> void:
 	battle_context["defender_troop_allocation"] = defender_troop_allocation.duplicate(true)
 	battle_context["defender_total_allocated_troops"] = int(validation.get("total_troops", 0))
 	battle_context["defender_source_city_id"] = str(deployment.get("source_city_id", ""))
-	battle_context = _prepare_t03_battle_transaction(event, battle_context, "direct")
+	battle_context = WORLDMAP_SEA_BATTLE.prepare_defence(_prepare_t03_battle_transaction(event, battle_context, "direct"), event)
 	if battle_context.is_empty():
 		_set_save_management_status("방어 전투 병참 준비 실패")
 		_refresh_left_world_status_panel()
@@ -11175,7 +11175,7 @@ func _add_t03_attacker_cargo_to_city(city_id: String, result: Dictionary) -> voi
 
 
 func _build_t03_battle_report(result: Dictionary) -> Dictionary:
-	return _ensure_t03_battle_presentation().build_report(result)
+	return WORLDMAP_SEA_BATTLE.close_defence(result, _player_state, _ensure_t03_battle_presentation().build_report(result))
 
 
 func _queue_t03_automatic_battle_report(report: Dictionary) -> void:

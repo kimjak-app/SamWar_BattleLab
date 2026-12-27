@@ -1,6 +1,6 @@
 extends RefCounted
 ## Which 3D battlefield a worldmap battle opens on. The table is data/battle3d/city_battlefields.json; nothing about a
-## battlefield lives in worldmap_main.gd. Only a manual player attack on a listed city on a desktop build is routed;
+## battlefield lives in worldmap_main.gd. Only a battle the player leads (his attack, or the defence of his city) at a listed city on a desktop build is routed;
 ## every other battle keeps the scene it always had.
 const BoardProfile = preload("res://scripts/battle3d/battle3d_board_profile.gd")
 const TABLE := "res://data/battle3d/city_battlefields.json"
@@ -15,7 +15,8 @@ static var allow_headless := false
 static func profile_for(context: Dictionary) -> String:
 	if OS.has_feature("mobile") or OS.has_feature("web"): return ""
 	if DisplayServer.get_name() == "headless" and not allow_headless: return ""
-	if str(context.get("type", "")) != "attack" or str(context.get("source", "")) != "player_attack": return ""
+	if str(context.get("type", "")) != "attack" or str(context.get("source", "")) != "player_attack":
+		if not defending(context): return ""
 	if str(context.get("mode", "")) != "manual": return ""
 	var table: Variant = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
 	if not table is Dictionary or not (table as Dictionary).get("cities") is Dictionary: return ""
@@ -49,7 +50,13 @@ static func ship_type(style: String, hero_id: String, index: int) -> String:
 
 ## The attacked city's side of castle_for / ships_for as fleets for the engine host: {"ally": style, "enemy": style}.
 static func fleets_for(context: Dictionary) -> Dictionary:
-	return {"ally": ships_for(context), "enemy": castle_for(context)} if sea_battle(context) else {}
+	if not sea_battle(context): return {}
+	return {"ally": castle_for(context), "enemy": ships_for(context)} if defending(context) else {"ally": ships_for(context), "enemy": castle_for(context)}
+
+
+## The enemy has come to a city of the player: ours stand on the castle's side.
+static func defending(context: Dictionary) -> bool:
+	return str(context.get("type", "")) == "defense" and str(context.get("source", "")) == "enemy_invasion" and str(context.get("player_side", "")) == "defender"
 
 
 ## The attacker's city and the target are joined by a sea route: they land on a beach (김작 2026-12-26). Where both a road
