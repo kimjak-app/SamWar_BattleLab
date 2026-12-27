@@ -38,8 +38,8 @@ func _run() -> void:
 
 	# 1. pairs and types
 	_expect(routes2d.size() == 18, "2D Route nodes == 18 (got %d)" % routes2d.size())
-	_expect(rules.roads.size() == 100 and rules.sea_routes.size() == 20, "3D rule data: 100 roads + 20 sea routes (0.7)")
-	_expect(routes3d.size() == 120, "3D route pairs are unique (got %d)" % routes3d.size())
+	_expect(rules.roads.size() == 100 and rules.sea_routes.size() == 27, "3D rule data: 100 roads + 27 sea routes")
+	_expect(routes3d.size() == 127, "3D route pairs are unique (got %d)" % routes3d.size())
 	for k in routes3d:
 		if routes2d.has(k):
 			_expect(routes2d[k] == routes3d[k], "route %s type 2D %s == 3D %s" % [k, routes2d[k], routes3d[k]])
@@ -63,11 +63,11 @@ func _run() -> void:
 	var sea_paths: Array = sea_v if sea_v is Array else []
 	_expect(bool(root.get("show_roads")), "3D scene: show_roads on")
 	_expect(land_paths.size() == 100, "3D land paths == 100 (got %d)" % land_paths.size())
-	_expect(sea_paths.size() == 20, "3D sea paths == 20 (got %d)" % sea_paths.size())
+	_expect(sea_paths.size() == 27, "3D sea paths == 27 (got %d)" % sea_paths.size())
 	_expect(int(stats.get("road_tris", 0)) > 0, "stats.road_tris > 0 (%d)" % int(stats.get("road_tris", 0)))
 	_expect(int(stats.get("sea_route_tris", 0)) > 0, "stats.sea_route_tris > 0 (%d)" % int(stats.get("sea_route_tris", 0)))
 	_expect(int(stats.get("road_count", -1)) == 100, "stats.road_count == 100")
-	_expect(int(stats.get("sea_route_count", -1)) == 20, "stats.sea_route_count == 20")
+	_expect(int(stats.get("sea_route_count", -1)) == 27, "stats.sea_route_count == 27")
 	_expect(root.get_node_or_null("Roads") != null, "Roads ribbon node exists")
 	_expect(root.get_node_or_null("SeaRoutes") != null, "SeaRoutes ribbon node exists")
 

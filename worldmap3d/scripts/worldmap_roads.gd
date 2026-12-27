@@ -9,6 +9,7 @@ extends RefCounted
 var paths: Array = []          # Array[PackedVector2Array] map km
 var sea_paths: Array = []      # T-WM3D-06: Array[PackedVector2Array] map km, one per sea link (same order; skipped links missing)
 var sea_links: Array = []      # the links that got a sea path (sea_paths[k] belongs to sea_links[k])
+var ports: Dictionary = {}      # city id -> Vector2 map km: a harbour away from its city; its sea routes start there
 var baked_file := ""           # PERF3: res:// path of baked_paths.json; "" = always route live (maps without one)
 var road_cells: Array = []     # PERF3: last build_paths A* output, [{link: [a, b], cells: Array[Vector2i]}]
 var sea_cells: Array = []      # PERF3: last build_sea_paths A* output, [{link, status, cells}] (status "ok" or why skipped)
@@ -77,6 +78,7 @@ func live_road_cells(geo: WorldMapGeo, city_xz: Dictionary, links: Array) -> Arr
 ## except the two cities lies over sea. A link without a nearby sea cell or a sea path is skipped with an error.
 ## Result: sea_paths[k] = [city_a, sea cells..., city_b] for sea_links[k].
 func build_sea_paths(geo: WorldMapGeo, city_xz: Dictionary, links: Array) -> void:
+	city_xz = at_ports(city_xz)
 	var entries = _baked_entries("sea_routes", section_key("sea_routes", geo, city_xz, links))
 	last_sea_source = "live" if entries == null else "baked"
 	sea_cells = live_sea_cells(geo, city_xz, links) if entries == null else entries
@@ -104,6 +106,14 @@ func build_sea_paths(geo: WorldMapGeo, city_xz: Dictionary, links: Array) -> voi
 		pts.append(city_xz[link[1]])
 		sea_paths.append(pts)
 		sea_links.append(link)
+
+## The city positions as the sea routes see them.
+func at_ports(city_xz: Dictionary) -> Dictionary:
+	if ports.is_empty():
+		return city_xz
+	var out := city_xz.duplicate()
+	out.merge(ports, true)
+	return out
 
 ## The live sea A*: one entry per link in link order; status "ok" or why the link is skipped (cells empty then).
 func live_sea_cells(geo: WorldMapGeo, city_xz: Dictionary, links: Array) -> Array:
@@ -228,12 +238,13 @@ static func section_key(section: String, geo: WorldMapGeo, city_xz: Dictionary, 
 ## The whole baked file for the current inputs (live A* for both sections). The bake tool and the freshness test use it.
 func bake_dict(geo: WorldMapGeo, city_xz: Dictionary, road_links: Array, sea_route_links: Array) -> Dictionary:
 	var rk := section_key("roads", geo, city_xz, road_links)
-	var sk := section_key("sea_routes", geo, city_xz, sea_route_links)
+	var sea_xz := at_ports(city_xz)
+	var sk := section_key("sea_routes", geo, sea_xz, sea_route_links)
 	var roads_out := []
 	for e in live_road_cells(geo, city_xz, road_links):
 		roads_out.append({"link": e.link, "cells": _cells_to_json(e.cells)})
 	var sea_out := []
-	for e in live_sea_cells(geo, city_xz, sea_route_links):
+	for e in live_sea_cells(geo, sea_xz, sea_route_links):
 		sea_out.append({"link": e.link, "status": e.status, "cells": _cells_to_json(e.cells)})
 	return {"version": BAKE_VERSION, "key": (rk + sk).sha256_text(), "roads_key": rk, "sea_routes_key": sk,
 		"roads": roads_out, "sea_routes": sea_out}

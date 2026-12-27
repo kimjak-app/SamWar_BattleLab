@@ -1126,7 +1126,7 @@ func _layout_sea_marks(root3d,delta:float,covered:bool) -> void:
 	_layout_ports(root3d,covered,far)
 	for key in sea_marks.marks:
 		var mark:Dictionary=sea_marks.marks[key]
-		mark.node.visible=not (far and mark.owner=="")
+		mark.node.visible=mark.owner!="" or not (far or mark.beside)
 		var label:Control=sea_labels.get(key)
 		if mark.owner=="" or mark.owner=="?":
 			if label!=null: label.hide()
@@ -1152,6 +1152,11 @@ func _layout_sea_marks(root3d,delta:float,covered:bool) -> void:
 		label.position=foot-Vector2((label.get_child(0).size.x+20)*.5,-4)
 		label.visible=Rect2(400,170,_logical_size.x-440,_logical_size.y-380).has_point(foot)
 
+func _port_name(root3d,id:String) -> String:
+	var own:Dictionary=root3d.rules.get("ports",{}).get(id,{})
+	var place:=str(own.get("name_ko",str(world_map.call("_format_city_name_by_id",id,"")).get_slice(" ",0)))
+	return place if place.ends_with("포") else place+" 포구"
+
 ## The harbours: a ship's medal on the shore, its city's name and colour. It is part of the castle, so a press selects the castle.
 func _layout_ports(root3d,covered:bool,far:bool) -> void:
 	for id in sea_marks.ports:
@@ -1163,7 +1168,7 @@ func _layout_ports(root3d,covered:bool,far:bool) -> void:
 			add_child(port);move_child(port,0);port_labels[id]=port
 			var plate:=Panel.new();plate.mouse_filter=MOUSE_FILTER_IGNORE;plate.add_theme_stylebox_override("panel",_box(Color("#13252f"),5));port.add_child(plate)
 			var stripe:=ColorRect.new();stripe.name="Stripe";stripe.mouse_filter=MOUSE_FILTER_IGNORE;plate.add_child(stripe)
-			_label(plate,"%s 포구"%str(world_map.call("_format_city_name_by_id",id,"")).get_slice(" ",0),Vector2(20,0),Vector2(200,26),16,true)
+			_label(plate,_port_name(root3d,id),Vector2(20,0),Vector2(200,26),16,true)
 			_art_rect(port,CRAFT+"btn_trade.png",Vector2.ZERO,Vector2(40,40))
 			var ring:=Panel.new();ring.mouse_filter=MOUSE_FILTER_IGNORE;port.add_child(ring)
 		var at:Vector3=sea_marks.ports[id]
@@ -1175,9 +1180,9 @@ func _layout_ports(root3d,covered:bool,far:bool) -> void:
 		var castle:Variant=_screen_pos(id)
 		if castle!=null: # from afar the shore and the castle are one spot: the harbour stands beside it, on the sea's side
 			var away:Vector2=foot-castle
-			var apart:=30.0 if far else 44.0
-			if away.length()<apart: foot=castle+(away.normalized() if away.length()>1.0 else Vector2(-.8,.6))*apart
-			if away.y<0.0 and foot.distance_to(castle)<apart*1.9: foot=castle+Vector2(-1.15 if away.x<=0.0 else 1.15,.25)*apart # the emblem stands above the castle
+			var apart:=28.0
+			if far and away.length()<apart: foot=castle+(away.normalized() if away.length()>1.0 else Vector2(-.8,.6))*apart
+		if not far: foot=_beside_castle_name(root3d,id,foot,side)
 		var plate:Panel=port.get_child(0)
 		var words:Label=plate.get_child(1)
 		var medal:TextureRect=port.get_child(1)
@@ -1191,12 +1196,28 @@ func _layout_ports(root3d,covered:bool,far:bool) -> void:
 			var edge:=_box(Color(0,0,0,0),40);edge.set_border_width_all(3);edge.border_color=hue.lightened(.35);edge.shadow_size=0
 			ring.add_theme_stylebox_override("panel",edge)
 		plate.visible=not far or port.is_hovered()
-		plate.position=Vector2(side*.5,side*.5-13);plate.size=Vector2(words.get_minimum_size().x+30,26)
+		var wide:=words.get_minimum_size().x+30
+		var seaward:bool=castle!=null and foot.x<castle.x-12.0 # the name runs out over the sea, not over the land
+		plate.position=Vector2(side*.5-(wide if seaward else 0.0),side*.5-13);plate.size=Vector2(wide,26)
+		words.position.x=6.0 if seaward else 24.0
 		var stripe:ColorRect=plate.get_child(0)
-		stripe.color=root3d.faction_color.get(root3d.cities[id].owner,Color("#656d6b"));stripe.position=Vector2(side*.3,24);stripe.size=Vector2(plate.size.x-side*.3,2)
+		stripe.color=root3d.faction_color.get(root3d.cities[id].owner,Color("#656d6b"));stripe.position=Vector2(0.0 if seaward else side*.3,24);stripe.size=Vector2(plate.size.x-side*.3,2)
 		port.size=Vector2(side*.5+plate.size.x if plate.visible else side,side)
 		port.position=foot-Vector2.ONE*side*.5
 		port.visible=Rect2(20,170,_logical_size.x-60,_logical_size.y-210).has_point(foot) and not Rect2(0,_logical_size.y-230,1060,230).has_point(foot) and not Rect2(_logical_size.x-280,_logical_size.y-260,280,260).has_point(foot)
+
+## A harbour under a castle's name moves out from it, the shortest way that is still water.
+func _beside_castle_name(root3d,id: String,foot: Vector2,side: float) -> Vector2:
+	var castle:Button=city_labels.get(id)
+	if castle==null or not castle.visible: return foot
+	var cover:=Rect2(castle.position,castle.size).grow(side*.5+3.0)
+	if not cover.has_point(foot): return foot
+	var ways:=[Vector2(cover.position.x,foot.y),Vector2(cover.end.x,foot.y),Vector2(foot.x,cover.position.y),Vector2(foot.x,cover.end.y)]
+	ways.sort_custom(func(a,b): return foot.distance_squared_to(a)<foot.distance_squared_to(b))
+	for way in ways:
+		var spot:Variant=Plane(Vector3.UP,0.9).intersects_ray(root3d.camera.project_ray_origin(way*_layout_scale),root3d.camera.project_ray_normal(way*_layout_scale))
+		if spot!=null and root3d.geo.height_at(Vector2(spot.x,spot.z))<=0.0: return way
+	return foot
 
 func _marker_priority(id: String,selected: String,faction: String,capital: String,e: Dictionary) -> int:
 	var hovered: Button = city_labels.get(id)

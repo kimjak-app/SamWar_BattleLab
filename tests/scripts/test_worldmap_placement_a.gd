@@ -343,7 +343,7 @@ func _check_links() -> void:
 		want[_key(pair[0], pair[1])] = "land"
 	for pair in rules.sea_routes:
 		want[_key(pair[0], pair[1])] = "sea"
-	_expect(rules.roads.size() == 100 and rules.sea_routes.size() == 20 and want.size() == 120, "3. 0.7 data: 100 land + 20 sea, 120 distinct pairs")
+	_expect(rules.roads.size() == 100 and rules.sea_routes.size() == 27 and want.size() == 127, "3. 0.7 data: 100 land + 27 sea, 127 distinct pairs")
 	var have := {}
 	var one_way: Array = []
 	var type_bad: Array = []
@@ -361,7 +361,7 @@ func _check_links() -> void:
 	_expect(one_way.is_empty(), "3. every link both ways %s" % str(one_way))
 	_expect(type_bad.is_empty(), "3. route types land / sea as the data, same both ways %s" % str(type_bad))
 	var land := want.values().filter(func(t): return t == "land").size()
-	_expect(land == 100 and want.size() - land == 20, "3. sortie graph: 100 land + 20 sea")
+	_expect(land == 100 and want.size() - land == 27, "3. sortie graph: 100 land + 27 sea")
 	_expect(RosterService.load_links().size() == 65, "3. the link table covers the 65 cities")
 	for pair in OLD_DIRECT:
 		_expect(not (_main.call("_get_city_neighbors_mvp", pair[0]) as Array).has(pair[1]) and not (_main.call("_get_city_neighbors_mvp", pair[1]) as Array).has(pair[0]),

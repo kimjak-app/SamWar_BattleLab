@@ -38,6 +38,7 @@ func _run() -> void:
 
 	# a. live build of the same inputs
 	var live := WorldMapRoads.new()
+	live.ports = roads.ports
 	var t := Time.get_ticks_msec()
 	live.build_paths(geo, marker_xz, road_links)
 	live.build_sea_paths(geo, marker_xz, sea_links_in)

@@ -10386,7 +10386,7 @@ func _get_city_tech_fishery_value(city_id: String) -> int:
 func _is_city_coastal_for_city_tech(city_id: String) -> bool:
 	var city_data := _get_city_hud_entry(city_id)
 	var city_type := str(city_data.get("type", ""))
-	return city_type.find("coastal") >= 0 or city_type.find("port") >= 0 or city_type.find("maritime") >= 0
+	return city_type.find("coastal") >= 0 or city_type.find("port") >= 0 or city_type.find("maritime") >= 0 or WorldMapCityRosterService.has_harbour(city_id)
 
 
 func _can_pay_city_tech_cost(city_id: String, tech_id: String) -> Dictionary:

@@ -81,13 +81,19 @@ func _case(end: String) -> void:
 		state["held_seas"] = {"gaeseong|sabi": {"owner": "baekje_faction", "from": 1}, "jeju|naju": {"owner": "no_such_nation", "from": 1}}
 		await _frames(60)
 		var marks: Dictionary = hud.sea_marks.marks
-		_expect(marks.size() == 20 and marks["gaeseong|sabi"].owner == "baekje_faction" and marks["jeju|naju"].owner == "", tag + "the sea is marked for its holder, a dead nation holds none")
+		_expect(marks.size() == 27 and marks["gaeseong|sabi"].owner == "baekje_faction" and marks["jeju|naju"].owner == "", tag + "the sea is marked for its holder, a dead nation holds none")
 		_expect(marks["gaeseong|sabi"].node.get_children().filter(func(n): return n.has_meta("ship")).size() == 2 and marks["jeju|naju"].node.get_child_count() == 1, tag + "ships for a held sea, a rose for nobody's")
 		for key in marks: _expect(hud.host.get("adapter").root3d.geo.height_at(marks[key].at) <= 0.0, tag + key + " is marked on water")
 		var coast := {}
 		for key in marks:
 			for id in marks[key].cities: coast[id] = true
-		_expect(hud.sea_marks.ports.size() == coast.size() and coast.size() == 18, tag + "every city with a sea route shows its harbour (%d)" % hud.sea_marks.ports.size())
+		_expect(hud.sea_marks.ports.size() == coast.size() and coast.size() == 22, tag + "every city with a sea route shows its harbour (%d)" % hud.sea_marks.ports.size())
+		for one in hud.sea_marks.ports:
+			for two in hud.sea_marks.ports: _expect(one == two or hud.sea_marks.ports[one].distance_to(hud.sea_marks.ports[two]) > 15.0, tag + "%s and %s have harbours of their own" % [one, two])
+		for id in coast: _expect(bool(map.call("_is_city_coastal_for_city_tech", id)), tag + "%s has a harbour and can build ships" % id)
+		_expect(not bool(map.call("_is_city_coastal_for_city_tech", "luoyang")), tag + "an inland city has none")
+		_expect((map.call("_get_city_neighbors_mvp", "sabi") as Array).has("pengcheng") and hud.port_labels["pengcheng"].get_child(0).get_child(1).text == "등주 포구", tag + "Shandong's harbour is Pengcheng's and reaches Sabi")
+		_expect(hud.port_labels["gyeongju"].get_child(0).get_child(1).text == "부산포", tag + "Busan is Gyeongju's harbour")
 		hud.port_labels["naju"].pressed.emit()
 		await _frames(4)
 		_expect(map.get("selected_city_marker").city_id == "naju", tag + "pressing a harbour selects its castle")

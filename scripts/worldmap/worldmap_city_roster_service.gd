@@ -5,7 +5,7 @@ extends RefCounted
 ## get a logical 2D marker built here (a copy of an existing marker), so 3D clicks, the HUD and turn code see them
 ## the same way. The 2D map itself is hidden by the 3D HUD; positions are a least-squares fit of the 13 scene markers.
 ## Queue 46 (PLACEMENT_A + 0.7 roads): every marker — the 13 scene markers too — gets its links from the same 0.7 rule
-## data the 3D roads are drawn from (100 roads as "land", 20 sea routes as "sea"), both directions. The scene's v2.4
+## data the 3D roads are drawn from (100 roads as "land", the sea routes as "sea"), both directions. The scene's v2.4
 ## neighbors / route types (18 links, e.g. 상도–평양, 상도–업성) are replaced, so sortie, AI, battle context, trade
 ## and supply all read the 0.7 graph, and the route type of every linked pair is explicit (e.g. 오사카–히로시마 is
 ## land, no naval research; 사비–개성 is sea).
@@ -13,6 +13,9 @@ extends RefCounted
 const RULE_DATA_PATH := "res://worldmap3d/maps/eastasia/rule_data_eastasia.json"
 const MARKERS_PATH := "res://worldmap3d/maps/eastasia/markers.json"
 const REGION_ID_BY_STYLE := {"kr": "region.korean_peninsula", "cn": "region.china_mainland", "jp": "region.japanese_archipelago"}
+
+
+static var _harbours := {}
 
 
 static func add_missing_city_markers(city_layer: Node, city_hud_data: Dictionary) -> Array[String]:
@@ -65,6 +68,15 @@ static func _apply_links(marker: WorldMapCityMarker, city_links: Dictionary) -> 
 ## The gameplay link table: city id -> {neighbor id: "land" | "sea"}, symmetric (both directions of every pair).
 static func load_links() -> Dictionary:
 	return _links_by_city(_load_json(RULE_DATA_PATH))
+
+
+## A city with a sea route has a harbour, whatever its type is called: it can build ships (사비, 개성, 나주 could not).
+static func has_harbour(city_id: String) -> bool:
+	if _harbours.is_empty():
+		for pair in _load_json(RULE_DATA_PATH).get("sea_routes", []):
+			_harbours[str(pair[0])] = true
+			_harbours[str(pair[1])] = true
+	return _harbours.has(city_id)
 
 
 static func _links_by_city(rules: Dictionary) -> Dictionary:

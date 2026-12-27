@@ -150,7 +150,7 @@ func _check_roads() -> void:
 		land[_key(pair[0], pair[1])] = true
 	for pair in _rules.sea_routes:
 		sea[_key(pair[0], pair[1])] = true
-	_expect(land.size() == 100 and sea.size() == 20, "3. 100 land roads + 20 sea routes (%d / %d)" % [land.size(), sea.size()])
+	_expect(land.size() == 100 and sea.size() == 27, "3. 100 land roads + 27 sea routes (%d / %d)" % [land.size(), sea.size()])
 	# A new game has no warship research: a pair that is not a naval route is open to a non-naval sortie.
 	for pair in PROMOTED_LAND:
 		var k := _key(pair[0], pair[1])

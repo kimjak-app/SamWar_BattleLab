@@ -1,5 +1,5 @@
 {
- "_comment": "EASTWAR 동아시아 월드맵 v2.2 — 규칙 데이터(실제 13개 도시, tools/city_table.json 기준). owner \"\" = 중립. factions[].realm = 참고용 국경 그룹(map_config territory.border_group = \"realm\"일 때만 사용; 기본 \"owner\"). 색은 map_config territory.faction_palette(지도 팔레트)가 우선, 없으면 여기 color. v3.0(큐 39, CITIES65 0.7): 65개 성. 새 52개는 owner \"\" = 빈 성(정식 상태), 병력 0. building_style = 성 건물 양식(kr/cn/jp). roads 100 / sea_routes 20 = 0.7 그대로(건업–강동·오사카–히로시마·큐슈–가고시마는 육로).",
+ "_comment": "EASTWAR 동아시아 월드맵 v2.2 — 규칙 데이터(실제 13개 도시, tools/city_table.json 기준). owner \"\" = 중립. factions[].realm = 참고용 국경 그룹(map_config territory.border_group = \"realm\"일 때만 사용; 기본 \"owner\"). 색은 map_config territory.faction_palette(지도 팔레트)가 우선, 없으면 여기 color. v3.0(큐 39, CITIES65 0.7): 65개 성. 새 52개는 owner \"\" = 빈 성(정식 상태), 병력 0. building_style = 성 건물 양식(kr/cn/jp). roads 100 / sea_routes 20 = 0.7 그대로(건업–강동·오사카–히로시마·큐슈–가고시마는 육로). 12-27 (김작 11:06): 중국–한반도 뱃길 6개 추가(산동 등주–평양·개성·사비, 강동–개성, 요동–평양, 요동–등주). ports = 성에서 떨어진 포구 자리(등주는 팽성, 부산포는 경주 소속). 11:12 부산포–히젠 추가. port_marks = 포구 표시가 서는 물 위 자리(km, 김작 11:40).",
  "version": 5,
  "factions": [
   {
@@ -1293,6 +1293,141 @@
   [
    "jiangdong",
    "yangzhou"
+  ],
+  [
+   "pengcheng",
+   "pyeongyang"
+  ],
+  [
+   "pengcheng",
+   "gaeseong"
+  ],
+  [
+   "pengcheng",
+   "sabi"
+  ],
+  [
+   "jiangdong",
+   "gaeseong"
+  ],
+  [
+   "liaodong",
+   "pyeongyang"
+  ],
+  [
+   "liaodong",
+   "pengcheng"
+  ],
+  [
+   "gyeongju",
+   "hizen"
   ]
- ]
+ ],
+ "ports": {
+  "pengcheng": {
+   "name_ko": "등주",
+   "x_km": 321.0,
+   "z_km": -381.0
+  },
+  "gyeongju": {
+   "name_ko": "부산포",
+   "x_km": 1117.0,
+   "z_km": 31.0
+  },
+  "liaodong": {
+   "name_ko": "요동",
+   "x_km": 546.0,
+   "z_km": -635.0
+  }
+ },
+ "port_marks": {
+  "bungo": [
+   1420.8,
+   185.9
+  ],
+  "edo": [
+   2164.3,
+   -213.2
+  ],
+  "gaeseong": [
+   762.4,
+   -284.6
+  ],
+  "gyeongju": [
+   1117.3,
+   30.9
+  ],
+  "hiroshima": [
+   1367.0,
+   -35.7
+  ],
+  "hitachi": [
+   2260.6,
+   -378.6
+  ],
+  "hizen": [
+   1216.0,
+   163.0
+  ],
+  "jeju": [
+   817.0,
+   230.0
+  ],
+  "jiangdong": [
+   328.8,
+   255.7
+  ],
+  "jianye": [
+   219.6,
+   211.6
+  ],
+  "jinju": [
+   984.8,
+   107.2
+  ],
+  "kagoshima": [
+   1244.1,
+   436.4
+  ],
+  "kyushu": [
+   1253.8,
+   275.0
+  ],
+  "liaodong": [
+   552.8,
+   -602.6
+  ],
+  "nagoya": [
+   1884.9,
+   -105.6
+  ],
+  "naju": [
+   785.7,
+   9.2
+  ],
+  "osaka": [
+   1741.1,
+   -49.4
+  ],
+  "pengcheng": [
+   339.2,
+   -398.7
+  ],
+  "pyeongyang": [
+   662.8,
+   -526.3
+  ],
+  "sabi": [
+   792.9,
+   -108.8
+  ],
+  "tosa": [
+   1593.4,
+   131.3
+  ],
+  "yangzhou": [
+   288.7,
+   237.3
+  ]
+ }
 }

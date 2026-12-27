@@ -103,6 +103,8 @@ func _ready() -> void:
 	for cid in md.markers:
 		marker_def[cid] = md.markers[cid]
 		marker_xz[cid] = Vector2(float(md.markers[cid].x_km), float(md.markers[cid].z_km))
+	for cid in rules.get("ports", {}):
+		roads.ports[cid] = Vector2(float(rules.ports[cid].x_km), float(rules.ports[cid].z_km))
 	regions.load_tables(cfg.regions_path, faction_rows, String(cfg.territory.get("border_group", "owner")), pal)
 	var owners := {}
 	for cid in cities:
