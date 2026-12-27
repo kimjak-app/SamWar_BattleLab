@@ -18,6 +18,7 @@ const FARTHEST := 84.0
 
 var root3d = null
 var marks := {} # "a|b" -> {"at": Vector2 map km, "node": Node3D, "owner": String, "cities": [a, b]}
+var ports := {} # city id -> Vector3, where its harbour meets the water
 var _materials := {}
 
 
@@ -27,12 +28,27 @@ func build(root) -> void:
 	var placed: Array[Vector2] = []
 	for index in root3d.roads.sea_paths.size():
 		var link: Array = root3d.roads.sea_links[index]
-		var spot := _spot(root3d.roads.sea_paths[index], placed)
+		var path: PackedVector2Array = root3d.roads.sea_paths[index]
+		var back := path.duplicate()
+		back.reverse()
+		if not ports.has(str(link[0])): ports[str(link[0])] = _shore(path)
+		if not ports.has(str(link[1])): ports[str(link[1])] = _shore(back)
+		var spot := _spot(path, placed)
 		placed.append(spot)
 		var holder := Node3D.new()
 		holder.position = Vector3(spot.x, LEVEL, spot.y)
 		add_child(holder)
 		marks[Sea.sea_key(str(link[0]), str(link[1]))] = {"at": spot, "node": holder, "owner": "?", "cities": [str(link[0]), str(link[1])]}
+
+
+## The harbour belongs to its castle (김작 2026-12-26 19:50): the shore where the city's first sea route begins.
+func _shore(path: PackedVector2Array) -> Vector3:
+	var shore := path[1]
+	for step in 24: # from the first water back towards the city, as far as it stays water
+		var at := path[1].lerp(path[0], step / 24.0)
+		if root3d.geo.height_at(at) > 0.0: break
+		shore = at
+	return Vector3(shore.x, LEVEL, shore.y)
 
 
 ## The middle part of the route, on the most open water, away from the other marks.

@@ -50,6 +50,7 @@ var legacy_mode := ""
 var invasion_window: Control
 var sea_marks: Node3D # whose sea it is (map3d/worldmap_sea_marks.gd)
 var sea_labels := {} # sea key -> Control
+var port_labels := {} # city id -> Button on its harbour
 var _sea_slot := 1.0
 var active := false
 var ticker := 0.0
@@ -1122,6 +1123,7 @@ func _layout_sea_marks(root3d,delta:float,covered:bool) -> void:
 		sea_marks.synchronize(world_map.get("_player_state"),func(id): return world_map.call("_get_city_owner_id_for_battle_context",id),living)
 	var far:=_far_view()
 	sea_marks.visible=not covered
+	_layout_ports(root3d,covered,far)
 	for key in sea_marks.marks:
 		var mark:Dictionary=sea_marks.marks[key]
 		mark.node.visible=not (far and mark.owner=="")
@@ -1149,6 +1151,52 @@ func _layout_sea_marks(root3d,delta:float,covered:bool) -> void:
 		var foot:Vector2=cam.unproject_position(at+Vector3(0,0,mark.node.scale.x*1.1))/_layout_scale
 		label.position=foot-Vector2((label.get_child(0).size.x+20)*.5,-4)
 		label.visible=Rect2(400,170,_logical_size.x-440,_logical_size.y-380).has_point(foot)
+
+## The harbours: a ship's medal on the shore, its city's name and colour. It is part of the castle, so a press selects the castle.
+func _layout_ports(root3d,covered:bool,far:bool) -> void:
+	for id in sea_marks.ports:
+		var port:Button=port_labels.get(id)
+		if port==null:
+			port=Button.new();port.set_meta("sfx_silent",true);port.focus_mode=FOCUS_NONE
+			for state in ["normal","hover","pressed"]: port.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+			port.pressed.connect(_select_city.bind(id))
+			add_child(port);move_child(port,0);port_labels[id]=port
+			var plate:=Panel.new();plate.mouse_filter=MOUSE_FILTER_IGNORE;plate.add_theme_stylebox_override("panel",_box(Color("#13252f"),5));port.add_child(plate)
+			var stripe:=ColorRect.new();stripe.name="Stripe";stripe.mouse_filter=MOUSE_FILTER_IGNORE;plate.add_child(stripe)
+			_label(plate,"%s 포구"%str(world_map.call("_format_city_name_by_id",id,"")).get_slice(" ",0),Vector2(20,0),Vector2(200,26),16,true)
+			_art_rect(port,CRAFT+"btn_trade.png",Vector2.ZERO,Vector2(40,40))
+			var ring:=Panel.new();ring.mouse_filter=MOUSE_FILTER_IGNORE;port.add_child(ring)
+		var at:Vector3=sea_marks.ports[id]
+		port.visible=not covered and not _modal_open and not root3d.camera.is_position_behind(at)
+		if not port.visible: continue
+		var foot:Vector2=root3d.camera.unproject_position(at)/_layout_scale
+		var held:bool=str(root3d.cities[id].owner)!=""
+		var side:=26.0 if far else 40.0
+		var castle:Variant=_screen_pos(id)
+		if castle!=null: # from afar the shore and the castle are one spot: the harbour stands beside it, on the sea's side
+			var away:Vector2=foot-castle
+			var apart:=30.0 if far else 44.0
+			if away.length()<apart: foot=castle+(away.normalized() if away.length()>1.0 else Vector2(-.8,.6))*apart
+			if away.y<0.0 and foot.distance_to(castle)<apart*1.9: foot=castle+Vector2(-1.15 if away.x<=0.0 else 1.15,.25)*apart # the emblem stands above the castle
+		var plate:Panel=port.get_child(0)
+		var words:Label=plate.get_child(1)
+		var medal:TextureRect=port.get_child(1)
+		medal.size=Vector2.ONE*side
+		medal.modulate=Color(1.35,1.35,1.3) if held else Color(.85,.87,.88)
+		var ring:Panel=port.get_child(2)
+		ring.size=Vector2.ONE*side
+		var hue:Color=root3d.faction_color.get(root3d.cities[id].owner,Color("#8b9391"))
+		if ring.get_meta("hue",Color.TRANSPARENT)!=hue:
+			ring.set_meta("hue",hue)
+			var edge:=_box(Color(0,0,0,0),40);edge.set_border_width_all(3);edge.border_color=hue.lightened(.35);edge.shadow_size=0
+			ring.add_theme_stylebox_override("panel",edge)
+		plate.visible=not far or port.is_hovered()
+		plate.position=Vector2(side*.5,side*.5-13);plate.size=Vector2(words.get_minimum_size().x+30,26)
+		var stripe:ColorRect=plate.get_child(0)
+		stripe.color=root3d.faction_color.get(root3d.cities[id].owner,Color("#656d6b"));stripe.position=Vector2(side*.3,24);stripe.size=Vector2(plate.size.x-side*.3,2)
+		port.size=Vector2(side*.5+plate.size.x if plate.visible else side,side)
+		port.position=foot-Vector2.ONE*side*.5
+		port.visible=Rect2(20,170,_logical_size.x-60,_logical_size.y-210).has_point(foot) and not Rect2(0,_logical_size.y-230,1060,230).has_point(foot) and not Rect2(_logical_size.x-280,_logical_size.y-260,280,260).has_point(foot)
 
 func _marker_priority(id: String,selected: String,faction: String,capital: String,e: Dictionary) -> int:
 	var hovered: Button = city_labels.get(id)

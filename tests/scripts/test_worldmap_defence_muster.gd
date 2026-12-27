@@ -84,6 +84,13 @@ func _case(end: String) -> void:
 		_expect(marks.size() == 20 and marks["gaeseong|sabi"].owner == "baekje_faction" and marks["jeju|naju"].owner == "", tag + "the sea is marked for its holder, a dead nation holds none")
 		_expect(marks["gaeseong|sabi"].node.get_children().filter(func(n): return n.has_meta("ship")).size() == 2 and marks["jeju|naju"].node.get_child_count() == 1, tag + "ships for a held sea, a rose for nobody's")
 		for key in marks: _expect(hud.host.get("adapter").root3d.geo.height_at(marks[key].at) <= 0.0, tag + key + " is marked on water")
+		var coast := {}
+		for key in marks:
+			for id in marks[key].cities: coast[id] = true
+		_expect(hud.sea_marks.ports.size() == coast.size() and coast.size() == 18, tag + "every city with a sea route shows its harbour (%d)" % hud.sea_marks.ports.size())
+		hud.port_labels["naju"].pressed.emit()
+		await _frames(4)
+		_expect(map.get("selected_city_marker").city_id == "naju", tag + "pressing a harbour selects its castle")
 		state["held_seas"] = {}
 	var before := _heroes("hanseong").duplicate()
 	map.call("_create_pending_invasion_event_mvp", "gaeseong", "sabi")
