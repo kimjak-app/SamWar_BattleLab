@@ -162,7 +162,8 @@ func _check_layout_data() -> void:
 
 func _check_drawn_city(ctl: Node, worldmap: Node, city_id: String) -> void:
 	var coastal := bool(worldmap.call("_is_city_coastal_for_city_tech", city_id))
-	_expect(coastal == (city_id == "kyoto"), "%s coastal (main) = %s" % [city_id, str(coastal)])
+	# kyoto by its type; a city with a harbour on the map counts too (김작 2026-12-27)
+	_expect(coastal == (city_id in ["kyoto", "pyeongyang", "jianye", "edo"]), "%s coastal (main) = %s" % [city_id, str(coastal)])
 	var canvas: Control = ctl.call("get_canvas")
 	var drawn: Array = ctl.call("get_drawn_items")
 	_expect(canvas.visible and not (ctl.call("get_placeholder") as Label).visible, "%s draws the canvas" % city_id)
