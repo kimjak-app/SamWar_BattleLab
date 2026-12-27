@@ -296,6 +296,7 @@ jobs:
             tests/scripts/test_battle3d_facing_arrows.gd
             tests/scripts/test_battle3d_panel_drag.gd
             tests/scripts/test_battle3d_cutin_result_toast.gd
+            tests/scripts/test_battle3d_face_cutin.gd
             tests/scripts/test_battle_roster_ready_icon.gd
             tests/scripts/test_battle3d_movement_parity.gd
             tests/scripts/test_battle3d_modes.gd

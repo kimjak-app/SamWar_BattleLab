@@ -13,6 +13,8 @@ const STREAMS := {
 	"cavalry_move": [["res://assets/audio/sfx/cavalry_move_1.wav", -3.4], ["res://assets/audio/sfx/cavalry_move_2.wav", -4.7], ["res://assets/audio/sfx/cavalry_move_3.wav", -3.2]],
 	"city_select": [["res://assets/audio/sfx/city_select.wav", -13.0]],
 	"confusion": [["res://assets/audio/sfx/confusion_1.wav", 1.3]],
+	"cutin_in": [["res://assets/audio/sfx/cutin_in.wav", -1.0]],
+	"cutin_out": [["res://assets/audio/sfx/cutin_out.wav", 0.0]],
 	"defeat": [["res://assets/audio/sfx/defeat.wav", -4.3]],
 	"diplomacy": [["res://assets/audio/sfx/diplomacy.wav", -6.5]],
 	"failure": [["res://assets/audio/sfx/failure.wav", -6.9]],
@@ -49,7 +51,7 @@ const SAME_AS := {
 const PACK_DIRS := ["res://sound_pack", "exe://sound_pack"]
 
 # Fighting sounds of the 2D battle engine. A 3D battle shows the same action later, so it plays its own and these rest.
-const ENGINE_ACTIONS := ["infantry_attack", "cavalry_attack", "archer_volley", "gunner_volley", "melee_hit", "shield_block", "infantry_move", "cavalry_move"]
+const ENGINE_ACTIONS := ["infantry_attack", "cavalry_attack", "archer_volley", "gunner_volley", "melee_hit", "shield_block", "infantry_move", "cavalry_move", "skill"]
 const OFTEN := ["infantry_attack", "cavalry_attack", "archer_volley", "gunner_volley", "melee_hit", "arrow_hit", "bullet_hit", "shield_block", "infantry_move", "cavalry_move"]
 const ONCE := ["skill", "round_start", "reinforcement", "battle_shout", "unit_rout"]   # two screens may announce the same one
 const PACK_ONLY := ["battle_shout"]   # quiet without the private folder

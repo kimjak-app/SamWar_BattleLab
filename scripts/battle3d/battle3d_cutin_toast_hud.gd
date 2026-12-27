@@ -48,6 +48,8 @@ const SKILL_MIN_HEIGHT := 320.0
 const SKILL_INSET := 24.0
 const SKILL_NAME_HEIGHT := 96.0
 const SKILL_NAME_BOTTOM := 22.0
+const FaceCutin := preload("res://scripts/battle3d/battle3d_face_cutin.gd")
+var face_cutin # battle3d_face_cutin.gd: the cut-in of a general without a video
 var cutin_overlay: CanvasLayer
 var presentation # HeroCutinPresentation
 var round_root: Control
@@ -85,6 +87,9 @@ func _ready() -> void:
 	presentation = get_node("HeroCutinOverlay/HeroCutinViewport/HeroCutinPresentation")
 	presentation.cutin_finished.connect(func(): cutin_tween_done = true)
 	cutin_overlay.visible = false
+	face_cutin = FaceCutin.new()
+	face_cutin.name = "FaceCutin"
+	add_child(face_cutin)
 	round_root = get_node("ToastLayer/RoundToastRoot")
 	round_image = round_root.get_node("RoundToastImage")
 	round_label = round_root.get_node("RoundToastLabel")
@@ -155,8 +160,18 @@ func play_cutin(entry: Dictionary, speed: float) -> bool:
 	cutins_played.append({"hero_id":entry.get("hero_id", ""), "skill_id":entry.get("skill_id", ""), "video":entry.get("video_path", ""), "title":entry.get("skill_title_texture_path", ""), "speed":speed})
 	return true
 
+func play_face_cutin(hero_id: String, skill_id: String, hero_name: String, skill_name: String, enemy: bool) -> bool:
+	# A general without a video: the portrait cuts across the screen, says the line and strikes. False without a picture or a line.
+	if not face_cutin.play(hero_id, hero_name, skill_name, enemy): return false
+	cutin_playing = true
+	cutin_tween_done = false
+	cutin_started_msec = Time.get_ticks_msec()
+	cutins_played.append({"hero_id":hero_id, "skill_id":skill_id, "video":"", "title":skill_name, "face":true})
+	return true
+
 func end_cutin() -> void:
-	if cutin_playing: presentation.stop_cutin()
+	if cutin_playing and face_cutin.playing: face_cutin.stop()
+	elif cutin_playing: presentation.stop_cutin()
 	cutin_playing = false
 	cutin_tween_done = false
 	cutin_overlay.visible = false
@@ -169,6 +184,7 @@ func cutin_schedule_done() -> bool:
 	# tween: it is fed the frame's delta the moment it is made (the length of the frame before) and the next frame's
 	# (which holds the video load and configure done before the stamp), so its cutin_finished comes up to ~0.2 s
 	# early on the wall clock. The schedule length is not changed; the 3D only does not end the cut-in before it.
+	if face_cutin.playing: return face_cutin.finished()
 	return cutin_tween_done and cutin_seconds() >= float(presentation.full_video_duration)
 
 # --- unique-skill still toast (no cut-in video) -----------------------------

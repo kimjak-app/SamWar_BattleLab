@@ -1772,6 +1772,7 @@ func _present_skill_event(event: Dictionary) -> void:
 	if hud_cutin_enabled and event.kind == "skill_cast":
 		hud_skill_casts.append(event.duplicate(true))
 		hud_cutin_hold = true
+	elif event.kind == "skill_cast": _sound("skill") # no cut-in here to strike it
 	if presenting_enemy_skill: enemy_skill_presentations.append(event.duplicate(true))
 	else: skill_presentations.append(event.duplicate(true))
 	match event.kind:

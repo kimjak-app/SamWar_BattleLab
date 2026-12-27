@@ -37,6 +37,7 @@ func run() -> void:
 	root.size = Vector2i(1920, 1080)
 	hud = h.shell.cutin_hud
 	var Registry = load("res://scripts/ui/cutin/korea_mvp_hero_cutin_registry.gd")
+	var FaceCutin = load("res://scripts/battle3d/battle3d_face_cutin.gd") # loaded here: autoload names are not known when this script compiles
 	var Reader = load("res://scripts/battle3d/battle3d_cutin_reader.gd")
 	h.expect(hud.get_node("HeroCutinOverlay").layer == 9 and hud.get_node("ToastLayer").layer == 8 and not hud.cutin_overlay.visible, "cut-in layer 9, toasts layer 8 (under the shell's 10), hidden at start")
 	await h.press_scenario(self, "default")
@@ -191,7 +192,7 @@ func run() -> void:
 			if not lab.hud_cutin_hold: lock_bad += 1
 			if not lab._presentation_busy(): auto_wait_bad += 1
 		if was_playing and not playing: probe_open = false
-		if was_playing and not playing: cutin_spans.append([h.shell.cutin_log[-1].caster, cut_start, frames, (Time.get_ticks_msec() - cut_msec) / 1000.0])
+		if was_playing and not playing: cutin_spans.append([h.shell.cutin_log[-1].caster, cut_start, frames, (Time.get_ticks_msec() - cut_msec) / 1000.0, h.shell.cutin_log[-1].route == "face"])
 		was_playing = playing
 		if result_frame < 0 and not lab.battle_result.is_empty(): result_frame = frames
 		if hud.ending_playing and (lab.hud_cutin_hold or hud.cutin_playing): ending_during_cutin += 1
@@ -207,8 +208,8 @@ func run() -> void:
 	h.expect(log_casts.size() >= 1 and shell_casts == log_casts, "every engine skill_cast got one cut-in or still toast, in the engine's order (%d) %s / %s" % [log_casts.size(), shell_casts, log_casts])
 	h.expect(hold_violations.is_empty() and lock_bad == 0 and auto_wait_bad == 0, "while a cut-in played: no skill event presented (%s), lab held and busy every frame (%d / %d)" % [hold_violations.slice(0, 5), lock_bad, auto_wait_bad])
 	h.expect(lab.hud_held_skill_events.is_empty() and not lab.hud_cutin_hold, "after the battle: nothing left held")
-	h.expect(cutin_spans.size() >= 1 and cutin_spans.all(func(c): return c[3] >= 4.0 - CUTIN_SPAN_TOLERANCE_SEC), "at speed x%s every 3D cut-in lasts at least 4.0 s minus %.2f s measurement tolerance in real seconds (decision 3) %s" % [lab.SPEED_STEPS[lab.speed_index], CUTIN_SPAN_TOLERANCE_SEC, cutin_spans.map(func(c): return c[3])])
-	h.expect(ending_during_cutin == 0 and cutin_spans.size() == h.shell.cutin_log.filter(func(c): return c.route == "video").size(), "the ending waits for the last cut-in: every video cut-in ended before it (%d frames overlapped)" % ending_during_cutin)
+	h.expect(cutin_spans.size() >= 1 and cutin_spans.all(func(c): return c[3] >= (float(FaceCutin.DURATION) if c[4] else 4.0) - CUTIN_SPAN_TOLERANCE_SEC), "at speed x%s every 3D cut-in lasts at least 4.0 s minus %.2f s measurement tolerance in real seconds (decision 3) %s" % [lab.SPEED_STEPS[lab.speed_index], CUTIN_SPAN_TOLERANCE_SEC, cutin_spans.map(func(c): return c[3])])
+	h.expect(ending_during_cutin == 0 and cutin_spans.size() == h.shell.cutin_log.filter(func(c): return c.route in ["video", "face"]).size(), "the ending waits for the last cut-in: every video cut-in ended before it (%d frames overlapped)" % ending_during_cutin)
 	h.expect(ending_seen and ending_frame >= result_frame and panel_frame > ending_frame and hud.endings_played.size() == 1 and hud.endings_played[0].state == "victory",
 		"ending video after the result (frame %d >= %d), result panel after it (%d) %s" % [ending_frame, result_frame, panel_frame, hud.endings_played])
 	var tags: Array = hud.toasts_played.map(func(t): return t.tag)

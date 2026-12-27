@@ -121,7 +121,7 @@ var arrival_cursor := 0
 var toasted_arrival_rounds := {}
 var pulsed_side := "" # block 6a: the turn side the roster banner last pulsed for
 var ending_started := false
-var cutin_log: Array = [] # per cast: {caster, skill_id, route ("video"/"still"), owner}
+var cutin_log: Array = [] # per cast: {caster, skill_id, route ("video"/"face"/"still"), owner}
 # HUD block 4-3: the camera centres the acting ally in the screen area the HUD leaves free, once per ally turn
 # (round + unit), with a short ease. Not during auto, a cut-in, the enemy turn or its replay; the player's own camera
 # input (WASD/arrows, Q/E, Home, wheel, middle drag) stops it for that turn. Enemy turns are not followed.
@@ -700,14 +700,16 @@ func _refresh_cutin_toasts() -> void:
 
 func _start_cutin(cast: Dictionary) -> void:
 	# The 2D _play_committed_hero_cutin route: caster and skill owner must be the same hero; the registry entry's
-	# video when there is one, else the still toast (released at once, like the 2D toast that does not block).
+	# video when there is one, else the general's face cut-in, else the still toast (released at once, like the 2D toast that does not block).
 	var skill: Dictionary = lab.hud_unique_skill(cast.caster_id)
 	var caster_hero: String = CutinReader.canonical_hero(lab.hud_hero_id(cast.caster_id))
 	var skill_owner: String = CutinReader.canonical_hero(str(skill.get("hero_id", lab.hud_hero_id(cast.caster_id))))
 	var entry: Dictionary = CutinReader.entry_for(skill_owner, cast.skill_id) if skill_owner == caster_hero else {}
 	var route := "video" if not entry.is_empty() and cutin_hud.play_cutin(entry, 1.0 / Engine.time_scale) else "still"
+	if route == "still" and skill_owner == caster_hero and cutin_hud.play_face_cutin(skill_owner, cast.skill_id, lab.hud_display_name(cast.caster_id), str(skill.get("name", "고유특기")), cast.get("side", "") == "enemy"): route = "face"
 	cutin_log.append({"caster":cast.caster_id, "skill_id":cast.skill_id, "route":route, "owner":skill_owner, "caster_hero":caster_hero})
-	if route == "video": return
+	if route != "still": return
+	GameAudio.play_sfx("skill", true)
 	var image := CutinReader.fallback_image(skill_owner, cast.skill_id)
 	cutin_hud.show_still_toast(load(image) if image != "" else null, str(skill.get("toast_text", "%s!" % str(skill.get("name", "고유특기")))), cast.get("side", "") == "enemy")
 	lab.hud_release_cutin_hold()
