@@ -221,6 +221,10 @@ func play_sfx(event_id: String, from_stage := false) -> void:
 			if not voice.playing:
 				chosen = voice
 				break
+		if chosen == null and event_id not in OFTEN:   # all are busy: the oldest of the many fighting sounds makes room
+			for voice in _voices:
+				if str(voice.get_meta("event", "")) in OFTEN and (chosen == null or voice.get_playback_position() > chosen.get_playback_position()):
+					chosen = voice
 	if chosen == null:
 		return
 	_last_played[event_id] = now
@@ -233,6 +237,7 @@ func play_sfx(event_id: String, from_stage := false) -> void:
 	chosen.stream = takes[take][0]
 	chosen.volume_db = takes[take][1]
 	chosen.pitch_scale = _rng.randf_range(0.96, 1.04) if event_id in OFTEN or event_id == "ui_click" else 1.0
+	chosen.set_meta("event", event_id)
 	chosen.play()
 	played.emit(event_id)
 

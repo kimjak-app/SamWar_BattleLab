@@ -68,6 +68,19 @@ func _run() -> void:
 		if int(audio._last_take["melee_hit"]) == before: again += 1
 		before = int(audio._last_take["melee_hit"])
 	_check(again == 0, "takes change")
+	# all twelve voices busy with fighting: the cut-in is still heard, one more hit is not, and nothing important is cut
+	audio.play_sfx("victory")
+	audio.play_sfx("turn_end")
+	for index in 11: audio.play_sfx("infantry_move" if index % 2 == 0 else "archer_volley", true)
+	heard.clear()
+	audio.play_sfx("melee_hit", true)
+	_check(heard == [], "a full battle takes no more hits")
+	audio.play_sfx("cutin_in", true)
+	audio.play_sfx("skill_strike", true)
+	_check(heard == ["cutin_in", "skill_strike"], "a full battle still plays the cut-in %s" % str(heard))
+	var held: Array = audio._voices.filter(func(voice): return voice.playing).map(func(voice): return str(voice.get_meta("event", "")))
+	_check(held.size() == 12 and "turn_end" in held and "cutin_in" in held and "skill_strike" in held and audio._music.playing, "only fighting sounds made room %s" % str(held))
+	for voice in audio.get_children(): if voice is AudioStreamPlayer: voice.stop()
 	# a 3D battle
 	var stage := Node.new()
 	root.add_child(stage)
