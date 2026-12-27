@@ -78,8 +78,9 @@ func _run() -> void:
 	var next_payload := _payload("defense")
 	panel.open(next_payload)
 	await process_frame
-	_check(not panel._cargo_row.visible, "defense does not expose expedition cargo")
-	_check(int(panel._gold_spin.value) == 0 and int(panel._food_spin.value) == 0 and int(panel._salt_spin.value) == 0, "defense cannot inherit attack cargo")
+	# 김작 2026-12-27 09:26: a defence chooses its food; gold and salt stay an attack's cargo
+	_check((panel._gold_line + panel._salt_line).all(func(node: CanvasItem) -> bool: return not node.visible) and panel._food_line.all(func(node: CanvasItem) -> bool: return node.visible), "defense does not expose expedition cargo")
+	_check(int(panel._gold_spin.value) == 0 and int(panel._salt_spin.value) == 0, "defense cannot inherit attack cargo")
 	hero = panel._hero_controls["h1"]["spin"]
 	field = hero.get_meta("quantity_button")
 	field.pressed.emit()
@@ -96,7 +97,7 @@ func _run() -> void:
 	panel._confirm_button.pressed.emit()
 	_check(_confirmed.size() == 2, "defense still confirms through its original path")
 	if _confirmed.size() == 2:
-		_check(int(_confirmed[1].defender_troop_allocation.h1) == 23 and int(_confirmed[1].attacker_food_amount) == 0, "defense payload keeps exact troops and no cargo")
+		_check(int(_confirmed[1].defender_troop_allocation.h1) == 23 and int(_confirmed[1].attacker_food_amount) == 0 and int(_confirmed[1].defence_food_amount) == int(panel._food_spin.value), "defense payload keeps exact troops and no cargo")
 
 	field.pressed.emit()
 	_type(dialog, "99")

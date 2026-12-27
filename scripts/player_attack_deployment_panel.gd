@@ -15,6 +15,8 @@ const WARN := Color("#f1a38c")
 const UNIT_KO := {"infantry": "보병", "archer": "궁병", "gunner": "총병", "gun": "총병", "cavalry": "기병", "horse_archer": "궁기병", "support": "지원"}
 const QuantityDialog := preload("res://scripts/deployment_quantity_dialog.gd")
 const SupplyCalculator := preload("res://scripts/t02/expedition_supply_calculator.gd")
+const Muster := preload("res://scripts/worldmap/military/defence_muster_service.gd")
+const ALL_FOOD_INDEX := 3 # a defence only: whatever the granary holds
 
 var _payload: Dictionary = {}
 var _hero_controls: Dictionary = {}
@@ -66,6 +68,15 @@ var _caption: Label
 var _food_buttons: Array[Button] = []
 var _food_icon: TextureRect
 var _focus_hero_id := ""
+var _cargo_heading: Label
+var _gold_line: Array[CanvasItem] = []
+var _salt_line: Array[CanvasItem] = []
+var _food_line: Array[CanvasItem] = []
+var _tabs: Array[Button] = [] # a defence with neighbours who can help: the garrison, the neighbours
+var _shown_tab := 0
+var _supply_rule: Array[CanvasItem] = []
+var _hero_scroll: ScrollContainer
+var _filling := false
 
 
 func _ready() -> void:
@@ -82,7 +93,7 @@ func _ready() -> void:
 func open(payload: Dictionary) -> void:
 	_reset_quantity_editor()
 	_confirm_dialog.hide()
-	_payload = payload.duplicate(true)
+	_payload = Muster.with_helpers(_world(), payload) if str(payload.get("deployment_type", "")) == "defense" and _world() != null else payload.duplicate(true)
 	visible = true
 	_clamp_to_viewport()
 	_populate()
@@ -265,10 +276,11 @@ func _build_layout() -> void:
 	_cargo_row.position = Vector2(0, 446)
 	_cargo_row.size = Vector2(440, 480)
 	_left.add_child(_cargo_row)
-	_heading(_cargo_row, "가져갈 것", 0, 440)
+	_cargo_heading = _heading(_cargo_row, "가져갈 것", 0, 440)
 	_food_type_option = OptionButton.new()
 	for food_type in SupplyCalculator.FOOD_TYPES:
 		_food_type_option.add_item(_food_type_label(food_type))
+	_food_type_option.add_item("창고 전부")
 	_food_type_option.item_selected.connect(_on_food_type_changed)
 	_food_type_option.hide()
 	_cargo_row.add_child(_food_type_option)
@@ -276,12 +288,12 @@ func _build_layout() -> void:
 	_food_spin = _make_cargo_spin("식량")
 	_salt_spin = _make_cargo_spin("소금")
 	_food_spin.set_meta("quantity_role", "food")
-	_cargo_line(_gold_spin, "gold", 64)
-	_food_icon = _cargo_line(_food_spin, "rice", 154)
-	for index in SupplyCalculator.FOOD_TYPES.size():
+	_gold_line = _new_nodes(func() -> void: _cargo_line(_gold_spin, "gold", 64))
+	_food_line = _new_nodes(func() -> void: _food_icon = _cargo_line(_food_spin, "rice", 154))
+	for index in SupplyCalculator.FOOD_TYPES.size() + 1:
 		var pick := Button.new()
 		pick.toggle_mode = true
-		pick.text = _food_type_label(SupplyCalculator.FOOD_TYPES[index])
+		pick.text = _food_type_option.get_item_text(index)
 		pick.position = Vector2(84 + index * 100, 240)
 		pick.size = Vector2(92, 36)
 		pick.focus_mode = Control.FOCUS_NONE
@@ -289,8 +301,9 @@ func _build_layout() -> void:
 		pick.pressed.connect(_pick_food.bind(index))
 		_cargo_row.add_child(pick)
 		_food_buttons.append(pick)
-	_cargo_line(_salt_spin, "salt", 290)
-	_rule(_cargo_row, Vector2(0, 384), 440)
+	_salt_line = _new_nodes(func() -> void: _cargo_line(_salt_spin, "salt", 290))
+	_supply_rule = _new_nodes(func() -> void: _rule(_cargo_row, Vector2(0, 384), 440))
+	for node in _food_line: node.set_meta("home_y", node.position.y)
 	_endurance_label = _text(_cargo_row, "", Vector2(18, 394), Vector2(404, 60), 21, IVORY)
 	_endurance_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
@@ -305,7 +318,18 @@ func _build_layout() -> void:
 	_fill_button.tooltip_text = "고른 장수에게 병력을 고르게 나누고, 금과 식량과 소금을 싸울 수 있는 만큼 싣습니다."
 	_fill_button.pressed.connect(_fill_sensibly)
 	_right.add_child(_fill_button)
+	for index in 2:
+		var tab := Button.new()
+		tab.toggle_mode = true
+		tab.position = Vector2(index * 320, 200)
+		tab.size = Vector2(312, 46)
+		tab.focus_mode = Control.FOCUS_NONE
+		_style_button(tab, 8, 21)
+		tab.pressed.connect(_show_tab.bind(index))
+		_right.add_child(tab)
+		_tabs.append(tab)
 	var scroll := ScrollContainer.new()
+	_hero_scroll = scroll
 	scroll.position = Vector2(0, 198)
 	scroll.size = Vector2(632, 640)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -363,6 +387,24 @@ func _disc(parent: Node, at: Vector2, diameter: float) -> Panel:
 	parent.add_child(disc)
 	_art(disc, null, Vector2.ZERO, disc.size).name = "Crest"
 	return disc
+
+
+## The nodes a build step adds to the supplies, so that a line can be shown or left out as one.
+func _new_nodes(build: Callable) -> Array[CanvasItem]:
+	var before := _cargo_row.get_child_count()
+	build.call()
+	var made: Array[CanvasItem] = []
+	for node in _cargo_row.get_children().slice(before):
+		if not node is SpinBox: made.append(node) # the number box itself always stays hidden
+	return made
+
+
+## 0 = the city's own commanders, 1 = the neighbours'.
+func _show_tab(index: int) -> void:
+	_shown_tab = index
+	for id in _hero_controls: (_hero_controls[id]["row"] as Button).visible = not _tabs[0].visible or (str(_hero_controls[id].home) != "") == (index == 1)
+	for i in _tabs.size(): _tabs[i].set_pressed_no_signal(i == index)
+	_hero_scroll.scroll_vertical = 0
 
 
 ## One supply: picture, slider, and the number that opens the keypad.
@@ -428,14 +470,33 @@ func _hero_entry(hero_id: String) -> Dictionary:
 
 ## Even split of the garrison over the chosen commanders, then supplies for the whole battle as far as the stores allow.
 func _fill_sensibly() -> void:
+	_filling = true
+	_fill_home("")
+	for home in _homes(): _fill_home(home)
+	_filling = false
+	if _is_defense_deployment(): _pick_defence_food()
+	_refresh_state()
+
+
+## The cities whose commanders are chosen as helpers.
+func _homes() -> Array:
+	var homes := []
+	for hero_id in _hero_controls:
+		var home := str(_hero_controls[hero_id].home)
+		if home != "" and not homes.has(home) and (_hero_controls[hero_id]["check"] as CheckBox).button_pressed: homes.append(home)
+	return homes
+
+
+## The chosen commanders of one city ("" = the city itself) share its soldiers.
+func _fill_home(home: String) -> void:
 	var chosen: Array[String] = []
 	for hero_id in _hero_controls:
-		if (_hero_controls[hero_id]["check"] as CheckBox).button_pressed:
+		if str(_hero_controls[hero_id].home) == home and (_hero_controls[hero_id]["check"] as CheckBox).button_pressed:
 			chosen.append(hero_id)
 	if chosen.is_empty():
 		return
 	# An attack keeps a fifth of the garrison at home; a defence may use everyone.
-	var pool := maxi(0, int(_payload.get("max_deployable_troops", 0)))
+	var pool := maxi(0, int(_payload.get("max_deployable_troops", 0))) if home == "" else int(_hero_controls[chosen[0]].spare)
 	if not _is_defense_deployment():
 		pool = mini(pool, int(floor(int(_payload.get("source_troops", 0)) * .8)))
 	var food_total := int(_food_spin.max_value)
@@ -470,7 +531,37 @@ func _fill_sensibly() -> void:
 		_food_spin.value = float(mini(food_total, SupplyCalculator.food_per_turn(total, false) * SupplyCalculator.BATTLE_MAX_TURNS))
 	for spin: SpinBox in [_gold_spin, _food_spin, _salt_spin]:
 		_sync_quantity_field(spin)
+
+
+## A defence takes every soldier's food for the whole battle, from the largest store that lasts; else all the granary has.
+func _pick_defence_food() -> void:
+	var need := _whole_battle_food()
+	var best := ALL_FOOD_INDEX
+	var most := need - 1
+	for index in SupplyCalculator.FOOD_TYPES.size():
+		var held := int(_payload.get("%s_available" % SupplyCalculator.FOOD_TYPES[index], 0))
+		if held > most:
+			best = index
+			most = held
+	_pick_food(best)
+	_food_spin.value = float(mini(int(_food_spin.max_value), need))
+	_sync_quantity_field(_food_spin)
 	_refresh_state()
+
+
+func _whole_battle_food() -> int:
+	return SupplyCalculator.food_per_turn(_own_and_helpers().x + _own_and_helpers().y, false) * SupplyCalculator.BATTLE_MAX_TURNS
+
+
+## Soldiers chosen from the garrison (x) and from the neighbours (y).
+func _own_and_helpers() -> Vector2i:
+	var sums := Vector2i.ZERO
+	for hero_id in _hero_controls:
+		var controls: Dictionary = _hero_controls[hero_id]
+		if not (controls["check"] as CheckBox).button_pressed: continue
+		if str(controls.home) == "": sums.x += int((controls["spin"] as SpinBox).value)
+		else: sums.y += int((controls["spin"] as SpinBox).value)
+	return sums
 
 
 func _populate() -> void:
@@ -515,7 +606,16 @@ func _populate() -> void:
 		var window: Control = hud.get("invasion_window")
 		_target_note.text = "%s · %s" % [_show_city(target_id, _target_disc), window.call("spoken")]
 		_title_label.text = str({"sea": "바다에서 맞선다", "port": "포구에서 막는다"}.get(str(window.call("pending").get("defence", "")), "성에서 막는다"))
-	_cargo_row.visible = not is_defense
+	_cargo_heading.text = "무엇을 먹일까" if is_defense else "가져갈 것"
+	for node in _gold_line + _salt_line: node.visible = not is_defense
+	for index in _food_buttons.size():
+		_food_buttons[index].visible = is_defense or index < ALL_FOOD_INDEX
+		_food_buttons[index].position = Vector2(index * 110, 154) if is_defense else Vector2(84 + index * 100, 240)
+		_food_buttons[index].size.x = 104 if is_defense else 92
+	var lift := -146.0 if is_defense else 0.0
+	for node in _food_line: node.position.y = float(node.get_meta("home_y", node.position.y)) + (-90.0 if is_defense else 0.0)
+	_endurance_label.position.y = 394.0 + lift - (30.0 if is_defense else 0.0)
+	for node in _supply_rule: node.position.y = 384.0 + lift - (30.0 if is_defense else 0.0)
 	_unapplied_food_amount = -1
 	for spin: SpinBox in [_gold_spin, _food_spin, _salt_spin]:
 		spin.set_value_no_signal(0.0)
@@ -530,9 +630,16 @@ func _populate() -> void:
 	var heroes: Array = _payload.get("heroes", [])
 	for index in range(heroes.size()):
 		var hero: Dictionary = heroes[index]
-		_add_hero_row(hero, index == 0 or (is_defense and index < 5))
+		_add_hero_row(hero, index == 0 or (is_defense and index < Muster.MAX_COMMANDERS))
+	var helpers: Array = _payload.get("helpers", [])
+	for helper in helpers: _add_hero_row(helper, false)
+	for tab in _tabs: tab.visible = not helpers.is_empty()
+	_hero_scroll.position.y = 198.0 if helpers.is_empty() else 256.0
+	_hero_scroll.size.y = 836.0 - _hero_scroll.position.y
+	_show_tab(0)
 	_focus_hero(str(heroes[0].get("hero_id", "")) if not heroes.is_empty() else "")
-	if is_defense: _fill_sensibly()
+	if is_defense:
+		_fill_sensibly()
 
 
 func _add_hero_row(hero: Dictionary, default_selected: bool) -> void:
@@ -587,6 +694,9 @@ func _add_hero_row(hero: Dictionary, default_selected: bool) -> void:
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var unit := str(UNIT_KO.get(str(entry.get("unit_type", "")), ""))
 	var facts := PackedStringArray()
+	var home := str(hero.get("home_city_id", ""))
+	if home != "":
+		facts.append("%s에서" % hero.get("home_city_name", ""))
 	if not unit.is_empty():
 		facts.append(unit)
 	facts.append("통솔 %d" % int(hero.get("leadership", hero.get("command", 0))))
@@ -599,7 +709,8 @@ func _add_hero_row(hero: Dictionary, default_selected: bool) -> void:
 		facts_label.add_theme_color_override("font_color", Color("#ffc761"))
 
 	var hero_command_limit := maxi(0, int(hero.get("command_limit", _payload.get("max_deployable_troops", 0))))
-	var max_for_hero := mini(hero_command_limit, maxi(0, int(_payload.get("max_deployable_troops", 0))))
+	var spare := int(_payload.get("max_deployable_troops", 0)) if home == "" else int(hero.get("home_spare_troops", 0))
+	var max_for_hero := mini(hero_command_limit, maxi(0, spare))
 	var spin := SpinBox.new()
 	spin.min_value = 0.0
 	spin.max_value = float(max_for_hero)
@@ -617,10 +728,14 @@ func _add_hero_row(hero: Dictionary, default_selected: bool) -> void:
 		"row": row,
 		"spin": spin,
 		"command_limit": hero_command_limit,
+		"home": home,
+		"home_name": str(hero.get("home_city_name", "")),
+		"spare": spare,
 	}
 
 
 func _on_selection_changed(selected: bool, hero_id: String) -> void:
+	var fed := int(_food_spin.value) >= _whole_battle_food()
 	var controls: Dictionary = _hero_controls.get(hero_id, {})
 	var spin := controls.get("spin", null) as SpinBox
 	if spin != null:
@@ -632,6 +747,13 @@ func _on_selection_changed(selected: bool, hero_id: String) -> void:
 		elif not selected:
 			spin.value = 0.0
 		_sync_quantity_field(spin)
+	if str(controls.get("home", "")) != "" and not _filling:
+		_filling = true
+		_fill_home(str(controls.home)) # helpers bring what their city can spare
+		_filling = false
+		if fed: # enough for everyone stays enough
+			_food_spin.value = float(mini(int(_food_spin.max_value), maxi(int(_food_spin.value), _whole_battle_food())))
+			_sync_quantity_field(_food_spin)
 	_refresh_state()
 
 
@@ -764,13 +886,17 @@ func _update_food_spin_limit() -> void:
 	if _food_spin == null:
 		return
 	var food_type := _selected_food_type()
-	_food_spin.max_value = float(maxi(0, int(_payload.get("%s_available" % food_type, 0))))
+	var held := 0
+	for kind in (SupplyCalculator.FOOD_TYPES if food_type == Muster.ALL_FOOD else [food_type]): held += maxi(0, int(_payload.get("%s_available" % kind, 0)))
+	_food_spin.max_value = float(held)
+	if food_type == Muster.ALL_FOOD: _food_spin.value = float(held)
 	_food_spin.value = minf(_food_spin.value, _food_spin.max_value)
 
 
 func _selected_food_type() -> String:
 	if _food_type_option == null or _food_type_option.selected < 0:
 		return "rice"
+	if _food_type_option.selected == ALL_FOOD_INDEX: return Muster.ALL_FOOD
 	return str(SupplyCalculator.FOOD_TYPES[_food_type_option.selected])
 
 
@@ -779,6 +905,7 @@ func _food_type_label(food_type: String) -> String:
 
 
 func _refresh_state() -> void:
+	if _filling: return
 	var deployment := _collect_deployment()
 	var selected_count := (deployment.get("selected_hero_ids", []) as Array).size()
 	var total_troops := int(deployment.get("total_assigned_troops", 0))
@@ -804,9 +931,10 @@ func _refresh_state() -> void:
 			warnings.append("방어 병력을 배정하십시오.")
 		else:
 			warnings.append("출정 병력을 배정하십시오.")
-	if total_troops > max_deployable:
+	var sides := _own_and_helpers()
+	if sides.x > max_deployable:
 		warnings.append("도시에 최소 1명의 병력은 남겨야 합니다.")
-	if total_troops > source_troops:
+	if sides.x > source_troops:
 		warnings.append("배정 병력이 주둔 병력을 초과했습니다.")
 	for hero_id_variant in _hero_controls.keys():
 		var hero_id := str(hero_id_variant)
@@ -820,6 +948,17 @@ func _refresh_state() -> void:
 		var command_limit := maxi(0, int(controls.get("command_limit", 0)))
 		if int(spin.value) > command_limit:
 			warnings.append("%s 병력이 지휘한계를 초과했습니다." % _get_hero_display_name(hero_id))
+	if _is_defense_deployment():
+		if selected_count > Muster.MAX_COMMANDERS: warnings.append("한 번에 %d명까지 나갈 수 있습니다. 장수를 줄여 주세요." % Muster.MAX_COMMANDERS)
+		for home in _homes():
+			var called := 0
+			var some := {}
+			for id in _hero_controls:
+				if str(_hero_controls[id].home) == home and (_hero_controls[id]["check"] as CheckBox).button_pressed:
+					some = _hero_controls[id]
+					called += int((some["spin"] as SpinBox).value)
+			if called > int(some.spare): warnings.append("%s에서 보낼 수 있는 병력은 %s명까지입니다." % [some.home_name, _count(int(some.spare))])
+		if total_troops > 0 and loaded_food < minimum_food and _granary() >= minimum_food: warnings.append("한 턴이라도 먹이려면 식량 %d이 필요합니다." % minimum_food)
 	if not _is_defense_deployment():
 		if loaded_gold < minimum_gold:
 			warnings.append("최소 군자금 %d이 필요합니다." % minimum_gold)
@@ -830,16 +969,31 @@ func _refresh_state() -> void:
 			warnings.append("현재 적재한 금·식량 기준 출전 가능 상한을 초과했습니다.")
 	_allocation_summary_label.text = "장수 %d명 · 보낼 수 있는 병력 최대 %s" % [selected_count, _count(max_deployable)]
 	_troops_big.text = _count(total_troops)
-	_remain_big.text = _count(maxi(0, source_troops - total_troops))
-	_remain_big.add_theme_color_override("font_color", WARN if source_troops - total_troops < source_troops * .2 else GREEN)
+	if _is_defense_deployment():
+		_allocation_summary_label.text = "장수 %d명 · 성에서 %s%s" % [selected_count, _count(sides.x), " · 지원군 %s" % _count(sides.y) if sides.y > 0 else ""]
+		var own := 0
+		var called := 0
+		var offered := 0
+		for id in _hero_controls:
+			var on: bool = (_hero_controls[id]["check"] as CheckBox).button_pressed
+			if str(_hero_controls[id].home) == "": own += int(on)
+			else:
+				offered += 1
+				called += int(on)
+		_tabs[0].text = "%s · %d명 나감" % [_payload.get("source_city_name", ""), own]
+		_tabs[1].text = "이웃 성 · %d명 부름" % called if called > 0 else "이웃 성에서 부르기 · %d명" % offered
+	_remain_big.text = _count(maxi(0, source_troops - sides.x))
+	_remain_big.add_theme_color_override("font_color", WARN if source_troops - sides.x < source_troops * .2 else GREEN)
 	for index in _food_buttons.size():
 		_food_buttons[index].set_pressed_no_signal(index == _food_type_option.selected)
-	_food_icon.texture = load(CRAFT + "res_" + food_type + ".png")
-	if not _is_defense_deployment():
-		var forecast := SupplyCalculator.predict_supply(total_troops, loaded_food, int(_salt_spin.value))
-		var turns := int(forecast.get("sustained_turns", 0))
-		_endurance_label.text = "" if total_troops <= 0 else ("전투가 끝날 때까지 식량이 버팁니다." if bool(forecast.get("reaches_turn_limit", false)) else "이 식량으로 %d턴 버팁니다. 전투는 최대 %d턴입니다." % [turns, SupplyCalculator.BATTLE_MAX_TURNS])
-		_endurance_label.add_theme_color_override("font_color", GREEN if bool(forecast.get("reaches_turn_limit", false)) else Color("#ffc761"))
+	_food_icon.texture = load(CRAFT + "res_" + (food_type if food_type != Muster.ALL_FOOD else "rice") + ".png")
+	_food_spin.get_meta("quantity_slider").editable = food_type != Muster.ALL_FOOD
+	_food_spin.get_meta("quantity_button").disabled = food_type == Muster.ALL_FOOD
+	var salt := int(_payload.get("salt_available", 0)) if _is_defense_deployment() else int(_salt_spin.value)
+	var forecast := SupplyCalculator.predict_supply(total_troops, loaded_food, salt)
+	var turns := int(forecast.get("sustained_turns", 0))
+	_endurance_label.text = "" if total_troops <= 0 else ("전투가 끝날 때까지 식량이 버팁니다." if bool(forecast.get("reaches_turn_limit", false)) else "이 식량으로 %d턴 버팁니다. 전투는 최대 %d턴입니다." % [turns, SupplyCalculator.BATTLE_MAX_TURNS])
+	_endurance_label.add_theme_color_override("font_color", GREEN if bool(forecast.get("reaches_turn_limit", false)) else Color("#ffc761"))
 	if not _is_defense_deployment():
 		_gold_spin.tooltip_text = "최소 %d / 보유 %d" % [minimum_gold, int(_gold_spin.max_value)]
 		_food_spin.tooltip_text = "%s 최소 %d / 보유 %d" % [_food_type_label(food_type), minimum_food, int(_food_spin.max_value)]
@@ -913,6 +1067,11 @@ func _collect_deployment() -> Dictionary:
 	var carried_gold := int(_gold_spin.value) if _gold_spin != null else 0
 	var carried_food := int(_food_spin.value) if _food_spin != null else 0
 	var carried_salt := int(_salt_spin.value) if _salt_spin != null else 0
+	var helper_homes := {}
+	for id in selected_hero_ids:
+		if str(_hero_controls[id].home) != "": helper_homes[id] = str(_hero_controls[id].home)
+	var fed := carried_food # what a defence eats is no cargo
+	if _is_defense_deployment(): carried_food = 0
 	var supply_cost := {"food": carried_food, "gold": carried_gold, "salt": carried_salt, food_type: carried_food}
 	return {
 		"deployment_type": str(_payload.get("deployment_type", "attack")),
@@ -929,7 +1088,16 @@ func _collect_deployment() -> Dictionary:
 		"attacker_food_amount": carried_food,
 		"attacker_salt_amount": carried_salt,
 		"supply_source_city_id": str(_payload.get("source_city_id", "")),
+		"helper_homes": helper_homes,
+		"defence_food_type": food_type,
+		"defence_food_amount": fed,
 	}
+
+
+func _granary() -> int:
+	var held := 0
+	for kind in SupplyCalculator.FOOD_TYPES: held += maxi(0, int(_payload.get("%s_available" % kind, 0)))
+	return held
 
 
 func _calculate_supply_cost(total_troops: int) -> Dictionary:
@@ -947,7 +1115,7 @@ func _is_defense_deployment() -> bool:
 
 
 func _get_hero_display_name(hero_id: String) -> String:
-	var heroes: Array = _payload.get("heroes", [])
+	var heroes: Array = _payload.get("heroes", []) + _payload.get("helpers", [])
 	for hero_variant in heroes:
 		if not (hero_variant is Dictionary):
 			continue

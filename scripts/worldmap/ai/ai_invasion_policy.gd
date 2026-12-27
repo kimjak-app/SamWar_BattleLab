@@ -139,7 +139,8 @@ static func _troops(main: Node, city_id: String) -> int:
 static func defence_of(main: Node, city_id: String) -> int:
 	if WorldMapEmptyCityMilitia.is_militia_city(main, city_id):
 		return WorldMapEmptyCityMilitia.full_troops()
-	return _troops(main, city_id)
+	# Helpers called in against an invasion that is already on its way do not turn it back.
+	return maxi(0, _troops(main, city_id) - preload("res://scripts/worldmap/military/defence_muster_service.gd").marched_in(main, city_id))
 
 
 ## The officers of a city that can leave on an expedition: stationed, not captured / dispatched, not the chancellor.

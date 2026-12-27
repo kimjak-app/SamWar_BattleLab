@@ -75,12 +75,6 @@ static func prepare_defence(context: Dictionary, event: Dictionary) -> Dictionar
 ## for a battle at sea. Called where the report is made, the one step both ways share; calling it again changes nothing.
 static func close_defence(result: Dictionary, state: Dictionary, report: Dictionary) -> Dictionary:
 	if str(result.get("player_side", "")) != "defender": return report
-	report = report.duplicate(true)
-	var city := str(result.get("defender_city_name", ""))
-	if city != "": # "사비을" -> "사비를"
-		var spoken := func(text: String) -> String: return text.replace(city + "을", city + UiText.particle(city, "을", "를"))
-		report["title"] = spoken.call(str(report.get("title", "")))
-		report["lines"] = Array(report.get("lines", [])).map(spoken)
 	settle(result, state)
 	if not bool(result.get("sea_battle", false)):
 		if str(result.get("winner_side", result.get("winner", ""))) == "attacker" and Router.comes_by_sea(result):

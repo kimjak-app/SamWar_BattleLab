@@ -153,6 +153,7 @@ const WORLDMAP_BATTLE_RESULT_META_KEY := "samwar_worldmap_battle_result"
 const WORLDMAP_BATTLE_SCENE_PATH := "res://scenes/battle/Battle_Main.tscn"
 const WORLDMAP_BATTLEFIELD_ROUTER := preload("res://scripts/battle3d/battle3d_battlefield_router.gd")
 const WORLDMAP_SEA_BATTLE := preload("res://scripts/worldmap/naval_siege/sea_battle_service.gd")
+const WORLDMAP_DEFENCE_MUSTER := preload("res://scripts/worldmap/military/defence_muster_service.gd")
 const PLAYER_ATTACK_CONTEXT_SOURCE := "player_attack"
 const INVASION_RESULT_DEFENDER_WIN := BattleResultServiceScript.RESULT_DEFENDER_WIN
 const INVASION_RESULT_ATTACKER_WIN := BattleResultServiceScript.RESULT_ATTACKER_WIN
@@ -6833,7 +6834,7 @@ func _confirm_defense_deployment(deployment: Dictionary) -> void:
 		_set_save_management_status("전투 화면 이동 중입니다.")
 		_refresh_left_world_status_panel()
 		return
-	var validation := _validate_defense_deployment(deployment)
+	var validation := WORLDMAP_DEFENCE_MUSTER.validate(self, deployment)
 	if not bool(validation.get("ok", false)):
 		_set_save_management_status(str(validation.get("message", "방어 조건을 확인하십시오.")))
 		_refresh_left_world_status_panel()
@@ -6851,7 +6852,7 @@ func _confirm_defense_deployment(deployment: Dictionary) -> void:
 	battle_context["defender_troop_allocation"] = defender_troop_allocation.duplicate(true)
 	battle_context["defender_total_allocated_troops"] = int(validation.get("total_troops", 0))
 	battle_context["defender_source_city_id"] = str(deployment.get("source_city_id", ""))
-	battle_context = WORLDMAP_SEA_BATTLE.prepare_defence(_prepare_t03_battle_transaction(event, battle_context, "direct"), event)
+	battle_context = WORLDMAP_DEFENCE_MUSTER.equip(WORLDMAP_SEA_BATTLE.prepare_defence(_prepare_t03_battle_transaction(event, battle_context, "direct"), event), event)
 	if battle_context.is_empty():
 		_set_save_management_status("방어 전투 병참 준비 실패")
 		_refresh_left_world_status_panel()
@@ -11175,7 +11176,7 @@ func _add_t03_attacker_cargo_to_city(city_id: String, result: Dictionary) -> voi
 
 
 func _build_t03_battle_report(result: Dictionary) -> Dictionary:
-	return WORLDMAP_SEA_BATTLE.close_defence(result, _player_state, _ensure_t03_battle_presentation().build_report(result))
+	return WORLDMAP_DEFENCE_MUSTER.close(self, result, WORLDMAP_SEA_BATTLE.close_defence(result, _player_state, _ensure_t03_battle_presentation().build_report(result)))
 
 
 func _queue_t03_automatic_battle_report(report: Dictionary) -> void:

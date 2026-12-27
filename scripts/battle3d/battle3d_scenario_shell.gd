@@ -384,10 +384,16 @@ func retreat() -> void:
 	retreat_pressed_frame = Engine.get_process_frames()
 	top_commands.show_retreat_state(false)
 	var at_sea := not BoardProfile.battle_fleets.is_empty() # cleared when the engine leaves this scene
+	var orders: Dictionary = (lab.engine.get("worldmap_battle_context") as Dictionary).duplicate()
 	var ashore := int((lab.engine.get("worldmap_battle_context") as Dictionary).get("sea_ashore", 0))
 	var port := bool((lab.engine.get("worldmap_battle_context") as Dictionary).get("sea_port", false))
 	lab.request_retreat()
 	if at_sea: _mark_sea_result(ashore, port)
+	_mark_defence_result(orders)
+
+## The food left in the granary and the neighbours' helpers of a defence (defence_muster_service.gd).
+func _mark_defence_result(orders: Dictionary) -> void:
+	if Engine.has_meta(RESULT_KEY) and Engine.get_meta(RESULT_KEY) is Dictionary: preload("res://scripts/worldmap/military/defence_muster_service.gd").mark_result(Engine.get_meta(RESULT_KEY), orders)
 
 func _mark_sea_result(ashore: int, port: bool) -> void:
 	# A battle at sea takes no city: to the worldmap the fleet comes home, whoever won ("sea_won" tells).
@@ -410,10 +416,12 @@ func return_to_worldmap() -> void:
 	worldmap_button.disabled = true
 	var before = Engine.get_meta(RESULT_KEY) if Engine.has_meta(RESULT_KEY) else null
 	var at_sea := not BoardProfile.battle_fleets.is_empty() # cleared when the engine leaves this scene
+	var orders: Dictionary = (lab.engine.get("worldmap_battle_context") as Dictionary).duplicate()
 	var ashore := int((lab.engine.get("worldmap_battle_context") as Dictionary).get("sea_ashore", 0))
 	var port := bool((lab.engine.get("worldmap_battle_context") as Dictionary).get("sea_port", false))
 	lab.request_return_to_worldmap()
 	if at_sea: _mark_sea_result(ashore, port)
+	_mark_defence_result(orders)
 	if not Engine.has_meta(RESULT_KEY) or Engine.get_meta(RESULT_KEY) == before: worldmap_button.disabled = false
 
 func choose_scenario() -> void:

@@ -2,6 +2,7 @@ extends Control
 ## An enemy marches on one of our cities (김작 2026-12-27 08:39): the camera goes to his road, a red arrow shows it, a messenger
 ## reports, and the player says where to meet him. Presentation only: the invasion is the existing pending event; the choice
 ## goes into it as "defence" (sea_battle_service.gd) and the existing defence deployment opens.
+const MUSTER := preload("res://scripts/worldmap/military/defence_muster_service.gd")
 const SEA := preload("res://scripts/worldmap/naval_siege/sea_battle_service.gd")
 const TEXT := preload("res://scripts/worldmap/ui/worldmap_ui_text.gd")
 const FORMAT := preload("res://scripts/worldmap/ui/worldmap_nation_window_640.gd")
@@ -83,6 +84,7 @@ func synchronize(logical_size: Vector2) -> void:
 	var id := "%s:%s" % [event.get("transaction_id", ""), event.get("turn_number", 0)]
 	if not visible:
 		show()
+		MUSTER.recall(world_map) # helpers of a deployment that led to no battle
 		_time = 0.0
 		if id != _event_id:
 			_event_id = id
@@ -137,7 +139,8 @@ func _fill(event: Dictionary) -> void:
 	troops = int(event.get("attacker_troop_limit", 0))
 	if troops <= 0: troops = WorldMapAiInvasionPolicy.expedition_troops(world_map, from)
 	var entry: Dictionary = world_map.call("_get_city_intel_entry_for_ui", from)
-	known = not entry.is_empty() and not WorldMapSpyMission.is_stale(int(entry.get("turn", 0)), WorldMapOfficerDispatch.current_turn(world_map))
+	# only a spy who counted the soldiers tells the number, not one who saw the stores or guessed
+	known = hud.intel_value(hud.right, from, "troops") != null and not WorldMapSpyMission.is_stale(int(entry.get("turn", 0)), WorldMapOfficerDispatch.current_turn(world_map))
 	hud.dress_crest(disc, crest, faction, 92.0)
 	nation.text = str(world_map.call("_format_faction_label", faction))
 	general.text = str(chief.get("name", ""))

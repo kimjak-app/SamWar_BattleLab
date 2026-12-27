@@ -48,6 +48,9 @@ var stat_values := []
 var stat_headers := []
 var legacy_mode := ""
 var invasion_window: Control
+var sea_marks: Node3D # whose sea it is (map3d/worldmap_sea_marks.gd)
+var sea_labels := {} # sea key -> Control
+var _sea_slot := 1.0
 var active := false
 var ticker := 0.0
 var portrait_key := ""
@@ -788,6 +791,7 @@ func _process(delta: float) -> void:
 		for b in root3d.banners.values():b.hide()
 	else:
 		_layout_markers(cid)
+	_layout_sea_marks(root3d,delta,nation_open or intel_open)
 	_layout_commands(cid,delta)
 	for b in menus+commands: _button_visual(b)
 	var gather = world_map.get("_spy_gather_info_button")
@@ -1102,6 +1106,49 @@ func _layout_markers(selected: String) -> void:
 			for prev in occupied:
 				if bounds.intersects(prev): b.hide(); break
 			if b.visible: occupied.append(bounds)
+
+## The marks on the sea routes and, for a sea somebody holds, his emblem and "백제의 바다" under it.
+func _layout_sea_marks(root3d,delta:float,covered:bool) -> void:
+	if not is_instance_valid(sea_marks) or sea_marks.root3d!=root3d:
+		if not ("roads" in root3d) or root3d.roads==null: return
+		sea_marks=preload("res://scripts/worldmap/map3d/worldmap_sea_marks.gd").new()
+		root3d.add_child(sea_marks);sea_marks.build(root3d)
+	_sea_slot+=delta
+	if _sea_slot>=0.5:
+		_sea_slot=0.0
+		var living:={}
+		for id in root3d.cities:
+			if world_map.get("_city_markers_by_id").has(id): living[str(world_map.call("_get_city_owner_id_for_battle_context",id))]=id
+		sea_marks.synchronize(world_map.get("_player_state"),func(id): return world_map.call("_get_city_owner_id_for_battle_context",id),living)
+	var far:=_far_view()
+	sea_marks.visible=not covered
+	for key in sea_marks.marks:
+		var mark:Dictionary=sea_marks.marks[key]
+		mark.node.visible=not (far and mark.owner=="")
+		var label:Control=sea_labels.get(key)
+		if mark.owner=="" or mark.owner=="?":
+			if label!=null: label.hide()
+			continue
+		if label==null:
+			label=Control.new();label.mouse_filter=MOUSE_FILTER_IGNORE;add_child(label);move_child(label,0);sea_labels[key]=label
+			var plate:=Panel.new();plate.mouse_filter=MOUSE_FILTER_IGNORE;plate.add_theme_stylebox_override("panel",_box(Color("#13252f"),5));label.add_child(plate)
+			var disc:=Panel.new();disc.mouse_filter=MOUSE_FILTER_IGNORE;label.add_child(disc)
+			var crest:=TextureRect.new();crest.mouse_filter=MOUSE_FILTER_IGNORE;crest.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;disc.add_child(crest)
+			_label(plate,"",Vector2(26,0),Vector2(200,30),18,true)
+		var at:Vector3=mark.node.global_position
+		var cam=root3d.camera
+		label.visible=not covered and not _modal_open and not far and not cam.is_position_behind(at)
+		if not label.visible: continue
+		if label.get_meta("owner","")!=mark.owner:
+			label.set_meta("owner",mark.owner)
+			dress_crest(label.get_child(1),label.get_child(1).get_child(0),mark.owner,40.0)
+			label.get_child(1).size=Vector2(40,40)
+			var words:Label=label.get_child(0).get_child(0)
+			words.text="%s의 바다"%world_map.call("_format_faction_label",mark.owner)
+			label.get_child(0).position=Vector2(20,5);label.get_child(0).size=Vector2(words.get_minimum_size().x+36,30)
+		var foot:Vector2=cam.unproject_position(at+Vector3(0,0,mark.node.scale.x*1.1))/_layout_scale
+		label.position=foot-Vector2((label.get_child(0).size.x+20)*.5,-4)
+		label.visible=Rect2(400,170,_logical_size.x-440,_logical_size.y-380).has_point(foot)
 
 func _marker_priority(id: String,selected: String,faction: String,capital: String,e: Dictionary) -> int:
 	var hovered: Button = city_labels.get(id)
