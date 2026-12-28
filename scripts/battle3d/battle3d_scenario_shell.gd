@@ -422,7 +422,7 @@ func _behind_curtain(go: Callable) -> void:
 	# The loading screen between the battle and the worldmap; without it, and in a headless run, go is called at once.
 	var curtain := get_node_or_null("/root/LoadingScreen")
 	if curtain == null: go.call()
-	else: curtain.travel(["res://WorldMap.tscn"], go, "월드맵으로 돌아가는 중")
+	else: curtain.go_home(go)
 
 func return_to_worldmap() -> void:
 	# M7-2: one press, one engine return. The engine sets the result meta and changes the scene in the same call, or only

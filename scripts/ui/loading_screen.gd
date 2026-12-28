@@ -8,6 +8,7 @@ extends CanvasLayer
 const INTROS := "res://data/heroes/hero_intros.json"
 const FACES := "res://assets/ui/worldmap/confirmed623/rev625/governor_%s.webp"
 const PLACES := "res://assets/ui/loading/place_%d.webp"
+const WORLDMAP := "res://WorldMap.tscn"
 const PLACE_COUNT := 8
 const BODY := preload("res://assets/ui/worldmap/confirmed623/rev625/Pretendard-SemiBold.otf")
 const SERIF := preload("res://assets/font/noto_serif_kr/NotoSerifKR-Bold.otf")
@@ -85,6 +86,11 @@ func travel(scenes: Array, go: Callable, title := "불러오는 중") -> void:
 	set_process(false)
 	set_process_input(false)
 	lifted.emit()
+
+
+## Back to the worldmap from a battle.
+func go_home(go: Callable) -> void:
+	travel([WORLDMAP], go, "월드맵으로 돌아가는 중")
 
 
 ## The big files on another thread; the scene change then finds them in memory.
