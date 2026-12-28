@@ -298,6 +298,7 @@ jobs:
             tests/scripts/test_battle3d_cutin_result_toast.gd
             tests/scripts/test_battle3d_face_cutin.gd
             tests/scripts/test_loading_screen.gd
+            tests/scripts/test_worldmap_hero_book.gd
             tests/scripts/test_battle_roster_ready_icon.gd
             tests/scripts/test_battle3d_movement_parity.gd
             tests/scripts/test_battle3d_modes.gd

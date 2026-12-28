@@ -9,6 +9,7 @@ const IVORY=Color("#fff6df")
 const MUTED=Color("#a8b8b9")
 const GREEN=Color("#8fe0a8")
 const WARN=Color("#f1a38c")
+const HeroBook=preload("res://scripts/worldmap/ui/worldmap_hero_book.gd")
 const COMMAND="recruit"
 const FIELDS=["leadership","martial","intelligence","politics"]
 const CAPTIONS=["통솔","무력","지력","정치"]
@@ -40,6 +41,8 @@ var right_reasons:Dictionary={}
 var center_portrait:TextureRect
 var hero_name:Label
 var hero_special:Label
+var hero_story:Label
+var book:Control
 var hero_unit_icon:TextureRect
 var _unit_icons:Dictionary={}
 var stat_values:Array[Label]=[]
@@ -195,6 +198,7 @@ func _build()->void:
 		_text_shadow(stat_value);stat_values.append(stat_value)
 		var rail:=ColorRect.new();rail.color=Color(.40,.39,.32,.65);rail.position=Vector2(x,866);rail.size=Vector2(135,4);rail.mouse_filter=MOUSE_FILTER_IGNORE;_center.add_child(rail)
 		var fill:=ColorRect.new();fill.color=Color("#e0bb67");fill.position=Vector2(x,866);fill.size=Vector2(0,4);fill.mouse_filter=MOUSE_FILTER_IGNORE;_center.add_child(fill);stat_bars.append(fill)
+	hero_story=_text(_center,"Story","",Vector2(80,882),Vector2(660,194),21,Color("#f1ead8"));hero_story.add_theme_constant_override("line_spacing",5);_text_shadow(hero_story)
 	_right=_group("RightColumn",Vector2(1300,0),Vector2(572,1080))
 	right_heading=_heading(_right,"OfficerHeading","누구를 보낼까",150,572)
 	right_caption=_right_text(_right,"ChanceCaption","성공할 가능성",Vector2(360,157),Vector2(194,32),18,MUTED)
@@ -232,13 +236,14 @@ func _build()->void:
 	var rim:=_box(Color(0,0,0,0),Color("#e3ca8b"),79);rim.set_border_width_all(3);ring.add_theme_stylebox_override("panel",rim);recruit_button.add_child(ring)
 	_confirm_caption=_text(recruit_button,"Caption","등용하러\n간다",Vector2(6,77),Vector2(162,78),27,IVORY,true);_confirm_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;_confirm_caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;_text_shadow(_confirm_caption,3)
 	_tabs_group=_group("Tabs",Vector2(550,40),Vector2(750,65))
-	for i in range(3):
-		var b:=_button(_tabs_group,"Tab"+str(i),["등용","태수와 이동","재상"][i],Vector2([0,100,302][i],0),Vector2([88,188,88][i],60),_switch_tab.bind(i),0)
+	for i in range(4):
+		var b:=_button(_tabs_group,"Tab"+str(i),["등용","태수와 이동","재상","장수 보기"][i],Vector2([0,100,302,404][i],0),Vector2([88,188,88,158][i],60),_switch_tab.bind(i),0)
 		b.toggle_mode=true;b.add_theme_font_override("font",SERIF);b.add_theme_font_size_override("font_size",27)
 		b.add_theme_stylebox_override("normal",_box(Color(0,0,0,0),Color(0,0,0,0),0))
 		b.add_theme_stylebox_override("hover",_box(Color(.13,.23,.25,.45),Color(0,0,0,0),0))
 		var underline:=_box(Color(0,0,0,0),GOLD,0);underline.set_border_width_all(0);underline.border_width_bottom=2
 		b.add_theme_stylebox_override("pressed",underline);b.add_theme_color_override("font_pressed_color",Color("#ffe3a3"));b.add_theme_color_override("font_color",MUTED);tabs.append(b)
+	book=HeroBook.new();book.window=self;add_child(book);book.hide()
 	legacy=_button(self,"LegacyDetail","성 상세",Vector2(1655,34),Vector2(155,56),Callable(hud,"_open_legacy_personnel"))
 	close_button=_button(self,"Close","×",Vector2(1840,34),Vector2(56,56),Callable(hud,"_close_personnel_window"));close_button.add_theme_font_size_override("font_size",34)
 
@@ -247,7 +252,7 @@ func begin(logical_size:Vector2)->void:
 	show();synchronize(logical_size);_refresh()
 
 func finish()->void:
-	_opened=false;hide()
+	_opened=false;hide();book.search.release_focus()
 	for option in [governor_option,transfer_option,governor_policy,chancellor_assignment,chancellor_policy]:
 		option.get_popup().hide()
 
@@ -256,6 +261,7 @@ func synchronize(logical_size:Vector2)->void:
 	var dx:=logical_size.x-1920.0;var dy:=logical_size.y-1080.0
 	_center.position.x=480.0+dx*.5;_tabs_group.position.x=550.0+dx*.5
 	_right.position.x=1300.0+dx;_footer.position=Vector2(1300.0+dx,dy)
+	book.resize_to(logical_size)
 	close_button.position.x=logical_size.x-80.0;legacy.position.x=logical_size.x-265.0
 	if _opened and city_id!=str(world_map.get("selected_city_id")):_refresh()
 
@@ -272,8 +278,10 @@ func _input(event:InputEvent)->void:
 	hud.call("_close_personnel_window");get_viewport().set_input_as_handled()
 
 func _switch_tab(i:int)->void:
+	var reading:=selected_hero_id
 	tab=i;selected_hero_id="";selected_officer_id="";_last_result="";_left_sig="!";_right_sig="!"
 	_refresh()
+	if tab==3:book.open(reading)
 
 func _count(n:int)->String:
 	return preload("res://scripts/worldmap/ui/worldmap_nation_window_640.gd").format_count(n)
@@ -398,10 +406,14 @@ func _refresh()->void:
 	var own:=not cid.is_empty() and bool(world_map.call("_is_city_owned_by_player_mvp",cid))
 	var city_name:=str(world_map.call("_format_city_name_by_id",cid,cid)) if not cid.is_empty() else ""
 	city_label.text=city_name
-	for i in range(3):tabs[i].set_pressed_no_signal(i==tab)
+	for i in tabs.size():tabs[i].set_pressed_no_signal(i==tab)
+	var reading:=tab==3
+	for part in [_left,_center,_right,_footer]:part.visible=not reading
+	book.visible=reading
+	if reading:return
 	var recruit:=tab==0;var admin:=tab==1
 	_right_scroll.visible=recruit;right_heading.visible=recruit;right_caption.visible=recruit;_admin.visible=admin;_chancellor.visible=tab==2
-	_footer.visible=true;gold_caption.visible=recruit;gold_value.visible=recruit;recruit_button.visible=recruit
+	gold_caption.visible=recruit;gold_value.visible=recruit;recruit_button.visible=recruit
 	status.position.y=976 if recruit else 950;status.size.x=395 if recruit else 530
 	if recruit:
 		if own:_target_rows=WorldMapRonin.city_rows(world_map,cid)
@@ -442,6 +454,7 @@ func _refresh()->void:
 func _show_hero(hero:Dictionary)->void:
 	hero_name.text=str(hero.get("display_name",hero.get("name","")));hero_special.text=_unit_skill(hero)
 	hero_unit_icon.texture=_unit_icon(hero);hero_unit_icon.visible=hero_unit_icon.texture!=null
+	hero_story.text=HeroBook.by_words(HeroBook.intro(selected_hero_id),BODY,21,600.0)
 	hero_special.position.x=124 if hero_unit_icon.visible else 80
 	for i in range(4):
 		var amount:=WorldMapOfficerDispatch.stat(hero,FIELDS[i]);stat_values[i].text=str(amount) if not hero.is_empty() else ""
