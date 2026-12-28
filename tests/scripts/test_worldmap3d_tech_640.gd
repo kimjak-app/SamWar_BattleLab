@@ -34,7 +34,7 @@ func _run()->void:
 	_check(current_scene.get_node("TitleMenu/NewGame").is_visible_in_tree(),"actual title new-game route visible")
 	await _click(current_scene.get_node("TitleMenu/NewGame").get_global_rect().get_center());await _frames(4)
 	_check(current_scene.get_node("Panel").visible and not current_scene.get_node("TitleMenu").visible,"actual title enters existing faction selection")
-	await _button(current_scene.get_node("Panel/Margin/VBox/HanseongButton"));await _frames(20)
+	await _button(current_scene.nation_pick.start_button);await _frames(20)
 	w=current_scene;hud=w.get_node("TopNavCanvas/TopNav/Hud623");panel=hud.tech_window
 	await _button(hud.menus[6])
 	_check(panel.visible and panel.scope=="national","native technology opens")

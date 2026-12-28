@@ -25,6 +25,7 @@ extends RefCounted
 ## The automatic battles of one turn show at most max_reports_per_turn (임시 2) video reports - the ones next to the
 ## player first; the rest are acknowledged and only counted in the turn's status line.
 
+const ScenarioGoal := preload("res://scripts/worldmap/scenario/scenario_goal.gd")
 const RULE_SECTION := "ai_invasion"
 const RESULT_KEY := "last_ai_invasion_turn_result"
 const REPORT_QUEUE_KEY := "t03_automatic_battle_reports"
@@ -33,6 +34,7 @@ const ACKNOWLEDGED_KEY := "t03_acknowledged_report_ids"
 const REASON_OK := ""
 const REASON_PAIR := "pair"                 # same owner, not neighbours, unknown city, attacker is the player / nobody
 const REASON_ALLY := "ally"
+const REASON_TRUCE := "truce"             # the game began with a truce between countries; land nobody holds is open to all
 const REASON_TROOPS := "troops"             # below min_source_troops
 const REASON_RATIO := "ratio"               # below target defence x strength_ratio
 const REASON_OFFICERS := "officers"
@@ -219,6 +221,8 @@ static func block_reason(main: Node, attacker_city_id: String, defender_city_id:
 		return REASON_PAIR
 	if defender_owner == player and _is_player_ally(main, attacker_owner):
 		return REASON_ALLY
+	if not defender_owner.is_empty() and ScenarioGoal.truce(_state(main)):
+		return REASON_TRUCE
 	var source_troops := _troops(main, attacker_city_id)
 	if source_troops < min_source_troops():
 		return REASON_TROOPS
@@ -297,7 +301,7 @@ static func run_turn(main: Node, roll_value: float = -1.0, only_index: int = -1)
 	var state := _state(main)
 	var turn_number := maxi(1, int(state.get("turn_number", 1)))
 	var summary := {"turn": turn_number, "planned": 0, "automatic": [], "player_event": {}, "skipped": [], "reports_shown": 0, "reports_folded": 0}
-	if is_peace_turn(turn_number):
+	if is_peace_turn(turn_number) and ScenarioGoal.war_from(state) != 1: # 1 = the player chose war from the first turn
 		summary["peace"] = true
 		state[RESULT_KEY] = summary
 		return {}

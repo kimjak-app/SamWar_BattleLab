@@ -95,10 +95,11 @@ func _run()->void:
 		if res in [Vector2i(1920,1080),Vector2i(1280,720)]:await _capture("TITLE702_"+str(res.x)+"_empty")
 		await _button(title.new_button)
 		_check(current_scene.get_node("Panel").visible and not title.visible,str(res)+" actual old faction selection")
-		for n in ["HanseongButton","PyongyangButton","GyeongjuButton","SabiButton"]:_bounds(current_scene.get_node("Panel/Margin/VBox/"+n),str(res)+" "+n+" reachable")
+		for n in ["player","goguryeo","silla","baekje_faction"]:_bounds(current_scene.nation_pick.crests[n],str(res)+" "+n+" reachable")
+		_bounds(current_scene.nation_pick.start_button,str(res)+" start reachable")
 		if res==Vector2i(1280,720):
 			await _capture("TITLE702_1280_faction_pick")
-			await _button(current_scene.get_node("Panel/Margin/VBox/ReturnTitle"))
+			await _button(current_scene.nation_pick.back_button)
 		else:await _key(KEY_ESCAPE)
 		_check(title.visible and not current_scene.get_node("Panel").visible,str(res)+" back to title")
 	root.size=Vector2i(1280,720);await _frames(5)
@@ -116,7 +117,7 @@ func _run()->void:
 	title._confirmed_quit.hide();await _frames(3)
 	_check(title.visible,"cancelled quit remains title")
 	# Real F5 → New Game → original Hanseong choice; create actual old checkpoint.
-	await _button(title.new_button);await _button(current_scene.get_node("Panel/Margin/VBox/HanseongButton"));await _frames(20)
+	await _button(title.new_button);await _button(current_scene.nation_pick.start_button);await _frames(20)
 	game=current_scene
 	_check(game.has_method("_get_current_player_faction_id"),"real faction scene transition")
 	if not game.has_method("_get_current_player_faction_id"):await _finish();return

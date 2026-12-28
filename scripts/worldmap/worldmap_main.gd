@@ -154,6 +154,7 @@ const WORLDMAP_BATTLE_SCENE_PATH := "res://scenes/battle/Battle_Main.tscn"
 const WORLDMAP_BATTLEFIELD_ROUTER := preload("res://scripts/battle3d/battle3d_battlefield_router.gd")
 const WORLDMAP_SEA_BATTLE := preload("res://scripts/worldmap/naval_siege/sea_battle_service.gd")
 const WORLDMAP_DEFENCE_MUSTER := preload("res://scripts/worldmap/military/defence_muster_service.gd")
+const WORLDMAP_SCENARIO_GOAL := preload("res://scripts/worldmap/scenario/scenario_goal.gd")
 const PLAYER_ATTACK_CONTEXT_SOURCE := "player_attack"
 const INVASION_RESULT_DEFENDER_WIN := BattleResultServiceScript.RESULT_DEFENDER_WIN
 const INVASION_RESULT_ATTACKER_WIN := BattleResultServiceScript.RESULT_ATTACKER_WIN
@@ -988,6 +989,7 @@ var _selected_city_detail_tab := CITY_DETAIL_TAB_RESOURCES
 @onready var _t03_battle_result_title: Label = $WorldMapUI/T03BattlePresentation/Frame/ResultCard/Margin/Content/Title
 @onready var _t03_battle_result_body: Label = $WorldMapUI/T03BattlePresentation/Frame/ResultCard/Margin/Content/Body
 @onready var _t03_battle_result_confirm_button: Button = $WorldMapUI/T03BattlePresentation/Frame/ResultCard/Margin/Content/ConfirmButton
+var _city_hud_refresh_held := false
 @onready var _t05_outcome_presentation_root: Control = $WorldMapUI/T05OutcomePresentation
 @onready var _t05_outcome_title: Label = $WorldMapUI/T05OutcomePresentation/Card/Margin/Content/Title
 @onready var _t05_outcome_body: Label = $WorldMapUI/T05OutcomePresentation/Card/Margin/Content/Body
@@ -1018,7 +1020,6 @@ func _ready() -> void:
 	_ensure_domestic_tech_completion_presentation_overlay()
 	_setup_t03_battle_presentation()
 	_setup_t05_outcome_presentation()
-	_refresh_domestic_tech_tree_overlay_mvp()
 	_close_domestic_tech_tree_overlay_mvp()
 	_ensure_player_attack_deployment_panel()
 	_consume_worldmap_battle_result_if_any()
@@ -1071,6 +1072,7 @@ func _initialize_korea_mvp_new_game(faction_id: String) -> void:
 	_player_state["capital_city_id"] = start_city_id
 	_player_state["owned_city_ids"] = [start_city_id]
 	_player_state["turn_number"] = 1
+	_player_state["war_from_turn"] = _get_game_session().war_from_turn
 	_player_state["turn_phase"] = TURN_PHASE_PLAYER
 	_player_state["current_phase_label"] = _get_turn_phase_label(TURN_PHASE_PLAYER)
 	_city_runtime_states.clear()
@@ -1108,8 +1110,10 @@ func _initialize_korea_mvp_new_game(faction_id: String) -> void:
 	_ensure_worldmap_runtime_state_defaults()
 	# Seed persistent city stock before the first national-panel render.  The
 	# seeder only fills missing keys and never overwrites a saved/runtime value.
-	for city_id_variant in _city_runtime_states.keys():
-		_ensure_city_supply_resource_defaults(str(city_id_variant))
+	_with_one_city_hud_refresh(func():
+		for city_id_variant in _city_runtime_states.keys():
+			_ensure_city_supply_resource_defaults(str(city_id_variant))
+	)
 	_rebuild_occupation_runtime_indexes_mvp()
 
 
@@ -1359,15 +1363,15 @@ func _worldmap_turn_command(command_id: String, args: Array) -> Variant:
 		"apply_ai_city_production":
 			return _apply_ai_city_production_for_world_turn_mvp()
 		"process_enemy_faction_turn":
-			return _process_enemy_faction_turn_mvp()
+			return _with_one_city_hud_refresh(_process_enemy_faction_turn_mvp)
 		"roll_enemy_invasion":
-			return _roll_enemy_invasion_event_mvp()
+			return _with_one_city_hud_refresh(_roll_enemy_invasion_event_mvp)
 		"attach_enemy_invasion":
 			_attach_enemy_invasion_event_to_enemy_turn_result(args[0] as Dictionary)
 		"format_invasion_status":
 			return _format_invasion_status_text(args[0] as Dictionary)
 		"apply_domestic_turn":
-			return _apply_domestic_turn_mvp()
+			return _with_one_city_hud_refresh(_apply_domestic_turn_mvp)
 		"evaluate_outcome":
 			return _evaluate_korea_mvp_outcome_mvp()
 		"defer_present_outcome":
@@ -6388,6 +6392,9 @@ func _get_player_attack_block_reason(target_city_id: String) -> String:
 		return "아군 턴에만 공격할 수 있습니다."
 	if not _is_city_owned_by_enemy_mvp(target_city_id) and not WorldMapEmptyCityMilitia.is_militia_city(self, target_city_id):
 		return "적 도시 또는 빈 성만 공격할 수 있습니다."
+	var truce_reason := WORLDMAP_SCENARIO_GOAL.truce_reason(self, target_city_id)
+	if not truce_reason.is_empty():
+		return truce_reason
 	var source_city_id := _find_player_attack_source_city(target_city_id)
 	if source_city_id.is_empty():
 		return "인접한 아군 도시가 없습니다."
@@ -7211,7 +7218,7 @@ func _apply_t02_player_attack_result(result: Dictionary) -> void:
 	if bool(result.get("sea_won", false)):
 		result_lines.append(WORLDMAP_SEA_BATTLE.result_line(result, _format_city_name_by_id(target_city_id, target_city_id)))
 	if bool(_player_state.get("korea_unification_victory", false)):
-		result_lines.append("한반도 네 도시를 모두 장악했습니다. T05 승리 화면 연결 대기 중입니다.")
+		result_lines.append("한반도와 중원과 왜를 모두 하나로 모았습니다.")
 	_show_post_battle_result_summary({"message_title": outcome_label, "message_lines": result_lines})
 	_refresh_wounded_treatment_controls()
 	_refresh_left_world_status_panel()
@@ -7387,11 +7394,7 @@ func _add_t02_attacker_cargo_to_city(city_id: String, result: Dictionary) -> voi
 	})
 
 func _get_player_owned_korea_mvp_city_count() -> int:
-	var count := 0
-	for city_id in ["hanseong", "pyeongyang", "gyeongju", "sabi"]:
-		if _get_city_owner_id_for_battle_context(city_id) == _get_current_player_faction_id():
-			count += 1
-	return count
+	return WORLDMAP_SCENARIO_GOAL.steps(self)
 
 
 func _apply_invasion_battle_result(result_payload: Dictionary) -> void:
@@ -11253,6 +11256,7 @@ func _evaluate_korea_mvp_outcome_mvp() -> Dictionary:
 	_player_state["game_outcome"] = outcome
 	_player_state["korea_unification_victory"] = str(outcome.get("status", "")) == TurnOutcomeRulesScript.OUTCOME_VICTORY
 	_player_state["korea_player_defeat"] = str(outcome.get("status", "")) == TurnOutcomeRulesScript.OUTCOME_DEFEAT
+	WORLDMAP_SCENARIO_GOAL.note(self)
 	if TurnOutcomeRulesScript.is_terminal_outcome(outcome) and is_inside_tree():
 		call_deferred("_present_t05_outcome_if_needed")
 	return outcome
@@ -11267,18 +11271,7 @@ func _present_t05_outcome_if_needed() -> void:
 		return
 	_ensure_t03_battle_presentation().reset_presentation()
 	_t05_outcome_presentation_root.visible = true
-	var outcome: Dictionary = _player_state.get("game_outcome", {})
-	var status := str(outcome.get("status", TurnOutcomeRulesScript.OUTCOME_ACTIVE))
-	var faction_label := _format_faction_label(_get_current_player_faction_id())
-	var resolved_turn := maxi(1, int(outcome.get("resolved_turn", _player_state.get("turn_number", 1))))
-	if status == TurnOutcomeRulesScript.OUTCOME_VICTORY:
-		_t05_outcome_title.text = "한반도 통일"
-		_t05_outcome_title.modulate = Color(1.0, 0.88, 0.58, 1.0)
-		_t05_outcome_body.text = "%s 세력이 한성·평양·경주·사비를 모두 장악했습니다.\n제 %d턴, 한반도의 패권이 하나로 모였습니다." % [faction_label, resolved_turn]
-	else:
-		_t05_outcome_title.text = "세력 멸망"
-		_t05_outcome_title.modulate = Color(0.9, 0.44, 0.42, 1.0)
-		_t05_outcome_body.text = "%s 세력이 지배하던 마지막 도시를 잃었습니다.\n제 %d턴, 한반도 쟁패에서 패배했습니다." % [faction_label, resolved_turn]
+	WORLDMAP_SCENARIO_GOAL.show_end(self, _t05_outcome_presentation_root)
 
 
 func _on_t05_outcome_save_pressed() -> void:
@@ -12951,8 +12944,19 @@ func _get_hero_data_for_ui() -> Dictionary:
 	return hero_data
 
 
+## Work that changes many cities draws the city panel once, at its end. It drew it once a city: ten seconds of a new game's loading
+## and of every enemy turn went into pictures nobody saw.
+func _with_one_city_hud_refresh(work: Callable) -> Variant:
+	var held := _city_hud_refresh_held
+	_city_hud_refresh_held = true
+	var result: Variant = work.call()
+	_city_hud_refresh_held = held
+	_refresh_city_hud_data_bindings()
+	return result
+
+
 func _refresh_city_hud_data_bindings() -> void:
-	if city_info_panel == null:
+	if city_info_panel == null or _city_hud_refresh_held:
 		return
 	_ensure_hud_controller().refresh_selected_city_binding({
 		"player_faction_id": _get_current_player_faction_id(),

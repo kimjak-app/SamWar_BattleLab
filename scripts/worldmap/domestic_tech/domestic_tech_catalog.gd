@@ -34,7 +34,32 @@ func get_categories() -> Dictionary:
 	}
 
 
+## The two tables are made once. They were made anew for every single question about a technology - 90 entries, thousands of times
+## for one opening of the tree - and that was most of the wait on the tree, on every turn and on loading. An entry is read-only;
+## get_definition gives a copy of its own.
+var _city_definitions: Dictionary = {}
+var _national_definitions: Dictionary = {}
+
+
+static func _kept(table: Dictionary) -> Dictionary:
+	for definition: Dictionary in table.values():
+		definition.make_read_only()
+	return table
+
+
 func get_city_definitions() -> Dictionary:
+	if _city_definitions.is_empty():
+		_city_definitions = _kept(_make_city_definitions())
+	return _city_definitions.duplicate()
+
+
+func get_national_definitions() -> Dictionary:
+	if _national_definitions.is_empty():
+		_national_definitions = _kept(_make_national_definitions())
+	return _national_definitions.duplicate()
+
+
+func _make_city_definitions() -> Dictionary:
 	return {
 		"agri_tool_upgrade": make_city_definition("agri_tool_upgrade", "농기구 개량", DOMESTIC_TECH_CATEGORY_AGRI, "harvest", 1, 0, [], [], {}, ["administrative"], {"wood": 100, "gold": 50}, "food_yield_percent", 10, "식량 수확량 +10%", "res://assets/ui/tech_icons/agri/tech_agri_tool_upgrade.png"),
 		"agri_irrigation": make_city_definition("agri_irrigation", "관개수로", DOMESTIC_TECH_CATEGORY_AGRI, "harvest", 2, 0, ["agri_tool_upgrade"], [], {}, ["administrative"], {"wood": 200, "gold": 100}, "grain_yield_percent", 20, "쌀·보리 수확량 +20%", "res://assets/ui/tech_icons/agri/tech_agri_irrigation.png"),
@@ -92,7 +117,7 @@ func get_city_definitions() -> Dictionary:
 	}
 
 
-func get_national_definitions() -> Dictionary:
+func _make_national_definitions() -> Dictionary:
 	return {
 		"nation_foundation": make_national_definition("nation_foundation", "국가 기반 정비", DOMESTIC_TECH_CATEGORY_NATION_ADMIN, "administration", 1, 0, [], {}, {"gold": 200}, "governor_capacity", 0, "태수 임명 가능 도시 수 증가", "res://assets/ui/tech_icons/nation/tech_nation_foundation.png"),
 		"nation_law_reform": make_national_definition("nation_law_reform", "법률 정비", DOMESTIC_TECH_CATEGORY_NATION_ADMIN, "administration", 2, 0, ["nation_foundation"], {"chancellor_aptitudes": ["administrative"]}, {"gold": 300, "silk": 100}, "public_support_national", 5, "전국 민심 +5", "res://assets/ui/tech_icons/nation/tech_nation_law_reform.png"),
@@ -191,8 +216,9 @@ func get_definitions() -> Dictionary:
 
 
 func get_definition(tech_id: String) -> Dictionary:
-	var definitions := get_definitions()
-	var definition: Variant = definitions.get(tech_id, {})
+	if _city_definitions.is_empty() or _national_definitions.is_empty():
+		get_definitions()
+	var definition: Variant = _national_definitions.get(tech_id, _city_definitions.get(tech_id, {}))
 	if definition is Dictionary:
 		return (definition as Dictionary).duplicate(true)
 	return {}

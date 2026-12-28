@@ -51,20 +51,3 @@ layout_mode = 0
 offset_right = 1920.0
 offset_bottom = 1080.0
 mouse_filter = 2
-
-[node name="HanseongButton" type="Button" parent="Panel/Margin/VBox"]
-layout_mode = 0
-
-[node name="PyongyangButton" type="Button" parent="Panel/Margin/VBox"]
-layout_mode = 0
-
-[node name="GyeongjuButton" type="Button" parent="Panel/Margin/VBox"]
-layout_mode = 0
-
-[node name="SabiButton" type="Button" parent="Panel/Margin/VBox"]
-layout_mode = 0
-
-[connection signal="pressed" from="Panel/Margin/VBox/HanseongButton" to="." method="_on_hanseong_pressed"]
-[connection signal="pressed" from="Panel/Margin/VBox/PyongyangButton" to="." method="_on_pyongyang_pressed"]
-[connection signal="pressed" from="Panel/Margin/VBox/GyeongjuButton" to="." method="_on_gyeongju_pressed"]
-[connection signal="pressed" from="Panel/Margin/VBox/SabiButton" to="." method="_on_sabi_pressed"]

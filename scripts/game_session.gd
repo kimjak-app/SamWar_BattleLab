@@ -5,18 +5,17 @@ const KOREA_MVP_SCENARIO_ID := "korea_mvp_four_cities"
 const WORLDMAP_SAVE_PATH := "user://worldmap_left_panel_state.json"
 const BATTLE_RESUME_SAVE_PATH := "user://battle_runtime_resume.json"
 const HERO_SAVE_MIGRATION_VERSION := 1
-const STARTS := {
-	"player": {"city_id": "hanseong", "label": "한성", "faction_label": "조선"},
-	"goguryeo": {"city_id": "pyeongyang", "label": "평양", "faction_label": "고구려"},
-	"silla": {"city_id": "gyeongju", "label": "경주", "faction_label": "신라"},
-	"baekje_faction": {"city_id": "sabi", "label": "사비", "faction_label": "백제"},
-}
+const StartBook := preload("res://scripts/worldmap/scenario/start_book.gd")
+## Every country of the placement can be led (김작 2026-12-28): faction id -> {city_id, label, faction_label}.
+var STARTS: Dictionary = StartBook.starts()
 
 var active_scenario_id := ""
 var player_faction_id := ""
 var player_start_city_id := ""
 var ai_faction_ids: Array[String] = []
 var _new_game_faction_id := ""
+## The first turn on which countries may attack each other in the new game; 0 = the old rule (only the others wait).
+var war_from_turn := 0
 var _load_requested := false
 var _last_load_migration_error := ""
 
@@ -55,9 +54,10 @@ func clear_battle_resume_snapshot() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(BATTLE_RESUME_SAVE_PATH))
 
 
-func request_new_game(faction_id: String) -> bool:
+func request_new_game(faction_id: String, war_from := 0) -> bool:
 	if not STARTS.has(faction_id):
 		return false
+	war_from_turn = maxi(0, war_from)
 	_new_game_faction_id = faction_id
 	_load_requested = false
 	clear_battle_resume_snapshot() # a battle left in another game must not come back in this one

@@ -1,0 +1,73 @@
+{
+ "schema": "eastwar_realms_v1",
+ "note": "한·중·일 통일을 재는 지역. 중원 18성은 클코치 제안(북방 초원·서역·운남의 13성은 통일 조건에서 뺀다).",
+ "realms": {
+  "korea": {
+   "name": "한반도",
+   "cities": [
+    "pyeongyang",
+    "hanseong",
+    "sabi",
+    "gyeongju",
+    "ansiseong",
+    "gungnaeseong",
+    "sanggyeong_yongcheonbu",
+    "byeokjin",
+    "cheorwon",
+    "gaeseong",
+    "goryeong",
+    "jeju",
+    "jeonju",
+    "jinju",
+    "myeongju",
+    "naju",
+    "sangju"
+   ]
+  },
+  "china": {
+   "name": "중원",
+   "cities": [
+    "yecheng",
+    "luoyang",
+    "jianye",
+    "chengdu",
+    "jiangdong",
+    "lingnan",
+    "yangzhou",
+    "changsha",
+    "longxi",
+    "changan",
+    "dadu",
+    "jizhou",
+    "kaifeng",
+    "pengcheng",
+    "puyang",
+    "xiangyang",
+    "xianyang",
+    "xuchang"
+   ]
+  },
+  "japan": {
+   "name": "왜",
+   "cities": [
+    "edo",
+    "kyoto",
+    "osaka",
+    "kyushu",
+    "aizu",
+    "bungo",
+    "echigo",
+    "hiroshima",
+    "hitachi",
+    "hizen",
+    "kagoshima",
+    "kitaomi",
+    "kofu",
+    "nagoya",
+    "odawara",
+    "sendai",
+    "tosa"
+   ]
+  }
+ }
+}

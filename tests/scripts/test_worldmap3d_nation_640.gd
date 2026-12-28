@@ -32,7 +32,7 @@ func _run()->void:
 	_check(current_scene.get_node("TitleMenu/NewGame").is_visible_in_tree(),"actual title new-game route visible")
 	await _click(current_scene.get_node("TitleMenu/NewGame").get_global_rect().get_center());await _frames(4)
 	_check(current_scene.get_node("Panel").visible and not current_scene.get_node("TitleMenu").visible,"actual title enters existing faction selection")
-	var start:Button=current_scene.get_node("Panel/Margin/VBox/HanseongButton")
+	var start:Button=current_scene.nation_pick.start_button
 	await _click(start.get_global_rect().get_center());await _frames(20)
 	w=current_scene;hud=w.get_node("TopNavCanvas/TopNav/Hud623");nation=hud.nation_window
 	camera=w.get_node("WorldMap3DHost").adapter.get_camera()

@@ -60,7 +60,7 @@ func _run()->void:
 	_check(current_scene.get_node("TitleMenu/NewGame").is_visible_in_tree(),"actual title new-game route visible")
 	await _click(current_scene.get_node("TitleMenu/NewGame").get_global_rect().get_center());await _frames(4)
 	_check(current_scene.get_node("Panel").visible and not current_scene.get_node("TitleMenu").visible,"actual title enters existing faction selection")
-	await _click(current_scene.get_node("Panel/Margin/VBox/HanseongButton").get_global_rect().get_center());await _frames(20)
+	await _click(current_scene.nation_pick.start_button.get_global_rect().get_center());await _frames(20)
 	w=current_scene;hud=w.get_node("TopNavCanvas/TopNav/Hud623");router=hud.nav.menu_router;camera=w.get_node("WorldMap3DHost").adapter.get_camera()
 	_check(hud.active and _selected()=="hanseong","F5 actual Joseon selection")
 	var far_target:Vector2=camera.target;var far_zoom:float=camera.zoom
@@ -154,7 +154,8 @@ func _run()->void:
 	_check(current_scene.get_node("TitleMenu/NewGame").is_visible_in_tree(),"actual title new-game route visible")
 	await _click(current_scene.get_node("TitleMenu/NewGame").get_global_rect().get_center());await _frames(4)
 	_check(current_scene.get_node("Panel").visible and not current_scene.get_node("TitleMenu").visible,"actual title enters existing faction selection")
-	await _click(current_scene.get_node("Panel/Margin/VBox/PyongyangButton").get_global_rect().get_center());await _frames(20)
+	await _click(current_scene.nation_pick.crests["goguryeo"].get_global_rect().get_center());await _frames(4)
+	await _click(current_scene.nation_pick.start_button.get_global_rect().get_center());await _frames(20)
 	w=current_scene;hud=w.get_node("TopNavCanvas/TopNav/Hud623");router=hud.nav.menu_router
 	_check(str(w.call("_get_current_player_faction_id"))=="goguryeo","actual second faction Goguryeo F5 start")
 	await _menu(6)

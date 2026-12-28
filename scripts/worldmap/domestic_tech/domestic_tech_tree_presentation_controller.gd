@@ -307,9 +307,20 @@ func _ensure_domestic_tech_tree_overlay_mvp() -> void:
 	outer_margin.add_child(_tech_tree_content_root_mvp)
 
 
+var _building_tree := false
+var _tree_view_states: Dictionary = {}
+
+
 func _refresh_domestic_tech_tree_overlay_mvp() -> void:
 	if _tech_tree_content_root_mvp == null:
 		return
+	_tree_view_states.clear()
+	_building_tree = true
+	_build_domestic_tech_tree_overlay_content_mvp()
+	_building_tree = false
+
+
+func _build_domestic_tech_tree_overlay_content_mvp() -> void:
 	_clear_domestic_tech_tree_children_mvp(_tech_tree_content_root_mvp)
 	_domestic_tech_detail_inspector_label_mvp = null
 	_domestic_tech_research_action_button_mvp = null
@@ -1902,7 +1913,12 @@ func _get_domestic_tech_icon_fallback_label_mvp(tech_id: String) -> String:
 func _get_domestic_tech_research_cost_plan_mvp(tech_def: Dictionary, scope: String = "") -> Dictionary:
 	return _call("research_cost_plan", [tech_def, scope], {}) as Dictionary
 func _get_domestic_tech_view_state_mvp(tech_id: String, city_id: String = "") -> Dictionary:
-	return _call("view_state", [tech_id, city_id], {}) as Dictionary
+	if not _building_tree:
+		return _call("view_state", [tech_id, city_id], {}) as Dictionary
+	var key := tech_id + "|" + city_id # one drawing of the tree asks for the same technology several times
+	if not _tree_view_states.has(key):
+		_tree_view_states[key] = _call("view_state", [tech_id, city_id], {})
+	return (_tree_view_states[key] as Dictionary).duplicate(true)
 func _is_city_coastal_for_city_tech(city_id: String) -> bool:
 	return bool(_call("city_coastal", [city_id], false))
 func _is_city_domestic_tech_completed_mvp(city_id: String, tech_id: String) -> bool:
