@@ -48,7 +48,7 @@ func run() -> void:
 	var skill_names := {}
 	for u in battle.all_battle_unit_states:
 		sides[u.unit_id] = u.side
-		if not u.unique_skill_definition.is_empty(): skill_names[u.unique_skill_definition.skill_id] = u.unique_skill_definition.display_name
+		if not u.unique_skill_definition.is_empty(): skill_names[u.unique_skill_definition.skill_id] = h.lab.FaceCutin.shown_skill(h.lab.hud_hero_id(u.unit_id), u.unique_skill_definition, false).display_name # 이순신 on land: 일휘소탕
 	var ally_events: Array = h.ally_skill_events(events, sides)
 	h.expect(lab.tactic_cursor == events.size(), "fourth cursor at the end of the mixed log")
 	h.expect(lab.skill_presentations == ally_events and ally_events.size() >= 3, "only allied skill events presented as skills, in order")

@@ -273,7 +273,7 @@ func _refresh_battlefield_hud(live: bool) -> void:
 			"end_off":lab.wait_button.disabled, "end_tip":"차례 넘기기" if not lab.wait_button.disabled else lab.wait_button.tooltip_text, "retreat_on":retreat_available()})
 		commands.open = false # the round menu replaces the old panel; the arrows are the old ones
 		command_panel.show_state(commands)
-	if lab.ready_for_input: battle_talk.watch(lab, lab.speed_index > 0 or bool(lab.engine.get("is_full_auto_battle_enabled")))
+	if lab.ready_for_input and not _curtain_down(): battle_talk.watch(lab, lab.speed_index > 0 or bool(lab.engine.get("is_full_auto_battle_enabled")))
 	_refresh_cutin_toasts()
 	_refresh_camera_center()
 	_follow_action()
@@ -383,6 +383,10 @@ func retreat() -> void:
 	if not retreat_available(): return
 	retreat_pressed_frame = Engine.get_process_frames()
 	top_commands.show_retreat_state(false)
+	_behind_curtain(_retreat_now)
+
+func _retreat_now() -> void:
+	if lab == null or not is_instance_valid(lab) or not lab.hud_retreat_available(): return # the battle ended behind the curtain
 	var at_sea := not BoardProfile.battle_fleets.is_empty() # cleared when the engine leaves this scene
 	var orders: Dictionary = (lab.engine.get("worldmap_battle_context") as Dictionary).duplicate()
 	var ashore := int((lab.engine.get("worldmap_battle_context") as Dictionary).get("sea_ashore", 0))
@@ -409,11 +413,25 @@ func _mark_sea_result(ashore: int, port: bool) -> void:
 	result["winner"] = ""
 	result["winner_side"] = ""
 
+func _curtain_down() -> bool:
+	# The first words wait until the loading screen has lifted.
+	var curtain := get_node_or_null("/root/LoadingScreen")
+	return curtain != null and curtain.active
+
+func _behind_curtain(go: Callable) -> void:
+	# The loading screen between the battle and the worldmap; without it, and in a headless run, go is called at once.
+	var curtain := get_node_or_null("/root/LoadingScreen")
+	if curtain == null: go.call()
+	else: curtain.travel(["res://WorldMap.tscn"], go, "월드맵으로 돌아가는 중")
+
 func return_to_worldmap() -> void:
 	# M7-2: one press, one engine return. The engine sets the result meta and changes the scene in the same call, or only
 	# logs and stays (no context / no result): then the button is usable again.
 	if not worldmap_context_mode or worldmap_button.disabled or lab == null or not is_instance_valid(lab): return
 	worldmap_button.disabled = true
+	_behind_curtain(_return_now)
+
+func _return_now() -> void:
 	var before = Engine.get_meta(RESULT_KEY) if Engine.has_meta(RESULT_KEY) else null
 	var at_sea := not BoardProfile.battle_fleets.is_empty() # cleared when the engine leaves this scene
 	var orders: Dictionary = (lab.engine.get("worldmap_battle_context") as Dictionary).duplicate()

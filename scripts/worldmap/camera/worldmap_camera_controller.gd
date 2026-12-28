@@ -256,4 +256,17 @@ func _complete_battle_entry_handoff() -> void:
 	_battle_entry_handoff_continue_callable = Callable()
 	_battle_entry_handoff_tween = null
 	if continue_callable.is_valid():
+		_enter_battle(continue_callable)
+
+
+## The loading curtain covers the scene change (김작 2026-12-28); a headless run calls through at once.
+func _enter_battle(continue_callable: Callable) -> void:
+	var curtain := get_node_or_null("/root/LoadingScreen") if is_inside_tree() else null
+	if curtain == null:
 		continue_callable.call()
+		return
+	var bound := continue_callable.get_bound_arguments()
+	var context: Dictionary = bound[0] if not bound.is_empty() and bound[0] is Dictionary else {}
+	var router: GDScript = load("res://scripts/battle3d/battle3d_battlefield_router.gd")
+	curtain.travel(router.files_for(context), continue_callable, "전장으로 나아가는 중")
+

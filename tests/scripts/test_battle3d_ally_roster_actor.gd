@@ -132,6 +132,7 @@ func twod_reason(b: Node, key: String) -> String:
 	if key == "type" and HeroData.Registry.get_unit_type_display_name(unit_type, TYPES.get(unit_type, "부대")) != TYPES.get(unit_type, "부대"): return "registry_type_name"
 	if key == "troops" and (u.current_hp != u.current_troops or u.max_hp != u.max_troops): return "hp_vs_troops"
 	if key == "stats" and not HeroData.Registry.get_base_stats(hero_id).has("stats"): return "stats_fallback"
+	if key == "skill" and h.lab.FaceCutin.shown_skill(hero_id, {"name":"학익진"}, false).name != "학익진": return "land_skill_name" # 이순신 on land: 일휘소탕
 	if (key == "rows" or key == "legend") and roster_busy(): return "status_held_replay"
 	return "other"
 

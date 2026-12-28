@@ -90,3 +90,17 @@ static func _style_of(id: String) -> String:
 
 static func scene_for(context: Dictionary, default_scene: String) -> String:
 	return SHELL_SCENE if profile_for(context) != "" and ResourceLoader.exists(SHELL_SCENE) else default_scene
+
+
+## What the loading screen reads on another thread before the battle opens: the scene and the battlefield's own pictures.
+static func files_for(context: Dictionary) -> Array[String]:
+	var files: Array[String] = []
+	var id := profile_for(context)
+	if id == "": return files
+	files.append(SHELL_SCENE)
+	var folder := str(BoardProfile.profile(id).get("folder", ""))
+	for place in [folder, folder + "/cards"]:
+		if folder == "": break
+		for file in ResourceLoader.list_directory(place):
+			if file.get_extension() in ["png", "webp", "jpg", "exr", "glb", "res", "tres"]: files.append(place + "/" + file)
+	return files

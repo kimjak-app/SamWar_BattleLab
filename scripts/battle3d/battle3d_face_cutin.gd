@@ -59,8 +59,9 @@ static func data_for(hero_id: String) -> Dictionary:
 
 static func shown_skill(hero_id: String, skill: Dictionary, at_sea: bool) -> Dictionary:
 	# A general whose skill goes by another name on land (김작: 이순신 is 학익진 at sea, 일휘소탕 on land). The name only: the effect is the same.
-	var name := str((data_for(hero_id).get("land", {}) as Dictionary).get("skill", ""))
-	if at_sea or name == "" or skill.is_empty(): return skill
+	var land: Dictionary = data_for(hero_id).get("land", {})
+	var name := str(land.get("skill", ""))
+	if at_sea or name == "" or str(skill.get("name", "")) != str(land.get("of", "")): return skill # only that one skill
 	var shown := skill.duplicate(true)
 	shown["name"] = name
 	shown["display_name"] = name

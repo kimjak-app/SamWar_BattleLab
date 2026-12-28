@@ -159,7 +159,15 @@ func _unhandled_key_input(event:InputEvent)->void:
 
 func _start(faction_id: String) -> void:
 	if _get_game_session().request_new_game(faction_id):
-		get_tree().change_scene_to_file(WORLD_MAP_SCENE)
+		_enter_worldmap()
+
+## The curtain covers the change; without it (tests) the scene changes at once.
+func _enter_worldmap() -> void:
+	var tree := get_tree()
+	var go := func(): tree.change_scene_to_file(WORLD_MAP_SCENE)
+	var curtain := get_node_or_null("/root/LoadingScreen")
+	if curtain == null: go.call()
+	else: curtain.travel([WORLD_MAP_SCENE], go, "천하를 펼치는 중")
 
 func _on_hanseong_pressed() -> void:
 	_start("player")
@@ -172,4 +180,4 @@ func _on_sabi_pressed() -> void:
 func _on_continue_pressed() -> void:
 	if not _get_game_session().has_valid_save():return
 	_get_game_session().request_load()
-	get_tree().change_scene_to_file(WORLD_MAP_SCENE)
+	_enter_worldmap()
