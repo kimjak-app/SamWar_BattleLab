@@ -591,7 +591,7 @@ func current_actor() -> Dictionary:
 	var hero_id := HeroData.resolve_hero_id(lab.hud_hero_id(id), id)
 	var stats: Dictionary = HeroData.base_stats(hero_id).get("stats", {})
 	var unit_type := str(HeroData.battle_profile(hero_id).get("unit_type", value.get("unit_type", "")))
-	var skill := HeroData.unique_skill_for_hero(hero_id)
+	var skill: Dictionary = lab.FaceCutin.shown_skill(hero_id, HeroData.unique_skill_for_hero(hero_id), lab.hud_at_sea(id))
 	if skill.is_empty(): skill = lab.hud_unique_skill(id)
 	var portrait: Texture2D = HeroData.current_actor_portrait(hero_id)
 	if portrait == null: portrait = lab.hud_portrait(id)

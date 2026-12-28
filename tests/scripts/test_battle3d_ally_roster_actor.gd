@@ -111,6 +111,7 @@ func expected_panel(b: Node) -> Dictionary:
 	var unit_type := String(HeroData.Registry.get_battle_profile(hero_id).get("unit_type", u.unit_type))
 	var skill: Dictionary = HeroData.Registry.get_unique_skill_for_hero(hero_id)
 	if skill.is_empty(): skill = b.call("_get_unique_skill_for_unit", u)
+	skill = load("res://scripts/battle3d/battle3d_face_cutin.gd").shown_skill(hero_id, skill, false) # land battles here: 이순신 is 일휘소탕
 	var country := country_of(hero_id)
 	var portrait: Texture2D = null if country.is_empty() else load("res://assets/heroes/portraits/current_actor/%s/%s_%s.png" % [country, country, hero_id])
 	if portrait == null: portrait = b.call("_get_closeup_portrait_texture_for_unit", u)

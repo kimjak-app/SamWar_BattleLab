@@ -48,6 +48,7 @@ func _run() -> void:
 		hud.play_face_cutin("yi_sun_sin", "yi_sun_sin_unique", "이순신", str(shown.name), false, at_sea)
 		expect(fc._line.begins_with("죽고자") == at_sea and fc._line.contains("일휘소탕") != at_sea, "이순신's line at sea %s: %s" % [at_sea, fc._line])
 		hud.end_cutin()
+	expect(FaceCutin.shown_skill("yi_sunsin", {"name":"학익진"}, false).name == "일휘소탕", "the engine's older id is the same general")
 	expect(FaceCutin.shown_skill("guan_yu", {"name":"청룡언월참"}, false).name == "청룡언월참", "another general keeps the name")
 	expect(not hud.play_face_cutin("nobody", "x", "", "", false) and not hud.cutin_playing, "no picture and no line: no cut-in")
 	var audio = root.get_node("GameAudio")
@@ -83,6 +84,20 @@ func _run() -> void:
 		hud.end_cutin()
 		var wanted: float = FaceCutin.DURATION + minf(ready_after, FaceCutin.LONGEST_WAIT)
 		expect(absf(spent - wanted) < 0.08, "ready %.1f s late: %.2f s, not %.2f" % [ready_after, spent, wanted])
+	# the real battle, on land and at sea: the name on the skill button and in the cut-in
+	for sea in [false, true]:
+		var shell = load("res://scenes/battle3d/%s.tscn" % ("Battle3D_NavalTrial" if sea else "Battle3D_ScenarioShell")).instantiate()
+		root.add_child(shell)
+		await process_frame
+		shell.start_scenario("bf15_harbor" if sea else "default")
+		while not shell.lab.ready_for_input: await process_frame
+		var id := ""
+		for unit in shell.lab.engine.get("ally_unit_states"):
+			if Reader.canonical_hero(shell.lab.hud_hero_id(unit.unit_id)) == "yi_sun_sin": id = unit.unit_id
+		expect(shell.lab.hud_at_sea(id) == sea, "a ship only at sea %s" % sea)
+		expect(shell.lab.hud_unique_skill(id).name == ("학익진" if sea else "일휘소탕"), "real battle, sea %s: %s" % [sea, shell.lab.hud_unique_skill(id).name])
+		shell.queue_free()
+		await process_frame
 	print("[FACE_CUTIN] generals=%d checks=%d failed=%d" % [faces, checks, failed])
 	quit(1 if failed > 0 else 0)
 

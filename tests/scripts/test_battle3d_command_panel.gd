@@ -99,6 +99,8 @@ func panel_matches(lab) -> String:
 	if not open: return ""
 	var id: String = lab.hud_active_unit_id()
 	var skill: Dictionary = lab.engine.call("_get_unique_skill_for_unit", lab.engine.active_unit_state)
+	if lab.engine.active_unit_state != null: # 김작 12-27: 이순신 is 일휘소탕 on land (the name only)
+		skill = load("res://scripts/battle3d/battle3d_face_cutin.gd").shown_skill(lab.hud_hero_id(lab.engine.active_unit_state.unit_id), skill, lab.hud_at_sea(lab.engine.active_unit_state.unit_id))
 	var cost := int(lab.engine.call("_get_effective_unique_skill_cost", lab.engine.active_unit_state, skill)) if not skill.is_empty() else -1
 	var texts := ["기본공격", "고유특기" if skill.is_empty() else "%s · 기세 %d" % [str(skill.get("name", "고유특기")), cost], "책략", "방어", "대기"]
 	for i in range(5):

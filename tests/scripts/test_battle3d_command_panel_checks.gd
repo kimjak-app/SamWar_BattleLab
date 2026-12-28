@@ -199,6 +199,7 @@ func block43_additions() -> void:
 		"live position: the rule recomputed with the move cells as a filter %s, or further away and clear of marker, HUD and cells (step %s, cells_avoided %s), at %s" % [str(strict_live), str(panel.chosen_step), str(panel.cells_avoided), str(pr.position)])
 	# 1. N7 under a raised cost: the skill line shows the engine's effective cost, not the base cost.
 	var skill: Dictionary = b.call("_get_unique_skill_for_unit", u)
+	skill = load("res://scripts/battle3d/battle3d_face_cutin.gd").shown_skill(h.lab.hud_hero_id(u.unit_id), skill, h.lab.hud_at_sea(u.unit_id)) # 이순신 is 일휘소탕 on land (the name only)
 	var base := int(skill.get("momentum_cost", 0))
 	u.apply_status_effect("skill_cost_up", 2, 2) # test-only fixture: the engine's cost-raising status
 	for i in range(3): await process_frame

@@ -3,6 +3,7 @@ extends CanvasLayer
 # cut, the see-through portrait rushes in with the wind, the general says the line, and the skill's name strikes.
 # Lines and face positions: data/cutin/hero_face_cutins.json. Drawing only: nothing is read from the battle.
 const Portraits := preload("res://scripts/worldmap_hero_portrait_helper.gd")
+const Registry := preload("res://scripts/ui/cutin/korea_mvp_hero_cutin_registry.gd") # the same general under the engine's older id
 const BAND_SHADER := preload("res://assets/shaders/ui/face_cutin_band.gdshader")
 const DATA_PATH := "res://data/cutin/hero_face_cutins.json"
 const LINE_FONT := preload("res://assets/font/noto_serif_kr/NotoSerifKR-SemiBold.otf")
@@ -54,7 +55,7 @@ static func data_for(hero_id: String) -> Dictionary:
 	if _data.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
 		_data = parsed.get("heroes", {}) if parsed is Dictionary else {"": {}}
-	return (_data.get(hero_id, {}) as Dictionary).duplicate(true)
+	return (_data.get(Registry.canonicalize_hero_id(hero_id), {}) as Dictionary).duplicate(true)
 
 static func shown_skill(hero_id: String, skill: Dictionary, at_sea: bool) -> Dictionary:
 	# A general whose skill goes by another name on land (김작: 이순신 is 학익진 at sea, 일휘소탕 on land). The name only: the effect is the same.
