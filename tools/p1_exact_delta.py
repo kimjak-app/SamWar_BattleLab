@@ -1289,6 +1289,66 @@ EXPECTED_HARBOUR_MAIN_DELTA: list[str] = [
     '+\treturn city_type.find("coastal") >= 0 or city_type.find("port") >= 0 or city_type.find("maritime") >= 0 or WorldMapCityRosterService.has_harbour(city_id)',
 ]
 
+# ALL_NATIONS (김작 2026-12-28 11:11, 11:41; the lines and the two save items wait for his word before a push): every country can
+# start, the three lands are the goal, a truce can open the game, and work on many cities draws the city panel once.
+ALL_NATIONS_CHECKPOINT = "47c0f10dbc22bf6aefb6fd3025b0c1d08619941b"
+EXPECTED_ALL_NATIONS_MAIN_DELTA: list[str] = [
+    '+const WORLDMAP_SCENARIO_GOAL := preload("res://scripts/worldmap/scenario/scenario_goal.gd")',
+    '+var _city_hud_refresh_held := false',
+    '-\t_refresh_domestic_tech_tree_overlay_mvp()',
+    '+\t_player_state["war_from_turn"] = _get_game_session().war_from_turn',
+    '-\tfor city_id_variant in _city_runtime_states.keys():',
+    '-\t\t_ensure_city_supply_resource_defaults(str(city_id_variant))',
+    '+\t_with_one_city_hud_refresh(func():',
+    '+\t\tfor city_id_variant in _city_runtime_states.keys():',
+    '+\t\t\t_ensure_city_supply_resource_defaults(str(city_id_variant))',
+    '+\t)',
+    '-\t\t\treturn _process_enemy_faction_turn_mvp()',
+    '+\t\t\treturn _with_one_city_hud_refresh(_process_enemy_faction_turn_mvp)',
+    '-\t\t\treturn _roll_enemy_invasion_event_mvp()',
+    '+\t\t\treturn _with_one_city_hud_refresh(_roll_enemy_invasion_event_mvp)',
+    '-\t\t\treturn _apply_domestic_turn_mvp()',
+    '+\t\t\treturn _with_one_city_hud_refresh(_apply_domestic_turn_mvp)',
+    '+\tvar truce_reason := WORLDMAP_SCENARIO_GOAL.truce_reason(self, target_city_id)',
+    '+\tif not truce_reason.is_empty():',
+    '+\t\treturn truce_reason',
+    '-\t\tresult_lines.append("한반도 네 도시를 모두 장악했습니다. T05 승리 화면 연결 대기 중입니다.")',
+    '+\t\tresult_lines.append("한반도와 중원과 왜를 모두 하나로 모았습니다.")',
+    '-\tvar count := 0',
+    '-\tfor city_id in ["hanseong", "pyeongyang", "gyeongju", "sabi"]:',
+    '-\t\tif _get_city_owner_id_for_battle_context(city_id) == _get_current_player_faction_id():',
+    '-\t\t\tcount += 1',
+    '-\treturn count',
+    '+\treturn WORLDMAP_SCENARIO_GOAL.steps(self)',
+    '+\tWORLDMAP_SCENARIO_GOAL.note(self)',
+    '-\tvar outcome: Dictionary = _player_state.get("game_outcome", {})',
+    '-\tvar status := str(outcome.get("status", TurnOutcomeRulesScript.OUTCOME_ACTIVE))',
+    '-\tvar faction_label := _format_faction_label(_get_current_player_faction_id())',
+    '-\tvar resolved_turn := maxi(1, int(outcome.get("resolved_turn", _player_state.get("turn_number", 1))))',
+    '-\tif status == TurnOutcomeRulesScript.OUTCOME_VICTORY:',
+    '-\t\t_t05_outcome_title.text = "한반도 통일"',
+    '-\t\t_t05_outcome_title.modulate = Color(1.0, 0.88, 0.58, 1.0)',
+    '-\t\t_t05_outcome_body.text = "%s 세력이 한성·평양·경주·사비를 모두 장악했습니다.\\n제 %d턴, 한반도의 패권이 하나로 모였습니다." % [faction_label, resolved_turn]',
+    '-\telse:',
+    '-\t\t_t05_outcome_title.text = "세력 멸망"',
+    '-\t\t_t05_outcome_title.modulate = Color(0.9, 0.44, 0.42, 1.0)',
+    '-\t\t_t05_outcome_body.text = "%s 세력이 지배하던 마지막 도시를 잃었습니다.\\n제 %d턴, 한반도 쟁패에서 패배했습니다." % [faction_label, resolved_turn]',
+    '+\tWORLDMAP_SCENARIO_GOAL.show_end(self, _t05_outcome_presentation_root)',
+    "+## Work that changes many cities draws the city panel once, at its end. It drew it once a city: ten seconds of a new game's loading",
+    '+## and of every enemy turn went into pictures nobody saw.',
+    '+func _with_one_city_hud_refresh(work: Callable) -> Variant:',
+    '+\tvar held := _city_hud_refresh_held',
+    '+\t_city_hud_refresh_held = true',
+    '+\tvar result: Variant = work.call()',
+    '+\t_city_hud_refresh_held = held',
+    '+\t_refresh_city_hud_data_bindings()',
+    '+\treturn result',
+    '+',
+    '+',
+    '-\tif city_info_panel == null:',
+    '+\tif city_info_panel == null or _city_hud_refresh_held:',
+]
+
 
 def approved_battle_handoff_body(root, main_path: str, name: str, baseline_body: str, functions_of):
     """The body a guard must see for the two protected battle handoff functions: the baseline taken to the
@@ -1401,8 +1461,14 @@ def assert_main_is_approved_p1_state(root, current_main: str, warning_cleanup_ma
             "HARBOUR worldmap_main.gd delta no longer matches the approved exact delta"
         )
         approved_main = harbour_main
+    if ALL_NATIONS_CHECKPOINT:
+        all_nations_main = git_show_text(root, ALL_NATIONS_CHECKPOINT, main_path)
+        assert line_delta(approved_main, all_nations_main) == EXPECTED_ALL_NATIONS_MAIN_DELTA, (
+            "ALL-NATIONS worldmap_main.gd delta no longer matches the approved exact delta"
+        )
+        approved_main = all_nations_main
     assert current_main == approved_main, (
-        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B/AI-INVASION-75/BATTLEFIELD-HANSEONG/SEA-BATTLE/INVASION-DEFENCE/DEFENCE-MUSTER/HARBOUR checkpoint; review a new exact delta "
+        "worldmap_main.gd changed after the approved P-1/P0-stock/CITIES65/HUD-41/PLACEMENT-46/START-STOCK-54/FACTION-NAMES-56/MAIN-PENDING-65B/EMPTY-CITY-73B/AI-INVASION-75/BATTLEFIELD-HANSEONG/SEA-BATTLE/INVASION-DEFENCE/DEFENCE-MUSTER/HARBOUR/ALL-NATIONS checkpoint; review a new exact delta "
         "instead of relaxing the guard"
     )
 
