@@ -30,6 +30,7 @@ func _run() -> void:
 	expect(Book.find("이순신").front() == "yi_sun_sin" and Book.find("이순신").size() == 2, "by name: two generals are called so, the shorter name first")
 	expect(Book.find("ㅇㅅㅅ").has("yi_sun_sin"), "by first consonants")
 	expect(Book.find("李舜臣") == ["yi_sun_sin"], "by Chinese letters")
+	expect(Book.find("王建").has("wang_geon") and Book.people().values().all(func(row): return str(row.hanja) != ""), "everybody has Chinese letters")
 	expect(Book.find("학익진").has("yi_sun_sin"), "by skill")
 	expect(Book.find("다케다 신겐") == Book.find("다케다신겐") and Book.find("다케다신겐").size() == 1, "with or without the space")
 	expect(Book.find("촉").has("zhuge_liang"), "by country")
