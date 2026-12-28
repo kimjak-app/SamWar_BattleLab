@@ -27,8 +27,8 @@ func key(code: Key, letter := "") -> void:
 func _run() -> void:
 	Book = load("res://scripts/worldmap/ui/worldmap_hero_book.gd")
 	expect(Book.initials("이순신") == "ㅇㅅㅅ" and Book.initials("다케다 신겐") == "ㄷㅋㄷㅅㄱ", "first consonants")
-	expect(Book.find("이순신") == ["yi_sun_sin"], "by name")
-	expect(Book.find("ㅇㅅㅅ").front() == "yi_sun_sin", "by first consonants")
+	expect(Book.find("이순신").front() == "yi_sun_sin" and Book.find("이순신").size() == 2, "by name: two generals are called so, the shorter name first")
+	expect(Book.find("ㅇㅅㅅ").has("yi_sun_sin"), "by first consonants")
 	expect(Book.find("李舜臣") == ["yi_sun_sin"], "by Chinese letters")
 	expect(Book.find("학익진").has("yi_sun_sin"), "by skill")
 	expect(Book.find("다케다 신겐") == Book.find("다케다신겐") and Book.find("다케다신겐").size() == 1, "with or without the space")
@@ -59,10 +59,10 @@ func _run() -> void:
 	expect(book.buttons.size() < 20, "only the rows in sight exist: %d" % book.buttons.size())
 	book.search.grab_focus()
 	for letter in "이순신": await key(KEY_UNKNOWN, letter)
-	expect(book.search.text == "이순신" and book.shown == ["yi_sun_sin"] and book.name_label.text == "이순신", "typing finds him")
+	expect(book.search.text == "이순신" and book.shown.front() == "yi_sun_sin" and book.name_label.text == "이순신", "typing finds him")
 	expect(book.story.text.replace("\n", " ") == Book.intro("yi_sun_sin") and book.line.text != "" and book.stats[0].text == "99", "introduction, line and numbers")
 	await frames(20)
-	expect(book.visible and book.shown.size() == 1, "the window's own refresh leaves the search alone")
+	expect(book.visible and book.shown.size() == 2, "the window's own refresh leaves the search alone")
 	book._pick_region(4)
 	expect(book.shown.is_empty() and book.empty.visible and not book._right.visible, "nobody: said in words, no old picture left")
 	book.search.text = ""
