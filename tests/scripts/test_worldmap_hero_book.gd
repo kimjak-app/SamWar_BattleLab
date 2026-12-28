@@ -44,10 +44,12 @@ func _run() -> void:
 	change_scene_to_file("res://WorldMap.tscn")
 	await frames(30)
 	var hud = current_scene.get_node("TopNavCanvas/TopNav/Hud623")
+	hud.set_process(false) # the CI shards leave the 3D map out, and over the 2D map this bar hides itself
+	hud.show()
 	hud.menus[2].pressed.emit()
 	await frames(20)
 	var window = hud.personnel_window
-	expect(window.visible and window.tab == 0 and not window.book.visible, "the window opens on recruiting")
+	expect(window.is_visible_in_tree() and window.tab == 0 and not window.book.visible, "the window opens on recruiting")
 	var target: String = window.selected_hero_id
 	expect(target != "" and window.hero_story.text.replace("\n", " ") == Book.intro(target) and Book.intro(target) != "", "recruiting: the introduction of the chosen general")
 	expect(window.hero_story.get_line_count() >= 4 and window.hero_story.position.y + window.hero_story.get_line_count() * 31.0 <= 1080.0, "it stays on the screen")
