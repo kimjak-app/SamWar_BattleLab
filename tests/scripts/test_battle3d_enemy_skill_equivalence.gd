@@ -30,7 +30,7 @@ func run() -> void:
 		var names := {}
 		for u in battle.all_battle_unit_states:
 			sides[u.unit_id] = u.side
-			if not u.unique_skill_definition.is_empty(): names[u.unique_skill_definition.skill_id] = u.unique_skill_definition.display_name
+			if not u.unique_skill_definition.is_empty(): names[u.unique_skill_definition.skill_id] = h.lab.FaceCutin.shown_skill(h.lab.hud_hero_id(u.unit_id), u.unique_skill_definition, false).display_name # 이순신 on land: 일휘소탕
 		h.roles_ids = {"enemy":h.roles(battle).enemy.unit_id}
 		await h.close_lab(self)
 		h.expect(direct.writes == td.writes, label + " same write sequence")

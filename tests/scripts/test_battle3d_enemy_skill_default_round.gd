@@ -21,7 +21,7 @@ func sides_names(battle: Node) -> Array:
 	var names := {}
 	for u in battle.all_battle_unit_states:
 		sides[u.unit_id] = u.side
-		if not u.unique_skill_definition.is_empty(): names[u.unique_skill_definition.skill_id] = u.unique_skill_definition.display_name
+		if not u.unique_skill_definition.is_empty(): names[u.unique_skill_definition.skill_id] = h.lab.FaceCutin.shown_skill(h.lab.hud_hero_id(u.unit_id), u.unique_skill_definition, false).display_name # 이순신 on land: 일휘소탕
 	return [sides, names]
 
 func stop_now(battle: Node, max_round: int) -> bool:
